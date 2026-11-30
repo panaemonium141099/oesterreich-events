@@ -435,6 +435,12 @@ node / next.js
   Inhaltstabellen; neue Tabelle mit Nutzerinhalten braucht dieselbe Policy
   (Wächter `reports.test.ts`). Apple-Anmeldung per ID-Token ist am Auth-Server
   an (`docker-compose.override.yml`, Bundle-ID). Vertrag `docs/app-api-launch.md`.
+- **Push aufs Handy (2026-11-30):** `/api/cron/push-dispatch` jede Minute
+  (`lt-cron@push-dispatch.timer`) liest neue Zeilen aus `notifications` und
+  schickt sie über Expo; Ruhezeit 22 bis 6 Uhr Wien (Plan ausgenommen), iOS erst
+  mit `PUSH_IOS=on`. Plan-Erinnerungen legt derselbe Lauf an. Regeln pur in
+  `src/lib/push/rules.ts`, Vertrag `docs/app-api-push.md`. Neue Mitteilungsarten
+  brauchen nur eine Zeile in `notifications`, kein eigener Push-Code.
 - `src/app/entdecken/page.tsx` — Liste + Smart-Suche (Tabs)
 - **Freizeitaktivitäten (fn-18, zweite Inhaltssäule neben Events):**
   `src/app/[locale]/aktivitaeten/page.tsx` (Übersicht),
