@@ -124,17 +124,21 @@ async function createPlanReminders(admin: SupabaseClient, now: Date): Promise<nu
         .select('id');
       if (error) throw new Error(`Erinnerung sperren: ${error.message}`);
       if (!locked || locked.length === 0) continue;
-      await must(
-        'Erinnerung anlegen',
-        admin.from('notifications').insert({
-          user_id: r.userId,
-          type: `plan_reminder_${r.key}`,
-          title: r.title,
-          body: r.body,
-          action_url: `/plan/${r.planId}`,
-          read: false,
-        }),
-      );
+      const { error: insertError } = await admin.from('notifications').insert({
+        user_id: r.userId,
+        type: `plan_reminder_${r.key}`,
+        title: r.title,
+        body: r.body,
+        action_url: `/plan/${r.planId}`,
+        read: false,
+      });
+      if (insertError) {
+        // Sperre wieder lösen, damit der nächste Lauf es noch einmal versucht;
+        // eine kaputte Erinnerung hält den Versand der übrigen nicht auf.
+        console.error(`[push] Plan-Erinnerung ${r.planId}:${r.key}:`, insertError.message);
+        await admin.from('notification_deliveries').delete().in('id', (locked as Array<{ id: string }>).map(l => l.id));
+        continue;
+      }
       created++;
     }
   }
