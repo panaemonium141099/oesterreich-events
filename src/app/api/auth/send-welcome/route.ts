@@ -6,32 +6,18 @@
  * from the signup completion flow — failures are logged but never returned
  * as a hard error so the signup UX stays smooth.
  *
- * Idempotent — safe to call from anywhere in the auth flow.
+ * Idempotent — safe to call from anywhere in the auth flow. Die native App
+ * ruft sie nach der Bestätigung per Code mit ihrem Bearer-Token auf.
  */
 import { NextResponse } from 'next/server';
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { sendGenericEmail } from '@/lib/email';
 import { renderWelcomeEmail } from '@/emails/welcome';
 
 export async function POST(request: Request) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options),
-          );
-        },
-      },
-    },
-  );
+  // Website: Sitzung aus den Cookies. Native App: Authorization: Bearer
+  // <Zugangstoken> (createServerSupabaseClient kennt beides).
+  const supabase = await createServerSupabaseClient();
 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
