@@ -768,6 +768,81 @@ auf den Server zeigt (Nameserver beim Registrar, Zone in Cloudflare).
 
 Betrieb, Deploy und Rückwege: `docs/ops/de-start-2026-11.md`.
 
+### 3.18 Platte voll durch Kopien in `raw_events` (2026-11-30)
+
+**Lage am 30.11.:** Platte 95 bis 98 % (75 GB, 1,6 bis 4,3 GB frei).
+`deploy-image.sh` bricht unter 4 GB frei ab; die Deploys von #503 und #504
+scheiterten daran, der von #505 lief erst, nachdem der ISR-Wächter um 10:48
+den Writable-Layer verworfen hatte (2,4 GB). Die Datenbank war in 18 Tagen
+von 9,6 auf 15 GB gewachsen.
+
+**Aufschlüsselung (Prod, 30.11.):** Datenbank 13 GB, davon `raw_events`
+8,2 GB (Heap 4,1, TOAST 3,3, Indizes 0,85; 3,11 Mio. Zeilen), `events`
+3,9 GB (377k AT, 292k DE, davon 115k DE und 70k AT seit 12.11.), dann
+`events_archive` 0,34 GB, `venues` 0,2 GB, Rest klein. `raw_events` wuchs
+seit 02.11. um rund 500.000 Zeilen je Woche (0,9 GB), 2,27 Mio. davon
+`feratel-deskline` für 82.434 Events.
+
+**Ursache:** Der Hash-Abgleich in `persistRawEvents`
+(`src/lib/db/raw-persist.ts`) las alle Fassungen von 200 Event-IDs in EINER
+Anfrage. PostgREST kappt still bei 1000 Zeilen; ab fünf Fassungen je ID
+fehlte die passende, und der Sync schrieb eine Kopie. Das schaukelte sich
+auf, weil jede Kopie die nächste Anfrage weiter kürzte. feratel synct
+stündlich (22 Läufe am Tag, je rund 3.700 neue Rohzeilen bei 27.400
+Events): 2,27 Mio. Zeilen für 252.746 verschiedene Quellenstände, in den
+jüngsten zwei Tagen hatten 6.082 von 6.878 Folgefassungen denselben Hash
+wie die vorige. Andere Quellen laufen einmal je Nacht und blieben unter
+der Schwelle (nur kultur-graz leicht).
+
+**Sofortmaßnahme (30.11., 11:03 bis 11:07 UTC):** feratel-Timer angehalten,
+behalten je Quellenstand (Quelle, Event-ID, Hash) eine Zeile, bevorzugt die
+von `events.raw_event_id` referenzierte (630.106 referenziert, keine Gruppe
+mit zwei Referenzen): 1.082.825 von 3.110.869 Zeilen. Export als
+gepacktes COPY (430 MB), beide Fremdschlüssel auf `raw_events` gelöst,
+`TRUNCATE`, Zeilen zurückgeladen, Fremdschlüssel `NOT VALID` neu angelegt
+und validiert (jede Referenz aus `events` existiert), `ANALYZE`. Rückweg
+wäre der Dump vom 30.11. 02:24 gewesen. Ergebnis: `raw_events` 8,2 → 2,5 GB,
+Datenbank-Volume 15 → 7,6 GB, Platte 95 → 87 % (9,4 GB frei). Ein
+`DELETE` mit `VACUUM FULL` ging nicht: das braucht die neue Kopie neben der
+alten, dazu WAL, bei 4 GB frei. Vorsicht bei Messungen: eine Sortierung
+über ganze Zeilen (`pg_column_size(r.*)`) schrieb Temp-Dateien bis zum
+Rand der Platte und brach mit „No space left on device“ ab (Postgres blieb
+oben); Abfragen auf `raw_events` nur über schmale Spalten.
+
+**Behoben im Code:** Der Abgleich sucht nach dem Hash
+(`idx_raw_events_hash`) und liest seitenweise (`forEachPage`), Wächter
+`src/__tests__/lib/db/raw-persist.test.ts` (sechs alte Fassungen je ID,
+1500 Zeilen mit demselben Hash).
+
+**Was die Platte sonst belegt (30.11.):** containerd 34 GB (Images 20 GB,
+davon fremde Projekte rund 6 GB; Build-Cache 13,7 GB, alle 32 Einträge
+„aktiv“, `builder prune -af` gibt 0 B frei; der Server baut seit
+`DEPLOY_BUILD=runner` nicht mehr), Datenbank 7,6 GB, drei Tages-Dumps
+4,9 GB, Swap 4 GB, fremde Projekte unter `/opt` rund 6 GB (minecraft 2,8, beatshyft 1,4, supabase-repo 1,4, flightfinder 0,35).
+
+**Dauerhaft (Vorschläge, offen):**
+1. Build-Cache loswerden: er hängt an BuildKit-Leases im containerd-Namespace
+   `moby`. Ein Neustart von Docker (Wartungsfenster, live-restore ist aus,
+   also kurzer Vollausfall aller Container) und danach
+   `docker builder prune -af` sollte die 13,7 GB freigeben; vorher messen.
+2. Dumps vom Server: Hetzner Storage Box (BX11, 1 TB) per `rclone`/`borg`,
+   auf dem Server nur der jüngste Dump. Zugleich ein echtes Offsite-Backup
+   (heute liegen Datenbank und Dumps auf derselben Platte). Der Dump-Job
+   schreibt außerdem erst in den Container (`/tmp`) und kopiert dann heraus,
+   und die Rotation löscht erst nach dem vierten Dump: um 02:20 liegen so
+   kurz fünf Dump-Größen auf der Platte. Besser: `pg_dump` direkt in eine
+   Datei auf dem Host streamen und vorher rotieren.
+3. Aufbewahrung `raw_events`: unreferenzierte Quellenstände (452.719 am
+   30.11.) nach 90 Tagen löschen, referenzierte bleiben. Nur nach Messung,
+   wie viel es bringt; die Ursache des Wachstums ist behoben.
+4. DE-Daten: 292k Zeilen, rund 40 % von `events`, die Website .de zeigt sie.
+   Vergangene DE-Termine wie AT in `events_archive` bzw. nach Frist löschen.
+5. Mehr Platz: ein Hetzner-Volume (z. B. 50 GB) für `/opt/supabase/volumes/db`
+   oder die Dumps; oder den Server eine Stufe größer (CX43, 160 GB).
+6. Wächter: Plattenalarm heute ab 80 %; die Deploy-Grenze (4 GB frei) liegt
+   bei 95 %, dazwischen meldet niemand das Wachstum der Datenbank. Ein Check
+   „Datenbank-Volume wuchs in 7 Tagen um > 1 GB“ hätte das am 09.11. gezeigt.
+
 ## 4. Getroffene Grundsatz-Entscheidungen (2026-07-07)
 
 1. **Affiliate-ID `J70` ist korrekt** und gehört uns (bestätigt). Eventim-Links im Feed

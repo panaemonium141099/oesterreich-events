@@ -13,6 +13,14 @@
  * Änderung dieser Felder legt einen neuen Quellenstand an; der alte bleibt
  * als Historie erhalten.
  *
+ * Der Abgleich sucht nach dem Hash selbst und liest seitenweise. Bis
+ * 2026-11-30 suchte er alle Fassungen von 200 Event-IDs auf einmal; ab
+ * fünf Fassungen je ID kappte PostgREST die Antwort still bei 1000 Zeilen,
+ * die passende Fassung fehlte, und der Sync legte eine Kopie an. Das
+ * schaukelte sich auf: feratel-deskline (stündlicher Sync) hatte 2,27 Mio.
+ * Rohzeilen für 252.746 verschiedene Quellenstände, `raw_events` wuchs auf
+ * 8,2 GB und die Platte des Servers lief voll (MASTERPLAN §3.18).
+ *
  * Fehlerpolitik (Review §8 B): Scheitert die Rohsicherung, wird der
  * Kandidat trotzdem geschrieben, aber nicht veröffentlicht
  * (`needs_review`, Grund `raw_persist_failed`) — eine Ortsentscheidung
@@ -21,6 +29,7 @@
 import { createHash } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScrapedEvent } from '@/types/events';
+import { forEachPage } from '@/lib/db/fetch-all';
 
 export const RAW_PARSER_VERSION = `sync-v1@${(process.env.GITHUB_SHA ?? process.env.APP_COMMIT ?? 'local').slice(0, 12)}`;
 
@@ -111,6 +120,13 @@ export interface RawPersistResult {
 
 const CHUNK = 200;
 
+interface RawRef {
+  id: string;
+  source_name: string;
+  source_event_id: string | null;
+  content_hash: string;
+}
+
 /**
  * Sichert die Rohzeilen eines Batches. Vorhandene Zeilen mit identischem
  * Inhalt (gleicher Hash) werden wiederverwendet.
@@ -129,23 +145,32 @@ export async function persistRawEvents(
   const hashes = new Map<string, string>();
   for (const e of events) hashes.set(keyOf(e), rawContentHash(e));
 
-  // 1. Bestehende Quellenstände mit gleichem Hash wiederverwenden.
-  const sourceNames = [...new Set(events.map(e => e.source_name))];
-  const sourceIds = [...new Set(events.map(e => e.source_id))];
-  for (let i = 0; i < sourceIds.length; i += CHUNK) {
-    const slice = sourceIds.slice(i, i + CHUNK);
-    const { data, error } = await supabase
-      .from('raw_events')
-      .select('id, source_name, source_event_id, content_hash')
-      .in('source_name', sourceNames)
-      .in('source_event_id', slice);
-    if (error) {
-      console.error('[raw-persist] Prefetch fehlgeschlagen:', error.message);
-      continue;
-    }
-    for (const r of data ?? []) {
-      const key = `${r.source_name}::${r.source_event_id}`;
-      if (hashes.get(key) === r.content_hash && !ids.has(key)) ids.set(key, r.id as string);
+  // 1. Bestehende Quellenstände mit gleichem Hash wiederverwenden. Gesucht
+  //    wird nach dem Hash (Index idx_raw_events_hash), nicht nach allen
+  //    Fassungen der IDs, und seitenweise: eine still gekappte Antwort
+  //    hieße eine neue Kopie je Lauf (siehe Kopfkommentar).
+  const allHashes = [...new Set(hashes.values())];
+  for (let i = 0; i < allHashes.length; i += CHUNK) {
+    const slice = allHashes.slice(i, i + CHUNK);
+    try {
+      await forEachPage<RawRef>(
+        (from, to) =>
+          supabase
+            .from('raw_events')
+            .select('id, source_name, source_event_id, content_hash')
+            .in('content_hash', slice)
+            .order('id')
+            .range(from, to),
+        (rows) => {
+          for (const r of rows) {
+            const key = `${r.source_name}::${r.source_event_id}`;
+            if (hashes.get(key) === r.content_hash && !ids.has(key)) ids.set(key, r.id);
+          }
+        },
+        { label: 'raw-persist prefetch' },
+      );
+    } catch (err) {
+      console.error('[raw-persist] Prefetch fehlgeschlagen:', (err as Error).message);
     }
   }
 
