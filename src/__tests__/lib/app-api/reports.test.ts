@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { REVIEW_WITHIN_HOURS, TARGETS, parseReport, reportMailLines } from '@/lib/app-api/reports';
 
@@ -54,5 +54,14 @@ describe('Ziele und Datenbank passen zusammen', () => {
 
   it('Profil-Spalten der Meldung sind für angemeldete Nutzer lesbar (Spaltensperre 2026-11-21)', () => {
     expect(TARGETS.profile.columns.split(',').map(c => c.trim()).sort()).toEqual(['avatar_url', 'first_name', 'id', 'last_name']);
+  });
+});
+
+describe('Routen sind im Repo', () => {
+  // .gitignore schließt Verzeichnisse namens reports/ aus (Pipeline-Berichte);
+  // am 30.11.2026 fehlten beide Routen deshalb im Deploy (404).
+  it('Melden und Prüfung liegen als Dateien vor', () => {
+    expect(existsSync('src/app/api/app/v1/reports/route.ts')).toBe(true);
+    expect(existsSync('src/app/api/admin/reports/route.ts')).toBe(true);
   });
 });
