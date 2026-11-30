@@ -132,14 +132,17 @@ Ort: `lat`/`lng` (optional `radiusKm`), sonst der Heimatort, sonst ganz Österre
 ## Signale: `POST /signals`
 
 ```json
-{ "deviceId": "a1b2c3d4e5f6", "events": [
+{ "consent": true, "deviceId": "a1b2c3d4e5f6", "events": [
   { "type": "event_impression", "eventIds": ["…uuid…"], "section": "near-today" },
   { "type": "event_open", "eventId": "…uuid…", "section": "for-you" },
   { "type": "event_dwell", "eventId": "…uuid…", "seconds": 42 },
   { "type": "event_hide", "eventId": "…uuid…", "section": "popular" } ] }
 ```
 
-- Antwort 202 `{ accepted, skipped }`. Kaputte Ereignisse werden übersprungen, nicht der
+- **Nur mit Zustimmung** (Entscheidung 30.11.2026): ohne `consent: true` oder mit einem
+  gespeicherten Nein im Konto (`trackingConsent: false` in `/me/preferences`) speichert der
+  Server nichts und antwortet `{ accepted: 0, stored: false }`. „Weniger davon“ wirkt trotzdem.
+- Antwort 202 `{ accepted, skipped, stored }`. Kaputte Ereignisse werden übersprungen, nicht der
   ganze Stapel. Höchstens 100 Ereignisse je Stapel, 30 Stapel je Minute.
 - `deviceId`: 8 bis 64 Zeichen `[A-Za-z0-9_-]`, einmal je Installation erzeugen und
   behalten. Mit Token gehören die Signale dem Nutzer.
@@ -157,11 +160,10 @@ Ort: `lat`/`lng` (optional `radiusKm`), sonst der Heimatort, sonst ganz Österre
 
 ## Offen
 
-- Datenschutz (Entscheidung beim Betreiber, nicht technisch): Einwilligung oder
-  Widerspruchsrecht für verhaltensbasierte Empfehlungen und Aufbewahrungsdauer der
-  Signale. Technisch vorbereitet: `personalized: false` schaltet alle Signale im Feed
-  ab, `DELETE /me/signals` löscht sie. Eine automatische Löschfrist für alte Signale
-  gibt es noch nicht.
+- Datenschutz entschieden (30.11.2026, siehe `docs/app-api-launch.md`): Empfehlungen aus
+  eigenen Aktionen ohne Nachfrage und abschaltbar, Verhaltens-Tracking nur mit Zustimmung.
+  Aufbewahrung: Rohdaten in `analytics_events` löscht pg_cron nach 90 Tagen
+  (`purge-analytics-raw`).
 - Abschnitt 3 der Anforderung (Freunde am Event, Kartenausschnitt, Besetzung, einzelne
   Angaben der Smart-Suche, Alben löschen) kam parallel mit PR #503.
 

@@ -41,12 +41,12 @@ export function helpItems(): HelpItem[] {
     {
       id: 'fuer-dich',
       question: 'Wie entsteht „Für dich“?',
-      answerMarkdown: 'Aus Künstlern, denen du folgst, deinen Interessen, Events, die du gemerkt hast, und Zusagen deiner Freunde in gemeinsamen Gruppen. Unter jedem Event steht der Grund. Mit „Weniger davon“ blendest du ein Event aus. In den Einstellungen kannst du die Personalisierung abschalten oder zurücksetzen.',
+      answerMarkdown: 'Aus Künstlern, denen du folgst, deinen Interessen, Events, die du gemerkt hast, und Zusagen deiner Freunde in gemeinsamen Gruppen. Unter jedem Event steht der Grund. Mit „Weniger davon“ blendest du ein Event aus. In den Einstellungen kannst du die Personalisierung abschalten oder zurücksetzen. Was du dir ansiehst und wie lange, werten wir nur aus, wenn du beim ersten Start zugestimmt hast; das kannst du jederzeit ändern.',
     },
     {
       id: 'mitteilungen',
       question: 'Wann bekomme ich Mitteilungen?',
-      answerMarkdown: `Bei Erinnerungen an deine Pläne und gemerkten Events, neuen Terminen gefolgter Künstler und Neuem von Freunden und Gruppen. Zwischen ${QUIET_FROM_HOUR} und ${QUIET_UNTIL_HOUR} Uhr schicken wir nur Erinnerungen an deine Pläne, alles andere kommt um ${QUIET_UNTIL_HOUR} Uhr. Abschalten kannst du sie in den Einstellungen.`,
+      answerMarkdown: `Bei Erinnerungen an deine Pläne und gemerkten Events, neuen Terminen gefolgter Künstler und Neuem von Freunden und Gruppen. Zwischen ${QUIET_FROM_HOUR} und ${QUIET_UNTIL_HOUR} Uhr schicken wir nur Erinnerungen an deine Pläne, alles andere kommt um ${QUIET_UNTIL_HOUR} Uhr. Werbung schicken wir nie als Mitteilung. Abschalten kannst du sie in den Einstellungen.`,
     },
     {
       id: 'melden',

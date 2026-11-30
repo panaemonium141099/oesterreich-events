@@ -894,6 +894,8 @@
     "errPasswordMismatch": "Passwords do not match.",
     "errNameRequired": "First and last name are required.",
     "errBirthDateRequired": "Please enter your date of birth.",
+    "errMinAge": "You must be at least 14 years old to create an account.",
+    "birthDateHint": "We only use your date of birth to check the minimum age of 14.",
     "successTitle": "Almost there!",
     "successBody": "We have sent a confirmation email to<br></br><email></email>.<br></br>Please confirm your email address.",
     "toLogin": "Go to login",

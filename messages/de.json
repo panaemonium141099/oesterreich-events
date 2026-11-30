@@ -894,6 +894,8 @@
     "errPasswordMismatch": "Passwörter stimmen nicht überein.",
     "errNameRequired": "Vorname und Nachname sind Pflichtfelder.",
     "errBirthDateRequired": "Bitte gib dein Geburtsdatum an.",
+    "errMinAge": "Für ein Konto musst du mindestens 14 Jahre alt sein.",
+    "birthDateHint": "Wir nutzen dein Geburtsdatum nur, um das Mindestalter von 14 Jahren zu prüfen.",
     "successTitle": "Fast geschafft!",
     "successBody": "Wir haben dir eine Bestätigungs-E-Mail an<br></br><email></email> gesendet.<br></br>Bitte bestätige deine E-Mail-Adresse.",
     "toLogin": "Zum Login",

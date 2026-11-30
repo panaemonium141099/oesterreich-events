@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/supabase/auth-context';
 import { isProfileComplete } from '@/lib/supabase/auth-context';
 import { createClient } from '@/lib/supabase/client';
 import { trackEvent } from '@/lib/analytics';
+import { isOldEnough } from '@/lib/utils/min-age';
 
 function CompleteProfilePage() {
   const t = useTranslations('Auth');
@@ -30,10 +31,8 @@ function CompleteProfilePage() {
   const [lastName, setLastName] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [phone, setPhone] = useState('');
-  const [street, setStreet] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [city, setCity] = useState('');
-  const [country, setCountry] = useState('Österreich');
 
   const [agbAccepted, setAgbAccepted] = useState(false);
   const [newsletterOptIn, setNewsletterOptIn] = useState(false);
@@ -49,12 +48,8 @@ function CompleteProfilePage() {
       if (profile.last_name) setLastName(profile.last_name);
       if (profile.birth_date) setBirthDate(profile.birth_date);
       if (profile.phone) setPhone(profile.phone);
-      if (profile.address) setStreet(profile.address);
       if (profile.postal_code) setPostalCode(profile.postal_code);
       if (profile.city) setCity(profile.city);
-      if (profile.country) {
-        setCountry(profile.country === 'AT' ? 'Österreich' : profile.country);
-      }
       // Check if user already accepted AGB (e.g. during email registration)
       if (profile.agb_accepted_at) {
         setAgbAccepted(true);
@@ -92,6 +87,10 @@ function CompleteProfilePage() {
       setError(t('errBirthDateRequired'));
       return;
     }
+    if (!isOldEnough(birthDate)) {
+      setError(t('errMinAge'));
+      return;
+    }
     if (!agbAccepted) {
       setError(t('errAgbRequired'));
       return;
@@ -99,17 +98,13 @@ function CompleteProfilePage() {
 
     setSubmitting(true);
 
-    const countryCode = country.trim().toLowerCase() === 'österreich' ? 'AT' : country.trim();
-
     const updateData: Record<string, unknown> = {
       first_name: firstName.trim(),
       last_name: lastName.trim(),
       birth_date: birthDate,
       phone: phone.trim() || null,
-      address: street.trim() || null,
       postal_code: postalCode.trim() || null,
       city: city.trim() || null,
-      country: countryCode || 'AT',
       newsletter_opt_in: newsletterOptIn,
       updated_at: new Date().toISOString(),
     };
@@ -204,6 +199,7 @@ function CompleteProfilePage() {
           value={birthDate}
           onChange={setBirthDate}
         />
+        <p className="-mt-2 text-xs text-white/40">{t('birthDateHint')}</p>
 
         {/* Optional fields */}
         <div className="pt-2">
@@ -218,16 +214,6 @@ function CompleteProfilePage() {
           value={phone}
           onChange={setPhone}
           placeholder={t('phonePlaceholder')}
-        />
-
-        <InputField
-          id="street"
-          label={t('street')}
-          type="text"
-          autoComplete="street-address"
-          value={street}
-          onChange={setStreet}
-          placeholder={t('streetPlaceholder')}
         />
 
         <div className="grid grid-cols-2 gap-3">
@@ -250,16 +236,6 @@ function CompleteProfilePage() {
             placeholder={t('cityPlaceholder')}
           />
         </div>
-
-        <InputField
-          id="country"
-          label={t('country')}
-          type="text"
-          autoComplete="country-name"
-          value={country}
-          onChange={setCountry}
-          placeholder={t('countryPlaceholder')}
-        />
 
         {/* Legal Consent */}
         {!hasExistingAgb && (

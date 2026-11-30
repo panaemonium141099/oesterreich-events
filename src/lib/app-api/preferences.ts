@@ -30,6 +30,13 @@ export interface AppPreferences {
   interests: string[];
   /** false: der Feed nutzt nur Ort und Beliebtheit, keine Signale. */
   personalized: boolean;
+  /**
+   * Zustimmung zum Verhaltens-Tracking (gesehene Events, Verweildauer,
+   * Gerätekennung): null = noch nicht gefragt. Ohne true speichert
+   * /signals nichts (Entscheidung des Betreibers 30.11.2026).
+   */
+  trackingConsent: boolean | null;
+  trackingConsentAt: string | null;
   /** null, solange nichts gespeichert ist. */
   updatedAt: string | null;
 }
@@ -43,14 +50,26 @@ export interface PreferencesRow {
   radius_km: number;
   interests: string[];
   personalized: boolean;
+  tracking_consent: boolean | null;
+  tracking_consent_at: string | null;
   updated_at: string;
 }
 
 export const PREFERENCES_COLUMNS =
-  'user_id, home_place_id, home_name, home_lat, home_lng, radius_km, interests, personalized, updated_at';
+  'user_id, home_place_id, home_name, home_lat, home_lng, radius_km, interests, personalized, tracking_consent, tracking_consent_at, updated_at';
 
 export function preferencesFromRow(row: PreferencesRow | null, config: NearConfig): AppPreferences {
-  if (!row) return { home: null, radiusKm: config.stepsKm[0], interests: [], personalized: true, updatedAt: null };
+  if (!row) {
+    return {
+      home: null,
+      radiusKm: config.stepsKm[0],
+      interests: [],
+      personalized: true,
+      trackingConsent: null,
+      trackingConsentAt: null,
+      updatedAt: null,
+    };
+  }
   const home =
     row.home_place_id && row.home_name && row.home_lat != null && row.home_lng != null
       ? { placeId: row.home_place_id, name: row.home_name, lat: row.home_lat, lng: row.home_lng }
@@ -60,6 +79,8 @@ export function preferencesFromRow(row: PreferencesRow | null, config: NearConfi
     radiusKm: Number(row.radius_km),
     interests: row.interests ?? [],
     personalized: row.personalized,
+    trackingConsent: row.tracking_consent ?? null,
+    trackingConsentAt: row.tracking_consent_at ?? null,
     updatedAt: row.updated_at,
   };
 }
@@ -124,6 +145,14 @@ export function parsePreferencesPatch(body: unknown, config: NearConfig): { patc
     patch.personalized = b.personalized;
   }
 
-  if (Object.keys(patch).length === 0) return { error: 'nichts zu ändern (home, radiusKm, interests, personalized)' };
+  if ('trackingConsent' in b) {
+    if (typeof b.trackingConsent !== 'boolean') return { error: 'trackingConsent: true oder false' };
+    patch.tracking_consent = b.trackingConsent;
+    patch.tracking_consent_at = new Date().toISOString();
+  }
+
+  if (Object.keys(patch).length === 0) {
+    return { error: 'nichts zu ändern (home, radiusKm, interests, personalized, trackingConsent)' };
+  }
   return { patch };
 }

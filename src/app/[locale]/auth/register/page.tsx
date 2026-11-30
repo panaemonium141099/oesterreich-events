@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { trackEvent } from '@/lib/analytics';
+import { isOldEnough } from '@/lib/utils/min-age';
 
 type Step = 1 | 2;
 
@@ -78,6 +79,10 @@ function RegisterPage() {
     }
     if (!birthDate) {
       setError(t('errBirthDateRequired'));
+      return;
+    }
+    if (!isOldEnough(birthDate)) {
+      setError(t('errMinAge'));
       return;
     }
 
@@ -292,6 +297,7 @@ function RegisterPage() {
             value={birthDate}
             onChange={setBirthDate}
           />
+          <p className="-mt-2 text-xs text-white/40">{t('birthDateHint')}</p>
 
           <InputField
             id="phone"

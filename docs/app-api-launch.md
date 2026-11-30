@@ -14,6 +14,30 @@ mit `Authorization: Bearer <Zugangstoken>`.
 - Meldungen prüft der Betreiber (Mail an die Betreiber-Adresse plus Liste unter
   `/admin/meldungen`). Zusage in der App: binnen 24 Stunden.
 
+Am Abend desselben Tages dazu (Abschnitt 7 der Übergabe):
+
+- **Tracking „gemischt“.** Empfehlungen aus eigenen Aktionen (Folgen, Merken,
+  Interessen, Zusagen in Gruppen) laufen ohne Nachfrage und sind abschaltbar
+  (`personalized`). Verhaltens-Tracking (gesehene Events, Verweildauer, Gerätekennung,
+  Klick-Analyse) nur nach ausdrücklicher Zustimmung. **Für die App:** beim ersten Start
+  fragen; Antwort angemeldet per `PATCH /me/preferences { trackingConsent }` speichern;
+  `POST /signals` mit `consent: true` nur nach Ja; ohne Ja auch keine Klicks an
+  `/api/analytics` senden und keine Gerätekennung erzeugen. Ohne Zustimmung speichert
+  der Server nichts, ein gespeichertes Nein gilt immer; „Weniger davon“ wirkt trotzdem.
+- **Geburtsdatum nur für das Mindestalter 14.** Registrierung und Profil lehnen jüngere
+  ab; die Datenbank auch (Trigger `profiles_mindestalter`). **Für die App:** dieselbe
+  Prüfung im Formular und der Hinweis „Wir nutzen dein Geburtsdatum nur, um das
+  Mindestalter von 14 Jahren zu prüfen.“
+- **Adresse gestrichen.** Straße und Land fragt niemand mehr ab. PLZ und Ort bleiben
+  freiwillig als „Wohnort“, weil die Mails „Events in deiner Nähe“ sie nutzen; sobald
+  diese auf den Heimatort (`/me/preferences`) umgestellt sind, fallen auch sie weg.
+  **Für die App:** keine Adressfelder.
+- **Nie Werbung als Mitteilung.** Die Hilfe sagt das zu.
+- **„Tipp des Tages buchen“ nicht in der App** (Bezahlregeln der Stores); gebucht wird
+  nur auf der Website. **Für die App:** den Knopf entfernen.
+- **Datenschutzerklärung:** Entwurf der App-Abschnitte in
+  `docs/entwurf-datenschutz-app.md`; live erst nach Prüfung und Freigabe.
+
 ## Anmeldung mit Apple (2.4)
 
 Am Auth-Server eingeschaltet, Client-ID (Audience) ist die Bundle-ID `at.lasstreffen.app`.
