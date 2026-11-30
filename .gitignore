@@ -66,6 +66,9 @@ data/AT.zip
 
 # Scrape reports
 reports/
+# Routen heißen auch so (Melden in der App, Prüfung im Admin), nicht ausschließen.
+!src/app/api/app/v1/reports/
+!src/app/api/admin/reports/
 # Added by code-review-graph
 .code-review-graph/
 
