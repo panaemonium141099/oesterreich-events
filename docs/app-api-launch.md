@@ -108,7 +108,36 @@ Zeilen), lesende Funktionen `blocked_by_me` und `has_blocked_me`, RESTRICTIVE-Po
 den Inhaltstabellen. Geprüft in einer zurückgerollten Transaktion: nach dem Blockieren sieht A
 Nachricht, Anfrage und Benachrichtigung von B nicht mehr, B sieht die eigenen weiter.
 
+## Rechtstexte (5.1)
+
+```
+GET /legal/{impressum|datenschutz|agb|quellen}
+→ { "slug": "datenschutz", "title": "Datenschutzerklärung", "updatedAt": "2026-04-22",
+    "intro": null, "sections": [{ "id": "1-verantwortlicher", "heading": "1. Verantwortlicher", "markdown": "…" }] }
+```
+
+- Quelle ist die Seite der Website: die API zerlegt deren HTML in Abschnitte. Eine Änderung
+  an der Website gilt in der App, sobald sie deployt ist (Cache eine Stunde).
+- Markdown: Absätze, `###` Zwischentitel, Listen mit `-`, Links (absolut), `**fett**`,
+  Zeilenumbruch als zwei Leerzeichen am Zeilenende.
+- `updatedAt` ist ein Tag (`YYYY-MM-DD`) oder ein Monat (`YYYY-MM`), wie auf der Seite angegeben.
+- Links auf `…/impressum`, `…/datenschutz`, `…/agb`, `…/quellen` kann die App auf ihre
+  eigenen Bildschirme umleiten.
+
+## Hilfe und Kontakt (5.2)
+
+```
+GET  /help     → { faq: [{ id, question, answerMarkdown }], contactTopics: [{ id, label }] }
+POST /contact  { topic, message, email?, device? }   → 202 { ok: true }
+```
+
+- `topic`: `event_error`, `account`, `notifications`, `other`. `message` 10 bis 4000 Zeichen.
+- Angemeldet nimmt der Server die E-Mail des Kontos; ohne Anmeldung ist `email` Pflicht.
+  Höchstens 5 Nachrichten je Stunde. Die Nachricht geht an die Support-Adresse.
+- Die Antworten der Hilfe beschreiben, was die API tut (Ruhezeit, Prüffrist, Konto löschen);
+  ändert sich eine Regel, ändert sich der Text ohne App-Update.
+
 ## Noch offen aus der Übergabe
 
-Mitteilungen, Rechtstexte, Hilfe und Kontakt, Listen als Daten, die zwei Dateien unter
-`/.well-known/`, Plan-Begleiter Stufe 2.
+Listen als Daten, die zwei Dateien unter `/.well-known/` (brauchen Team-ID und
+Fingerabdruck), Plan-Begleiter Stufe 2. Mitteilungen: `docs/app-api-push.md`.
