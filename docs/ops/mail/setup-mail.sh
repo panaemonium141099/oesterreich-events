@@ -21,7 +21,9 @@ set -euo pipefail
 DOMAIN=lasstreffen.at
 HOST=mail.lasstreffen.at
 BOXES="office support"           # je Name ein Postfach <name>@$DOMAIN
-ALIAS_TO=office@lasstreffen.at   # Ziel fuer postmaster@, abuse@, kontakt@, contact@
+ALIAS_TO=office@lasstreffen.at   # Ziel fuer postmaster@, abuse@, kontakt@, contact@, noreply@
+# noreply@ ist Absender der Auth-Mails (Brevo); die Weiterleitung fängt Antworten
+# und den Bestätigungscode für das Google-Konto mit dem Logo als Absenderbild.
 TLS=/etc/lt-mail/tls
 CADDY_CERTS=/var/lib/docker/volumes/supabase_caddy_data/_data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/$HOST
 
@@ -254,6 +256,7 @@ postmaster@$DOMAIN $ALIAS_TO
 abuse@$DOMAIN $ALIAS_TO
 kontakt@$DOMAIN $ALIAS_TO
 contact@$DOMAIN $ALIAS_TO
+noreply@$DOMAIN $ALIAS_TO
 EOF
 
 # Brevo-Relay: dieselben SMTP-Zugangsdaten, mit denen Supabase-Auth versendet.
