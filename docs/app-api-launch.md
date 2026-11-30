@@ -30,6 +30,25 @@ eine Services-ID und einen Schlüssel aus dem Apple-Developer-Konto des Betreibe
 Für Google per ID-Token (ohne Browser-Fenster) fehlen noch die Client-IDs der App für iOS
 und Android; sie kommen in `GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID` (Komma-Liste).
 
+## Registrieren und Passwort ganz in der App (2.1, 2.3)
+
+Der Auth-Server verschickt seit 30.11.2026 deutsche Mails mit sechsstelligem Code und zusätzlich
+dem Link (Vorlagen `public/email-templates/auth/`). Code und Link gelten eine Stunde.
+
+- **Bestätigung ist erzwungen** (`mailer_autoconfirm: false`): nach `signUp` gibt es keine
+  Sitzung, bis die Adresse bestätigt ist.
+  `supabase.auth.verifyOtp({ email, token, type: 'signup' })` löst den Code ein und liefert die
+  Sitzung. Mit `options.emailRedirectTo: 'lasstreffen://auth/callback'` öffnet der Link in der
+  Mail die App (die Adresse ist am Auth-Server erlaubt).
+- **Passwort zurücksetzen:** `resetPasswordForEmail(email)`, dann
+  `verifyOtp({ email, token, type: 'recovery' })` und `updateUser({ password })`.
+- **Anmelden per Code** (optional): `signInWithOtp({ email, options: { shouldCreateUser: false } })`,
+  dann `verifyOtp({ email, token, type: 'email' })`.
+- **Mindestlänge** ist 8 Zeichen, am Auth-Server erzwungen (`weak_password`, 422) und auf der
+  Website gleich.
+- **Willkommens-Mail:** nach der Bestätigung `POST /api/auth/send-welcome` mit Bearer-Token;
+  einmal je Konto, ein zweiter Aufruf antwortet `already_sent`.
+
 ## Konto löschen (2.5)
 
 ```
@@ -91,6 +110,5 @@ Nachricht, Anfrage und Benachrichtigung von B nicht mehr, B sieht die eigenen we
 
 ## Noch offen aus der Übergabe
 
-Anmeldung ganz in der App (Code statt Link, Willkommens-Mail mit Bearer, Mindestlänge),
 Mitteilungen, Rechtstexte, Hilfe und Kontakt, Listen als Daten, die zwei Dateien unter
 `/.well-known/`, Plan-Begleiter Stufe 2.
