@@ -16,6 +16,11 @@
  * „less", sofort wirksam); Impressionen, Öffnungen und Verweildauer werden
  * für ein späteres lernendes Modell gesammelt.
  *
+ * Gespeichert wird nur mit Zustimmung zum Tracking (Entscheidung des
+ * Betreibers 30.11.2026): die App fragt beim ersten Start und schickt
+ * `consent: true` mit; ein im Konto gespeichertes Nein gilt immer.
+ * „Weniger davon" ist eine bewusste Aktion und wirkt auch ohne Zustimmung.
+ *
  * Pur: nur Prüfen und Umformen.
  */
 
@@ -37,6 +42,8 @@ export interface SignalRow {
 }
 
 export interface ParsedSignals {
+  /** Die App meldet die Zustimmung zum Tracking (Antwort beim ersten Start). */
+  consent: boolean;
   deviceId: string | null;
   rows: SignalRow[];
   /** Events mit „Weniger davon" (für das Feedback angemeldeter Nutzer). */
@@ -74,7 +81,7 @@ export function parseSignals(body: unknown): ParsedSignals | { error: string } {
     rows.push(row);
     if (row.event_type === 'event_hide') hidden.push(row.event_data.eventId as string);
   }
-  return { deviceId, rows, hiddenEventIds: [...new Set(hidden)], skipped };
+  return { consent: b.consent === true, deviceId, rows, hiddenEventIds: [...new Set(hidden)], skipped };
 }
 
 function parseOne(raw: unknown): SignalRow | null {

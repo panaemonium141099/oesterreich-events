@@ -7,6 +7,7 @@ const B = '0b6e1c2a-2222-4000-8000-000000000002';
 describe('parseSignals', () => {
   it('formt jedes Ereignis in eine Zeile um', () => {
     const r = parseSignals({
+      consent: true,
       deviceId: 'dev_12345678',
       events: [
         { type: 'event_impression', eventIds: [A, B, A, 'kaputt'], section: 'near-today' },
@@ -16,6 +17,7 @@ describe('parseSignals', () => {
       ],
     });
     expect(r).toEqual({
+      consent: true,
       deviceId: 'dev_12345678',
       skipped: 0,
       hiddenEventIds: [B],
@@ -31,6 +33,11 @@ describe('parseSignals', () => {
   it('ein kaputtes Ereignis kostet nur sich selbst', () => {
     const r = parseSignals({ events: [{ type: 'event_open' }, { type: 'quatsch', eventId: A }, { type: 'event_open', eventId: A }] });
     expect(r).toMatchObject({ skipped: 2, rows: [{ event_type: 'event_open' }] });
+  });
+
+  it('ohne ausdrückliches consent: true gilt keine Zustimmung', () => {
+    expect(parseSignals({ events: [] })).toMatchObject({ consent: false });
+    expect(parseSignals({ consent: 'ja', events: [] })).toMatchObject({ consent: false });
   });
 
   it('weist kaputte Stapel ab', () => {

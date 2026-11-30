@@ -10,6 +10,7 @@ import { NotificationSettings } from '@/components/Notifications/NotificationSet
 import { toast } from 'sonner';
 import { EVENT_TZ } from '@/lib/utils/event-time';
 import { DE_LOCALE } from '@/lib/site/intl';
+import { isOldEnough, MIN_AGE_YEARS } from '@/lib/utils/min-age';
 
 /**
  * Profile editor UI as a named-export client component. Mounted by the
@@ -31,8 +32,6 @@ export function ProfilePageClient() {
   const [bio, setBio] = useState('');
   const [city, setCity] = useState('');
   const [postalCode, setPostalCode] = useState('');
-  const [address, setAddress] = useState('');
-  const [country, setCountry] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
@@ -54,8 +53,6 @@ export function ProfilePageClient() {
       setBio(profile.bio || '');
       setCity(profile.city || '');
       setPostalCode(profile.postal_code || '');
-      setAddress(profile.address || '');
-      setCountry(profile.country || '');
     }
   }, [profile]);
 
@@ -71,8 +68,8 @@ export function ProfilePageClient() {
       setError('Geburtsdatum ist ein Pflichtfeld.');
       return;
     }
-    if (!address.trim() || !postalCode.trim() || !city.trim() || !country.trim()) {
-      setError('Adresse (Straße, PLZ, Stadt, Land) sind Pflichtfelder.');
+    if (!isOldEnough(birthDate)) {
+      setError(`Für ein Konto musst du mindestens ${MIN_AGE_YEARS} Jahre alt sein.`);
       return;
     }
 
@@ -88,10 +85,8 @@ export function ProfilePageClient() {
         phone,
         birth_date: birthDate,
         bio,
-        city,
-        postal_code: postalCode,
-        address,
-        country,
+        city: city.trim() || null,
+        postal_code: postalCode.trim() || null,
       })
       .eq('id', user.id);
 
@@ -115,8 +110,6 @@ export function ProfilePageClient() {
       setBio(profile.bio || '');
       setCity(profile.city || '');
       setPostalCode(profile.postal_code || '');
-      setAddress(profile.address || '');
-      setCountry(profile.country || '');
     }
     setError('');
     setIsEditing(false);
@@ -272,7 +265,7 @@ export function ProfilePageClient() {
           </div>
 
           <div className="transition-all duration-200">
-            <label className="block text-xs text-white/40 mb-1.5">Geburtsdatum *</label>
+            <label className="block text-xs text-white/40 mb-1.5">Geburtsdatum * <span className="text-white/30">(nur zur Prüfung des Mindestalters von {MIN_AGE_YEARS} Jahren)</span></label>
             {isEditing ? (
               <input
                 type="date"
@@ -321,27 +314,12 @@ export function ProfilePageClient() {
             )}
           </div>
 
-          <h2 className="text-sm uppercase tracking-[0.15em] text-white/40 font-medium pt-4">Adresse</h2>
-
-          <div className="transition-all duration-200">
-            <label className="block text-xs text-white/40 mb-1.5">Straße *</label>
-            {isEditing ? (
-              <input
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-white/[0.06] border border-white/[0.10] text-white/90 placeholder-white/30 focus:outline-none focus:border-white/[0.15] transition-colors"
-              />
-            ) : (
-              <p className="px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-sm min-h-[46px]">
-                {address ? <span className="text-white/70">{address}</span> : <span className="text-white/30 italic">Nicht angegeben</span>}
-              </p>
-            )}
-          </div>
+          <h2 className="text-sm uppercase tracking-[0.15em] text-white/40 font-medium pt-4">Wohnort (freiwillig)</h2>
+          <p className="text-xs text-white/40 -mt-2">Nur für Mails mit Events in deiner Nähe. Wir fragen nicht nach Straße oder Hausnummer.</p>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="transition-all duration-200">
-              <label className="block text-xs text-white/40 mb-1.5">PLZ *</label>
+              <label className="block text-xs text-white/40 mb-1.5">PLZ</label>
               {isEditing ? (
                 <input
                   type="text"
@@ -356,7 +334,7 @@ export function ProfilePageClient() {
               )}
             </div>
             <div className="transition-all duration-200">
-              <label className="block text-xs text-white/40 mb-1.5">Stadt *</label>
+              <label className="block text-xs text-white/40 mb-1.5">Ort</label>
               {isEditing ? (
                 <input
                   type="text"
@@ -370,22 +348,6 @@ export function ProfilePageClient() {
                 </p>
               )}
             </div>
-          </div>
-
-          <div className="transition-all duration-200">
-            <label className="block text-xs text-white/40 mb-1.5">Land *</label>
-            {isEditing ? (
-              <input
-                type="text"
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-white/[0.06] border border-white/[0.10] text-white/90 placeholder-white/30 focus:outline-none focus:border-white/[0.15] transition-colors"
-              />
-            ) : (
-              <p className="px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-sm min-h-[46px]">
-                {country ? <span className="text-white/70">{country}</span> : <span className="text-white/30 italic">Nicht angegeben</span>}
-              </p>
-            )}
           </div>
 
           {/* Connected Apps */}
@@ -491,7 +453,7 @@ export function ProfilePageClient() {
               </button>
               <button
                 onClick={handleSave}
-                disabled={saving || !firstName || !lastName || !birthDate || !address || !postalCode || !city || !country}
+                disabled={saving || !firstName || !lastName || !birthDate}
                 className="flex-1 py-3 rounded-xl bg-indigo-500 text-white font-semibold hover:bg-indigo-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {saving ? (

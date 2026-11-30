@@ -7,7 +7,12 @@
  * sonst der Gerätekennung. `event_hide` eines angemeldeten Nutzers wirkt
  * zusätzlich sofort als Feedback „less" auf den nächsten Feed.
  *
- * Antwort 202 `{ accepted, skipped }`. Gespeichert wird wie bei
+ * Gespeichert wird nur mit Zustimmung zum Tracking: `consent: true` im Body
+ * und, bei Anmeldung, kein Nein im Konto (`user_preferences.tracking_consent`).
+ * Sonst Antwort 202 `{ accepted: 0, stored: false }`; „Weniger davon" wirkt
+ * trotzdem.
+ *
+ * Antwort 202 `{ accepted, skipped, stored }`. Gespeichert wird wie bei
  * `/api/analytics` (IP nur als Hash, Land der Seite); Rate-Limit je Nutzer,
  * Gerät oder IP.
  */
@@ -36,7 +41,22 @@ export async function POST(request: NextRequest) {
   if (!checkRateLimit(`app-signals:${sender}`, BATCHES_PER_MINUTE, 60_000).ok) {
     return NextResponse.json({ error: 'Zu viele Signale, bitte später erneut senden.' }, { status: 429, headers: { 'Retry-After': '60' } });
   }
-  if (parsed.rows.length === 0) return NextResponse.json({ accepted: 0, skipped: parsed.skipped }, { status: 202 });
+  if (parsed.rows.length === 0) return NextResponse.json({ accepted: 0, skipped: parsed.skipped, stored: false }, { status: 202 });
+
+  // „Weniger davon" ist eine bewusste Aktion, kein Tracking: wirkt immer.
+  if (user && parsed.hiddenEventIds.length > 0) {
+    const result = await writeFeedback(supabase, user.id, parsed.hiddenEventIds, 'less');
+    if (result.error) console.error('[app-api] signals hide → feedback:', result.error);
+  }
+
+  let consent = parsed.consent;
+  if (consent && user) {
+    const { data: prefs } = await supabase.from('user_preferences').select('tracking_consent').eq('user_id', user.id).maybeSingle();
+    if ((prefs as { tracking_consent: boolean | null } | null)?.tracking_consent === false) consent = false;
+  }
+  if (!consent) {
+    return NextResponse.json({ accepted: 0, skipped: parsed.skipped, stored: false }, { status: 202 });
+  }
 
   const ipHash = createHash('sha256').update(ip + '_analytics_salt').digest('hex').slice(0, 16);
   const userAgent = request.headers.get('user-agent');
@@ -58,10 +78,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Die Signale konnten nicht gespeichert werden.' }, { status: 503 });
   }
 
-  if (user && parsed.hiddenEventIds.length > 0) {
-    const result = await writeFeedback(supabase, user.id, parsed.hiddenEventIds, 'less');
-    if (result.error) console.error('[app-api] signals hide → feedback:', result.error);
-  }
-
-  return NextResponse.json({ accepted: parsed.rows.length, skipped: parsed.skipped }, { status: 202 });
+  return NextResponse.json({ accepted: parsed.rows.length, skipped: parsed.skipped, stored: true }, { status: 202 });
 }

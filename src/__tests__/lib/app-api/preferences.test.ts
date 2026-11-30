@@ -11,6 +11,8 @@ describe('preferencesFromRow', () => {
       radiusKm: 15,
       interests: [],
       personalized: true,
+      trackingConsent: null,
+      trackingConsentAt: null,
       updatedAt: null,
     });
   });
@@ -49,5 +51,18 @@ describe('parsePreferencesPatch', () => {
     expect(parsePreferencesPatch({ personalized: 'ja' }, config)).toHaveProperty('error');
     expect(parsePreferencesPatch({}, config)).toHaveProperty('error');
     expect(parsePreferencesPatch(null, config)).toHaveProperty('error');
+  });
+});
+
+describe('Zustimmung zum Tracking', () => {
+  it('ohne Zeile: noch nicht gefragt', () => {
+    expect(preferencesFromRow(null, config)).toMatchObject({ trackingConsent: null, trackingConsentAt: null });
+  });
+
+  it('PATCH setzt Antwort und Zeitpunkt, nur boolesch', () => {
+    const r = parsePreferencesPatch({ trackingConsent: false }, config);
+    expect(r).toMatchObject({ patch: { tracking_consent: false } });
+    expect('patch' in r && typeof r.patch.tracking_consent_at).toBe('string');
+    expect(parsePreferencesPatch({ trackingConsent: 'ja' }, config)).toHaveProperty('error');
   });
 });
