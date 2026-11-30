@@ -21,8 +21,10 @@ export default function ResetPasswordPage() {
       setError(t('errPasswordMismatchShort'));
       return;
     }
-    if (password.length < 6) {
-      setError(t('errPasswordMin6'));
+    // Gleiche Mindestlänge wie die Registrierung und der Auth-Server
+    // (GOTRUE_PASSWORD_MIN_LENGTH=8).
+    if (password.length < 8) {
+      setError(t('errPasswordMin8'));
       return;
     }
 

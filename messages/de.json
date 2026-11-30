@@ -924,7 +924,6 @@
     "resetTitle": "Neues Passwort setzen",
     "resetText": "Wähle ein neues Passwort für dein Konto.",
     "errPasswordMismatchShort": "Passwörter stimmen nicht überein",
-    "errPasswordMin6": "Passwort muss mindestens 6 Zeichen haben",
     "resetNewPlaceholder": "Neues Passwort",
     "resetConfirmPlaceholder": "Passwort bestätigen",
     "resetSubmit": "Passwort ändern",
