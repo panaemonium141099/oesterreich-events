@@ -72,6 +72,8 @@ export async function GET() {
     venue_alerts_enabled: true,
     today_near_you_enabled: true,
     student_alerts_enabled: false,
+    channel_push: true,
+    social_enabled: true,
   };
 
   return NextResponse.json({ preferences: prefs });
@@ -125,6 +127,11 @@ export async function PUT(request: NextRequest) {
     venue_alerts_enabled: body.venue_alerts_enabled !== false,
     today_near_you_enabled: body.today_near_you_enabled !== false,
     student_alerts_enabled: body.student_alerts_enabled === true,
+    // App (docs/app-api-push.md): Mitteilungen aufs Handy, soziale an/aus.
+    // Nur wenn mitgeschickt: die Website speichert ohne diese Felder und soll
+    // einen Schalter aus der App nicht zurücksetzen (neue Zeile: an).
+    ...(typeof body.channel_push === 'boolean' ? { channel_push: body.channel_push } : {}),
+    ...(typeof body.social_enabled === 'boolean' ? { social_enabled: body.social_enabled } : {}),
     updated_at: new Date().toISOString(),
   };
 
