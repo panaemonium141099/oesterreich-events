@@ -120,7 +120,14 @@ describe('toAppEventDetail', () => {
 
   it('gibt eine Route nur bei belegten Koordinaten', () => {
     const approx = detail();
-    expect(approx.location).toEqual({ mapsUrl: null, approximate: true, latitude: null, longitude: null });
+    expect(approx.location).toEqual({
+      mapsUrl: null,
+      approximate: true,
+      latitude: null,
+      longitude: null,
+      mapImage: null,
+      mapAttribution: null,
+    });
 
     const trusted = detail({
       location_resolution: { allowed: { route: true } } as unknown as Event['location_resolution'],

@@ -25,11 +25,96 @@ import { formatEventDate } from '@/lib/utils/event-time';
 import { isLocationApproximate, isLocationTrusted } from '@/lib/utils/location-trust';
 import { deriveEventState } from '@/lib/v4/derive-event-state';
 import { deriveTicketMeta } from '@/lib/v4/ticket-meta';
-import { absoluteUrl, toAppEventCard, type AppEventCard, type AppLandingContext } from './landing';
+import { artistSlug } from '@/lib/artists/directory';
+import type { EventLineupData } from '@/lib/events/event-lineup';
+import { BILLING_LABEL, BILLING_ORDER } from '@/lib/festivals/display';
+import { mapStaticUrl } from '@/lib/v4/map-static-url';
+import { APP_MAP_IMAGE_SIZE, absoluteUrl, toAppEventCard, type AppEventCard, type AppLandingContext } from './landing';
 
 export const APP_EVENT_DETAIL_VERSION = 1;
 
-export type AppEventDetailContext = Pick<AppLandingContext, 't' | 'locale' | 'origin'>;
+export type AppEventDetailContext = Pick<AppLandingContext, 't' | 'locale' | 'origin'> & {
+  /** Öffentliches Mapbox-Token für den Kartenausschnitt; ohne Token kein Bild. */
+  mapboxToken?: string | null;
+  /** Gibt es zu diesem Künstler-Slug ein Künstlerblatt (`/api/app/v1/artists/[slug]`)? */
+  hasArtistPage?: (slug: string) => boolean;
+};
+
+/** Zoomstufe des Kartenausschnitts: Straßenzüge rund um den Ort. */
+export const APP_EVENT_MAP_ZOOM = 14;
+
+export interface AppLineupArtist {
+  name: string;
+  /** Tag des Auftritts, wie das Festival ihn nennt („Freitag“); null ohne Angabe. */
+  day: string | null;
+  /** Bühne; null ohne Angabe. */
+  stage: string | null;
+  image: string | null;
+  /** Slug des Künstlerblatts in der App; null, wenn es keines gibt. */
+  slug: string | null;
+}
+
+/** Besetzung, gegliedert: bei Festivals nach Rolle (Headliner zuerst), sonst eine Gruppe. */
+export interface AppEventLineup {
+  groups: Array<{ key: string; label: string; artists: AppLineupArtist[] }>;
+  /** Das Festival, zu dem die Besetzung gehört (`/api/app/v1/festivals/[slug]`). */
+  festival: { slug: string; name: string } | null;
+}
+
+/** Gruppen der Besetzung aus den geladenen Zeilen; null, wenn niemand bekannt ist. */
+export function toAppEventLineup(
+  data: EventLineupData | null | undefined,
+  ctx: Pick<AppEventDetailContext, 'hasArtistPage'> = {},
+): AppEventLineup | null {
+  if (!data) return null;
+  const clean = (name: string | null | undefined) => decodeEntities(name ?? '').trim();
+
+  if (data.festivalArtists.length > 0) {
+    const grouped = new Map<string, AppLineupArtist[]>();
+    const seen = new Set<string>();
+    const sorted = [...data.festivalArtists].sort(
+      (a, b) =>
+        (a.day_label ?? '~').localeCompare(b.day_label ?? '~', 'de') ||
+        (b.confidence_score ?? 0) - (a.confidence_score ?? 0),
+    );
+    for (const row of sorted) {
+      const name = clean(row.artist_name_raw);
+      const key = row.billing && row.billing in BILLING_LABEL ? row.billing : 'unknown';
+      // Derselbe Act am selben Tag steht einmal da; an zwei Tagen zweimal.
+      const id = `${name.toLowerCase()}|${row.day_label ?? ''}`;
+      if (!name || seen.has(id)) continue;
+      seen.add(id);
+      const list = grouped.get(key) ?? [];
+      list.push({ name, day: row.day_label?.trim() || null, stage: row.stage_name?.trim() || null, image: null, slug: null });
+      grouped.set(key, list);
+    }
+    const keys = [...grouped.keys()].sort((a, b) => (BILLING_ORDER[a] ?? 99) - (BILLING_ORDER[b] ?? 99));
+    if (keys.length > 0) {
+      return {
+        groups: keys.map(key => ({ key, label: BILLING_LABEL[key] ?? key, artists: grouped.get(key)! })),
+        festival: data.festival,
+      };
+    }
+  }
+
+  const seen = new Set<string>();
+  const artists: AppLineupArtist[] = [];
+  for (const row of data.eventArtists) {
+    const name = clean(row.artist_name);
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    const slug = artistSlug(name);
+    artists.push({
+      name,
+      day: null,
+      stage: null,
+      image: row.artist_image?.trim() || null,
+      slug: slug && ctx.hasArtistPage?.(slug) ? slug : null,
+    });
+  }
+  if (artists.length === 0) return null;
+  return { groups: [{ key: 'artists', label: 'Besetzung', artists }], festival: data.festival };
+}
 
 /** Zustand der Box ohne persönliche Daten (die legt die App darüber). */
 export type AppEventBoxKind = 'ticket' | 'free' | 'doorsale' | 'unknown';
@@ -91,7 +176,16 @@ export interface AppEventDetail {
     approximate: boolean;
     latitude: number | null;
     longitude: number | null;
+    /**
+     * Kartenausschnitt um den Ort als Bild (Mapbox Static, @2x), mit Pin.
+     * Nur bei belegter Position und gesetztem Token. Unter dem Bild muss
+     * der Nachweis aus `mapAttribution` stehen.
+     */
+    mapImage: string | null;
+    mapAttribution: string | null;
   };
+  /** Besetzung; null, wenn zu diesem Event niemand bekannt ist. */
+  lineup: AppEventLineup | null;
   related: {
     heading: string;
     events: AppEventCard[];
@@ -108,6 +202,8 @@ export interface AppEventDetailInput {
   related: RelatedRow[];
   successor: Event | null;
   now: Date;
+  /** Zeilen der Besetzung (`loadEventLineup`); fehlt = keine Besetzung. */
+  lineup?: EventLineupData | null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -206,6 +302,15 @@ export function toAppEventDetail(input: AppEventDetailInput, ctx: AppEventDetail
   const trusted = isLocationTrusted(event);
   const end = event.end_date || event.start_date;
   const bl = effectiveBundesland(event);
+  const mapImage =
+    trusted && ctx.mapboxToken && event.latitude != null && event.longitude != null
+      ? mapStaticUrl([{ lng: event.longitude, lat: event.latitude }], {
+          ...APP_MAP_IMAGE_SIZE,
+          token: ctx.mapboxToken,
+          retina: true,
+          camera: { lng: event.longitude, lat: event.latitude, zoom: APP_EVENT_MAP_ZOOM },
+        })
+      : null;
 
   return {
     version: APP_EVENT_DETAIL_VERSION,
@@ -241,7 +346,10 @@ export function toAppEventDetail(input: AppEventDetailInput, ctx: AppEventDetail
       approximate: isLocationApproximate(event),
       latitude: trusted ? (event.latitude ?? null) : null,
       longitude: trusted ? (event.longitude ?? null) : null,
+      mapImage,
+      mapAttribution: mapImage ? '© Mapbox © OpenStreetMap' : null,
     },
+    lineup: toAppEventLineup(input.lineup, ctx),
     related: {
       heading:
         bl && bl in BUNDESLAND_NAMES

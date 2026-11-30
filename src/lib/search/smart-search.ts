@@ -34,6 +34,8 @@ import OpenAI from 'openai';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { isQuotaExhausted } from '@/lib/search/gemini-error';
 import { collapseSeries, pickFallbackTerms } from '@/lib/search/smart-fallback';
+import { TtlCache } from '@/lib/search/search-cache';
+import { dropsOf, hasDrops, withoutSignals } from '@/lib/search/smart-without';
 import {
   parseQuery,
   validateIntent,
@@ -140,7 +142,21 @@ export interface SmartSearchOptions {
    *  aus der Query zu erraten. Die /api/search/semantic-Route nutzt das
    *  NICHT — ihr Verhalten bleibt exakt wie vorher. */
   forceContentTypes?: ContentType[];
+  /**
+   * Erkannte Angaben, die nicht gelten sollen (Schlüssel der
+   * „Verstanden“-Chips, siehe smart-without.ts). Die Anfrage bleibt, wie
+   * sie getippt wurde; nur diese Filter fallen weg.
+   */
+  without?: string[];
 }
+
+/**
+ * Die Deutung einer Anfrage, 15 Minuten je Instanz. Gelesen wird nur, wenn
+ * eine Angabe entfernt wird (`without`): dieselbe Anfrage wurde dann eben
+ * erst gedeutet, und jedes Entfernen kostete sonst einen weiteren
+ * Modell-Aufruf aus dem geteilten Kontingent.
+ */
+const intentCache = new TtlCache<{ intent: SearchIntent; provider: 'gemini' | 'openai' }>(15 * 60_000);
 
 // ────────────────────────────────────────────────────────────────────
 // Intent-Extraktion — ein Gemini-Call pro Suche (~0,02 Cent), ersetzt
@@ -567,14 +583,26 @@ export async function runSmartSearch(
   // 1. Regex-Pass: Datum, Preis, Ort (schneller deterministischer Pfad)
   const { text: intentText, filters } = parseQuery(rawQuery);
 
+  // 1a. Entfernte Angaben: Zeitraum, Preis und Ort des Parsers fallen weg,
+  //     samt ihren Signalen (aus denen die „Verstanden“-Chips entstehen).
+  const drops = dropsOf(opts.without);
+  if (drops.date) {
+    filters.afterDate = null;
+    filters.beforeDate = null;
+  }
+  if (drops.price) filters.maxPriceTier = null;
+  if (drops.ort) filters.location = null;
+  filters.keywordSignals = withoutSignals(filters.keywordSignals, drops);
+
   // 1b. Deterministische Aktivitäts-Signale + Gemeinde — laufen VOR dem
   //     Pfad-Gating und unabhängig vom LLM (Pflicht, Epic E9: sonst
   //     landen Aktivitäts-Queries im No-AI-Fallback doch im Event-Pfad).
-  const activitySignals = detectActivityIntent(rawQuery);
-  const detectedGemeinde = detectGemeindeInQuery(rawQuery);
+  const detectedSignals = detectActivityIntent(rawQuery);
+  const activitySignals = drops.setting ? { ...detectedSignals, indoor: false } : detectedSignals;
+  const detectedGemeinde = drops.ort ? null : detectGemeindeInQuery(rawQuery);
   // fn-19: "umkreis 20 km" übersteuert den Default-Radius (15 km bzw.
   // City-Hub-Wert) — der User weiß besser als die Map, wie weit er fährt.
-  const radiusOverride = detectRadiusKm(rawQuery);
+  const radiusOverride = drops.ort ? null : detectRadiusKm(rawQuery);
   const gemeinde: DetectedGemeinde | null = detectedGemeinde
     ? { ...detectedGemeinde, radiusKm: radiusOverride ?? detectedGemeinde.radiusKm }
     : null;
@@ -584,10 +612,15 @@ export async function runSmartSearch(
   //    je mit Timeout: eine hängende API darf die Suche nicht bis zum
   //    Function-Timeout blockieren — nach Ablauf degradiert die Suche in
   //    den deterministischen Volltext-Fallback (und sagt es im Signal).
-  const extracted = await extractIntent(rawQuery, intentText, {
-    gemini: process.env.GEMINI_API_KEY,
-    openai: process.env.OPENAI_API_KEY,
-  });
+  const intentKey = rawQuery.trim().toLowerCase();
+  const remembered = hasDrops(drops) ? intentCache.get(intentKey) : null;
+  const extracted = remembered
+    ? structuredClone(remembered)
+    : await extractIntent(rawQuery, intentText, {
+        gemini: process.env.GEMINI_API_KEY,
+        openai: process.env.OPENAI_API_KEY,
+      });
+  if (extracted && !remembered) intentCache.set(intentKey, structuredClone(extracted));
   let intent: SearchIntent | null = extracted?.intent ?? null;
   let intentSource: 'ai' | 'fallback' = 'ai';
 
@@ -611,6 +644,14 @@ export async function runSmartSearch(
         ? ['event', 'activity']
         : ['event'];
   }
+  // Entfernte Angaben, die aus der Deutung kommen: Ausflugsziele und
+  // einzelne Kategorien. Vor dem Text-Fallback, damit eine Anfrage, der so
+  // die letzte Facette fehlt, wieder nach ihren Wörtern sucht.
+  if (drops.content) intent.contentTypes = ['event'];
+  if (drops.categories.size > 0) {
+    intent.categories = intent.categories.filter(c => !drops.categories.has(c));
+  }
+
   // Deterministischer Text-Fallback: die Wörter des gestrippten
   // Intent-Texts gehen als AND-verknüpfte Suchbegriffe in die
   // ilike-Suche (max 2, Auswahl in smart-fallback.ts — jedes Wort ist ein
@@ -642,7 +683,7 @@ export async function runSmartSearch(
 
   // Ort: Regex gewinnt (deterministisch); AI ergänzt nur bei Regex-Miss
   // (Tippfehler-Fälle) — Whitelist-Guard via resolveIntentLocation.
-  if (!filters.location) {
+  if (!filters.location && !drops.ort) {
     const aiLoc = resolveIntentLocation(intent.location);
     if (aiLoc) {
       filters.location = aiLoc;

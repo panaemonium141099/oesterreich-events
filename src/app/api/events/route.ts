@@ -7,6 +7,7 @@ import { computeStudentScore, isFreeEvent, MIN_STUDENT_SCORE } from '@/lib/utils
 import { SITE_COUNTRY } from '@/lib/site-country';
 import { REGION_COLUMN } from '@/lib/site/region-filter';
 import { splitRegionFromSearch } from '@/lib/search/region-in-search';
+import { parseNear, radiusBbox, radiusOrClause } from '@/lib/geo/radius-filter';
 
 // Edge-cached: s-maxage in der Response bestimmt die TTL pro URL.
 // Route bleibt automatisch dynamic wegen request.nextUrl.searchParams.
@@ -271,6 +272,12 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // Umkreis („In meiner Nähe“): near=lat,lng und radius=<km>. Geht einem
+  // bbox vor; das Rechteck um den Kreis dient als Vorfilter, die genaue
+  // Form kommt weiter unten als Streifen (src/lib/geo/radius-filter.ts).
+  const near = parseNear(searchParams.get('near'), searchParams.get('radius'));
+  if (near) filters.bbox = radiusBbox(near);
+
   // Include unmapped events (NULL coordinates) in a separate array
   const includeUnmapped = searchParams.get('includeUnmapped') === 'true';
 
@@ -292,7 +299,7 @@ export async function GET(request: NextRequest) {
       (filters.bundeslands && filters.bundeslands.some(b => b !== 'all')) ||
       (filters.bundesland && filters.bundesland !== 'all');
     const hasCategoryFilter = !!filters.category || (filters.categories && filters.categories.length > 0);
-    const needsCount = !filters.cursor && (filters.limit <= 10000) && (hasBundeslandFilter || !!searchRegionId || !!filters.search || hasCategoryFilter);
+    const needsCount = !filters.cursor && (filters.limit <= 10000) && (hasBundeslandFilter || !!searchRegionId || !!filters.search || hasCategoryFilter || !!near);
     // Slim select for the map/list view — every field the cached
      // CachedEvent type lists, plus slug for routing. NO description, no
      // enrichment arrays (audience/vibe/etc.) — those are fetched on
@@ -598,6 +605,7 @@ export async function GET(request: NextRequest) {
         .gte('longitude', westLng)
         .lte('longitude', eastLng);
     }
+    if (near) query = query.or(radiusOrClause(near));
 
     // Place-scope filter — set by clicking a Gemeinde in the search
     // dropdown. Match events that "belong to" that place via any of:
