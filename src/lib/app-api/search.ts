@@ -34,8 +34,14 @@ export type AppSearchContext = Pick<AppLandingContext, 't' | 'locale' | 'origin'
 export interface AppSearch {
   version: typeof APP_SEARCH_VERSION;
   query: string;
-  /** „Verstanden": was aus der Anfrage gelesen wurde (Ort, Zeit, Budget …). */
+  /**
+   * „Verstanden": was aus der Anfrage gelesen wurde (Ort, Zeit, Budget …).
+   * Jede Angabe lässt sich einzeln entfernen: dieselbe Anfrage noch einmal
+   * schicken, mit `without` = bisherige Liste plus `key` der Angabe.
+   */
   chips: UnderstoodChip[];
+  /** Entfernte Angaben dieser Antwort (Schlüssel), sortiert; leer ohne. */
+  without: string[];
   /** Der Satz über den Regalen: was gefunden wurde, und was nicht. */
   summary: string;
   /** Weder Events noch Ausflugsziele. */
@@ -53,7 +59,12 @@ export interface AppSearch {
   refine: RefineChip[];
 }
 
-export function toAppSearch(payload: SmartSearchPayload, ctx: AppSearchContext, now: Date): AppSearch {
+export function toAppSearch(
+  payload: SmartSearchPayload,
+  ctx: AppSearchContext,
+  now: Date,
+  without: string[] = [],
+): AppSearch {
   const cardCtx = { ...ctx, mapboxToken: null };
   const chips = buildUnderstoodChips(payload.parsed);
   const activities = payload.activityMatches ?? [];
@@ -63,6 +74,7 @@ export function toAppSearch(payload: SmartSearchPayload, ctx: AppSearchContext, 
     version: APP_SEARCH_VERSION,
     query: payload.query,
     chips,
+    without,
     summary: buildConciergeLine({
       count: payload.count,
       activities: activities.length,
