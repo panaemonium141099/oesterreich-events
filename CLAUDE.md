@@ -659,9 +659,19 @@ npm run import:festivals     # data/festivals-upcoming.json → festivals + fest
   ab) und vergleicht die Lage ohne ihre Zahlen. Vorher löste jeder
   Prozentpunkt der Platte eine neue Mail aus, 189 in drei Tagen, die
   Berichte der Pipelines gingen darin unter (2026-11-12).
-- `deploy.sh` bricht unter 8 GB freier Platte ab. Am 12.11.2026 waren es
-  4 GB, beide Deploys des Tages liefen nicht. Platte: containerd 33 GB,
-  Datenbank 9,6 GB (`raw_events` 4,7 GB), sieben Tages-Dumps 7,2 GB.
+- Platte des Servers (75 GB) ist der Engpass: `deploy-image.sh` bricht
+  unter 4 GB frei ab (`deploy.sh` unter 8 GB). Am 30.11.2026 standen dort
+  1,6 bis 4,3 GB, die Deploys von #503 und #504 scheiterten. Ursache:
+  `raw_events` 8,2 GB, davon zwei Drittel Kopien, weil der Hash-Abgleich in
+  `persistRawEvents` an der 1000-Zeilen-Kappe hing und der stündliche
+  feratel-Sync jedes Mal neu schrieb. Behoben (Abgleich nach Hash,
+  seitenweise) und bereinigt: `raw_events` 2,5 GB, Platte 87 %. Rest:
+  containerd 34 GB (davon Build-Cache 13,7 GB, nicht freigebbar ohne
+  Docker-Neustart), drei Tages-Dumps 4,9 GB, fremde Projekte rund 12 GB.
+  Abfragen auf `raw_events` nur über schmale Spalten: eine Sortierung über
+  ganze Zeilen lief am 30.11. mit Temp-Dateien in „No space left on
+  device“. Vorschläge (Storage Box, Docker-Neustart, Aufbewahrung):
+  MASTERPLAN §3.18.
 - Eventim-Feed-Passwort stand bis 2026-07-08 in der öffentlichen Repo-History
   — Rotation bei Eventim angeraten (MASTERPLAN P0-Merker).
 - Dev-Umgebung Windows/Node 24: Browser-Streaming von RSC-Seiten kann lokal
