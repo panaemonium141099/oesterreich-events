@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  Flag,
   LayoutDashboard,
   Activity,
   ShieldCheck,
@@ -45,6 +46,7 @@ const NAV_ITEMS = [
   { label: 'SEO', icon: LineChart, href: '/admin/seo' },
   { label: 'Outreach', icon: Send, href: '/admin/outreach' },
   { label: 'Moderation', icon: Shield, href: '/admin/moderation' },
+  { label: 'Meldungen', icon: Flag, href: '/admin/meldungen' },
   // Öffentlich eingereichte Events aus /event-inserieren — manuelle Freigabe
   { label: 'Inserate', icon: FileText, href: '/admin/inserate' },
   { label: 'Boost & Startseite', icon: Rocket, href: '/admin/boost' },
