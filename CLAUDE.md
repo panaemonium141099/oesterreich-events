@@ -428,6 +428,13 @@ node / next.js
   Erweiterung 15/30/60 km → Bundesland → Land über `APP_NEAR_*`. Heimatort
   ist immer ein Gemeinde-Mittelpunkt. Tabellen `user_preferences`,
   `user_event_feedback`, Spalte `analytics_events.device_id`.
+- **App-API Store-Pflichten (2026-11-30):** `DELETE /api/app/v1/me` (Konto
+  löschen, Gruppen/Alben gehen an andere, `src/lib/app-api/account-delete.ts`),
+  `/reports`, `/me/blocks`, Prüfung unter `/admin/meldungen` (24 h). Blockieren
+  setzt die DB durch: RESTRICTIVE-Policies mit `blocked_by_me()` auf allen
+  Inhaltstabellen; neue Tabelle mit Nutzerinhalten braucht dieselbe Policy
+  (Wächter `reports.test.ts`). Apple-Anmeldung per ID-Token ist am Auth-Server
+  an (`docker-compose.override.yml`, Bundle-ID). Vertrag `docs/app-api-launch.md`.
 - `src/app/entdecken/page.tsx` — Liste + Smart-Suche (Tabs)
 - **Freizeitaktivitäten (fn-18, zweite Inhaltssäule neben Events):**
   `src/app/[locale]/aktivitaeten/page.tsx` (Übersicht),
