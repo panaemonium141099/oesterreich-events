@@ -128,6 +128,25 @@ describe('planFeed mit Signalen', () => {
   });
 });
 
+describe('planFeed bei vollem Bestand', () => {
+  it('ohne Position über 90.000 Punkte in unter einer Sekunde', () => {
+    const many = payloadOf(
+      Array.from({ length: 90_000 }, (_, i) => ({
+        id: sid(i + 1),
+        lat: 47 + (i % 200) / 100,
+        lng: 10 + (i % 700) / 100,
+        category: CATS[i % CATS.length],
+        day: i % 3 === 0 ? '2026-11-05' : '2026-11-07',
+        score: i % 76,
+      })),
+    );
+    const t = performance.now();
+    const feed = planFeed({ ...base, payload: many, position: null, homeBundesland: null });
+    expect(performance.now() - t).toBeLessThan(1000);
+    expect(feed.every(s => s.items.length === 12)).toBe(true);
+  });
+});
+
 describe('Texte', () => {
   it('Entfernung mit „ca." bei Gemeinde-Mittelpunkten', () => {
     expect(nearLabel(4.24, 'exact')).toBe('4,2 km entfernt');

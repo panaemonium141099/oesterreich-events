@@ -165,6 +165,8 @@ const LESS_PENALTY_POINTS = 15;
 /** Entfernung in den Nähe-Abschnitten: Score-Punkte am Rand des Umfangs. */
 const NEAR_DISTANCE_POINTS = 30;
 const POPULAR_DISTANCE_POINTS = 10;
+/** So viele Kandidaten je gezeigtem Platz bekommt die Vielfalt zur Auswahl. */
+const DIVERSITY_POOL_FACTOR = 4;
 
 interface Personal {
   value: number;
@@ -252,11 +254,21 @@ export function planFeed(input: FeedInput): PlannedSection[] {
     if (dist && !popular) return { kind: 'near', label: nearLabel(distanceKm(i)!, pointPrecision(p, i)) };
     return { kind: 'popular', label: position ? 'Beliebt in deiner Nähe' : 'Gerade beliebt' };
   };
-  const take = (ranked: Array<{ i: number; reason: FeedReason }>): PlannedItem[] => {
-    const fresh = ranked.filter(r => !used.has(r.i));
-    const picked = diversify(fresh, r => p.cats[p.cat[r.i]] || null).slice(0, FEED_SECTION_SIZE);
-    for (const r of picked) used.add(r.i);
-    return picked.map(r => ({ index: r.i, distanceKm: distanceKm(r.i), reason: r.reason }));
+  /**
+   * Die ersten Events der Rangfolge, die noch in keinem Abschnitt stehen,
+   * mit Vielfalt. Nur der Kopf der Liste geht in `diversify` (ohne Position
+   * sind es sonst rund 90.000 Kandidaten); Begründungen nur für die Gezeigten.
+   */
+  const take = (order: number[], reasonOf: (i: number) => FeedReason): PlannedItem[] => {
+    const head: number[] = [];
+    for (const i of order) {
+      if (used.has(i)) continue;
+      head.push(i);
+      if (head.length >= FEED_SECTION_SIZE * DIVERSITY_POOL_FACTOR) break;
+    }
+    const picked = diversify(head, i => p.cats[p.cat[i]] || null, 2, FEED_SECTION_SIZE);
+    for (const i of picked) used.add(i);
+    return picked.map(i => ({ index: i, distanceKm: distanceKm(i), reason: reasonOf(i) }));
   };
   const byRank = (indices: number[], rank: (i: number) => number) =>
     indices
@@ -277,7 +289,8 @@ export function planFeed(input: FeedInput): PlannedSection[] {
       .map(x => ({ i: x.i, reason: x.pers.reason!, r: x.pers.value + p.score[x.i] / 100 - W.distance * relDist(x.i, scope) }))
       .sort((a, b) => b.r - a.r || p.start[a.i] - p.start[b.i] || (p.ids[a.i] < p.ids[b.i] ? -1 : 1));
     if (ranked.length >= FOR_YOU_MIN) {
-      const items = take(ranked);
+      const reasons = new Map(ranked.map(x => [x.i, x.reason]));
+      const items = take(ranked.map(x => x.i), i => reasons.get(i)!);
       if (items.length >= FOR_YOU_MIN) sections.push({ id: 'for-you', title: 'Für dich', scope, items });
       else for (const it of items) used.delete(it.index);
     }
@@ -287,7 +300,7 @@ export function planFeed(input: FeedInput): PlannedSection[] {
   {
     const { scope, indices } = scoped({ dateFrom: today, dateTo: today });
     const order = byRank(indices, i => p.score[i] - NEAR_DISTANCE_POINTS * relDist(i, scope) - lessPenalty(i));
-    const items = take(order.map(i => ({ i, reason: baseReason(i, false) })));
+    const items = take(order, i => baseReason(i, false));
     if (items.length > 0) sections.push({ id: 'near-today', title: `Heute${near}`, scope, items });
   }
 
@@ -295,7 +308,7 @@ export function planFeed(input: FeedInput): PlannedSection[] {
   {
     const { scope, indices } = scoped({ dateFrom: weekend.from, dateTo: weekend.to });
     const order = byRank(indices, i => p.score[i] - NEAR_DISTANCE_POINTS * relDist(i, scope) - lessPenalty(i));
-    const items = take(order.map(i => ({ i, reason: baseReason(i, false) })));
+    const items = take(order, i => baseReason(i, false));
     if (items.length > 0) sections.push({ id: 'near-weekend', title: `Am Wochenende${near}`, scope, items });
   }
 
@@ -303,7 +316,7 @@ export function planFeed(input: FeedInput): PlannedSection[] {
   {
     const { scope, indices } = scoped({ dateFrom: today, dateTo: horizonEnd });
     const order = byRank(indices, i => p.score[i] - POPULAR_DISTANCE_POINTS * relDist(i, scope) - lessPenalty(i));
-    const items = take(order.map(i => ({ i, reason: baseReason(i, true) })));
+    const items = take(order, i => baseReason(i, true));
     if (items.length > 0) {
       const title = position ? 'Beliebt in deiner Nähe' : `Beliebt in ${getSite().countryName.de}`;
       sections.push({ id: 'popular', title, scope, items });

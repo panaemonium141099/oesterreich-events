@@ -169,6 +169,9 @@ describe('diversify', () => {
     const out = diversify(['M1', 'M2', 'M3', 'M4', 'K1', 'S1'], x => x[0]);
     expect(out).toEqual(['M1', 'M2', 'K1', 'M3', 'M4', 'S1']);
   });
+  it('hört nach limit Einträgen auf', () => {
+    expect(diversify(['M1', 'M2', 'M3', 'K1', 'S1'], x => x[0], 2, 3)).toEqual(['M1', 'M2', 'K1']);
+  });
   it('lässt die Reihenfolge, wenn nichts anderes übrig ist', () => {
     expect(diversify(['M1', 'M2', 'M3'], x => x[0])).toEqual(['M1', 'M2', 'M3']);
   });

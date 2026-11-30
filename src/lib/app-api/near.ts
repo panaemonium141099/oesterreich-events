@@ -335,12 +335,18 @@ export function sortPoints(p: MapPointsPayload, idx: number[], sort: NearSort, d
 /**
  * Höchstens `maxRun` Events derselben Kategorie hintereinander. Greift das
  * nächste passende Event von weiter hinten vor; gibt es keins, bleibt die
- * Reihenfolge (lieber gleiche Kategorie als eine kürzere Liste).
+ * Reihenfolge (lieber gleiche Kategorie als eine kürzere Liste). Nach
+ * `limit` Einträgen ist Schluss (Aufwand wächst mit Liste mal Länge).
  */
-export function diversify<T>(items: T[], categoryOf: (item: T) => string | null, maxRun = 2): T[] {
+export function diversify<T>(
+  items: T[],
+  categoryOf: (item: T) => string | null,
+  maxRun = 2,
+  limit = Infinity,
+): T[] {
   const rest = [...items];
   const out: T[] = [];
-  while (rest.length > 0) {
+  while (rest.length > 0 && out.length < limit) {
     const n = out.length;
     const runCat = n >= maxRun ? categoryOf(out[n - 1]) : null;
     const blocked =
