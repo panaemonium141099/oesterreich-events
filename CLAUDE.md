@@ -420,6 +420,14 @@ node / next.js
   `event_artists`, Helfer `src/lib/v4/followed-live.ts`, Abgleich in JS) und
   `followedNames` (normalisiert über `src/lib/artists/normalize-name.ts`);
   `matches` und die ID-Sets liefert die Route weiter, seit fn-30 ohne Leser
+- **App-API Ort und Personalisierung (2026-11-30):** `/api/app/v1/events` mit
+  `lat`/`lng`/`radiusKm`/`sort=distance`, `/places`, `/feed`,
+  `/me/preferences`, `/me/feedback`, `/signals`, `/me/signals`; Vertrag in
+  `docs/app-api-personalisierung.md`. Umkreis und Feed rechnen über den
+  Karten-Snapshot im Speicher (`src/lib/app-api/snapshot.ts`, `near.ts`),
+  Erweiterung 15/30/60 km → Bundesland → Land über `APP_NEAR_*`. Heimatort
+  ist immer ein Gemeinde-Mittelpunkt. Tabellen `user_preferences`,
+  `user_event_feedback`, Spalte `analytics_events.device_id`.
 - `src/app/entdecken/page.tsx` — Liste + Smart-Suche (Tabs)
 - **Freizeitaktivitäten (fn-18, zweite Inhaltssäule neben Events):**
   `src/app/[locale]/aktivitaeten/page.tsx` (Übersicht),

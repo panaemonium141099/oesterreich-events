@@ -52,6 +52,17 @@ function dayToIso(day: number): string {
   return new Date(EPOCH_MS + day * 86_400_000).toISOString();
 }
 
+/** Wiener Kalendertag (YYYY-MM-DD) als Tages-Offset des Snapshots (`start`/`end`). */
+export function mapPointDayOffset(day: string): number {
+  const [y, m, d] = day.slice(0, 10).split('-').map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - EPOCH_MS) / 86_400_000);
+}
+
+/** Tages-Offset des Snapshots als Wiener Kalendertag (YYYY-MM-DD). */
+export function mapPointDay(offset: number): string {
+  return dayToIso(offset).slice(0, 10);
+}
+
 /**
  * Kann der aktuelle Filter-Satz komplett client-seitig über die Punkte
  * beantwortet werden? Bundesland/District/Kategorie/Datum/PriceTier/
@@ -77,37 +88,40 @@ export function pointsEligible(filters: EventFilters): boolean {
  *  sie daran und laden das volle Event nach. */
 export type PointEvent = Event;
 
-/** Auch von der App-API genutzt (src/lib/app-api/discover-data.ts), die den Snapshot serverseitig liest. */
+/** Auch von der App-API genutzt (src/app/api/app/v1/discover), die den Snapshot serverseitig liest. */
 export function decodeMapPoints(p: MapPointsPayload): PointEvent[] {
   const out = new Array<PointEvent>(p.n);
-  for (let i = 0; i < p.n; i++) {
-    const flags = p.flags[i] ?? 0;
-    out[i] = {
-      id: p.ids[i],
-      title: null,
-      slug: null,
-      latitude: p.lat[i],
-      longitude: p.lng[i],
-      category: p.cats[p.cat[i]] || null,
-      start_date: dayToIso(p.start[i]),
-      end_date: p.end[i] ? dayToIso(p.end[i]) : null,
-      bundesland: p.bls[p.bl[i]] || null,
-      district: p.districts[p.district[i]] || null,
-      price_tier: p.tiers[p.tier[i]] || null,
-      price_text: flags & 8 ? 'gratis' : null,
-      event_score: p.score[i],
-      is_boosted: !!(flags & 1),
-      is_student_friendly: !!(flags & 2),
-      is_family_friendly: !!(flags & 4),
-      // fn-25: Bit 4 markiert Gemeinde-/PLZ-Mittelpunkte und unbestätigte
-      // Positionen; die Karte zeigt sie als Sammelmarker, nie als Event-Pin.
-      location_status: flags & MAP_FLAG_APPROXIMATE ? 'municipality_only' : 'address_confirmed',
-      geocoding_confidence: flags & MAP_FLAG_APPROXIMATE ? 'gemeinde-centroid' : 'scraper',
-      image_url: null,
-      location_name: null,
-    } as unknown as PointEvent;
-  }
+  for (let i = 0; i < p.n; i++) out[i] = decodeMapPoint(p, i);
   return out;
+}
+
+/** Ein Punkt des Snapshots als Pseudo-Event (App-API: Umkreis, Feed). */
+export function decodeMapPoint(p: MapPointsPayload, i: number): PointEvent {
+  const flags = p.flags[i] ?? 0;
+  return {
+    id: p.ids[i],
+    title: null,
+    slug: null,
+    latitude: p.lat[i],
+    longitude: p.lng[i],
+    category: p.cats[p.cat[i]] || null,
+    start_date: dayToIso(p.start[i]),
+    end_date: p.end[i] ? dayToIso(p.end[i]) : null,
+    bundesland: p.bls[p.bl[i]] || null,
+    district: p.districts[p.district[i]] || null,
+    price_tier: p.tiers[p.tier[i]] || null,
+    price_text: flags & 8 ? 'gratis' : null,
+    event_score: p.score[i],
+    is_boosted: !!(flags & 1),
+    is_student_friendly: !!(flags & 2),
+    is_family_friendly: !!(flags & 4),
+    // fn-25: Bit 4 markiert Gemeinde-/PLZ-Mittelpunkte und unbestätigte
+    // Positionen; die Karte zeigt sie als Sammelmarker, nie als Event-Pin.
+    location_status: flags & MAP_FLAG_APPROXIMATE ? 'municipality_only' : 'address_confirmed',
+    geocoding_confidence: flags & MAP_FLAG_APPROXIMATE ? 'gemeinde-centroid' : 'scraper',
+    image_url: null,
+    location_name: null,
+  } as unknown as PointEvent;
 }
 
 // ── In-Memory-Cache (Modul-Scope, TTL = CDN-Frische) ─────────────────────

@@ -13,11 +13,18 @@
  * Mehrere Kategorien: `categories=Musik,Sport & Bewegung` (Komma-getrennt,
  * ein Event passt, wenn es eine davon trägt); `category` bleibt für eine.
  *
- * In meiner Nähe: `near=<lat>,<lng>` und `radius=<km>` (1 bis 100, ohne
- * Angabe 25). Der Punkt wird auf drei Nachkommastellen gerundet. Jede Karte
- * trägt dann `distanceKm` (Luftlinie, eine Nachkommastelle); null, wenn die
- * Position des Events nur ungefähr bekannt ist. Zählung (`countOnly`) und
- * Liste nutzen denselben Filter.
+ * In der Nähe (docs/app-api-personalisierung.md): `lat`, `lng`, optional
+ * `radiusKm` (1 bis 100, Standard 15), `widen=false`, `sort=distance`. Die
+ * Karten tragen `distanceKm` und `locationPrecision`, die Antwort `scope`
+ * (wie weit der Server den Umkreis erweitert hat). Den Weg wählt
+ * `src/lib/app-api/near-events.ts`: Filter, die der Karten-Snapshot kennt,
+ * rechnet er dort (mit Erweiterung); mit Textsuche, Tags & Co. fragt die
+ * Route `/api/events` mit dem Kreis (`near`/`radius`), ohne Erweiterung.
+ * `bbox` geht nicht zusammen mit einer Position.
+ *
+ * Ältere Form: `near=<lat>,<lng>` und `radius=<km>` (1 bis 100, ohne
+ * Angabe 25), reiner Filter ohne Erweiterung; `distanceKm` ist dort null,
+ * wenn die Position des Events nur ungefähr bekannt ist.
  *
  * `ids=<Kurz-ID,…>` (1 bis 48 Kurz-IDs aus dem Karten-Snapshot, je 12 Hex)
  * liefert stattdessen genau diese Events als Karten, in der Reihenfolge der
@@ -34,6 +41,21 @@ import { parseNear } from '@/lib/geo/radius-filter';
 import { distanceKm } from '@/lib/geolocation';
 import { locationOutputs } from '@/lib/location/gating';
 import type { Event } from '@/types/events';
+import { nearConfig, radiusLabel, type NearConfig, type NearScope } from '@/lib/app-api/near';
+import {
+  NON_SNAPSHOT_PARAMS,
+  decodeNearCursor,
+  eventDistanceKm,
+  eventPrecision,
+  nearEligible,
+  parseNearRequest,
+  planNearPage,
+  pointPrecision,
+  roundKm,
+  snapshotFilter,
+  type NearRequest,
+} from '@/lib/app-api/near-events';
+import { hydratePoints, loadSnapshot } from '@/lib/app-api/snapshot';
 
 /** Parameter von /api/events, die die App setzen darf. */
 const ALLOWED = [
@@ -91,6 +113,7 @@ async function eventsByShortIds(raw: string) {
 /**
  * Luftlinie vom Standort zum Event in km, eine Nachkommastelle. Null, wenn
  * die Position keine Distanzangabe trägt (Gating wie auf der Website).
+ * Nur für die ältere Form `near`/`radius`.
  */
 function cardDistanceKm(event: Event, near: { lat: number; lng: number }): number | null {
   if (event.latitude == null || event.longitude == null) return null;
@@ -98,20 +121,80 @@ function cardDistanceKm(event: Event, near: { lat: number; lng: number }): numbe
   return Math.round(distanceKm(near.lat, near.lng, event.latitude, event.longitude) * 10) / 10;
 }
 
+function pageLimit(source: URLSearchParams): number {
+  const limit = Number.parseInt(source.get('limit') ?? '', 10);
+  return Number.isFinite(limit) ? Math.min(Math.max(limit, 1), MAX_LIMIT) : DEFAULT_LIMIT;
+}
+
+const badRequest = (error: string) =>
+  NextResponse.json({ error }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+
+/** Umkreis über den Karten-Snapshot: exakte Zahl, Erweiterung, jede Sortierung. */
+async function nearFromSnapshot(source: URLSearchParams, near: NearRequest, config: NearConfig) {
+  const offset = decodeNearCursor(source.get('cursor'));
+  if (offset == null) return badRequest('cursor gehört nicht zu dieser Liste');
+  const countOnly = source.get('countOnly') === 'true';
+  try {
+    const { payload, stale } = await loadSnapshot();
+    const page = planNearPage(payload, snapshotFilter(source), near, config, {
+      offset,
+      limit: countOnly ? 0 : pageLimit(source),
+    });
+    const headers = {
+      'Cache-Control': stale ? 'no-store' : 'public, max-age=60, s-maxage=300, stale-while-revalidate=900',
+    };
+    if (countOnly) return NextResponse.json({ total: page.total, scope: page.scope }, { headers });
+
+    const [hydrated, ctx] = await Promise.all([hydratePoints(payload, page.indices), cardContext()]);
+    const events = hydrated.map(({ index, event }) => ({
+      ...toAppEventCard(event, ctx),
+      distanceKm: roundKm(page.dist[index]),
+      locationPrecision: pointPrecision(payload, index),
+    }));
+    return NextResponse.json(
+      { events, total: page.total, nextCursor: page.nextCursor, hasMore: page.hasMore, scope: page.scope },
+      { headers },
+    );
+  } catch (err) {
+    console.error('[app-api] events near:', err instanceof Error ? err.message : err);
+    return NextResponse.json(
+      { error: 'Die Liste ist gerade nicht verfügbar.' },
+      { status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+    );
+  }
+}
+
 export async function GET(request: NextRequest) {
   const source = request.nextUrl.searchParams;
   const ids = source.get('ids');
   if (ids !== null) return eventsByShortIds(ids);
+
+  const config = nearConfig();
+  const parsed = parseNearRequest(source, config);
+  if ('error' in parsed) return badRequest(parsed.error);
+  const position = parsed.near;
+  if (position && source.get('near')) return badRequest('lat/lng oder near, nicht beides');
+  if (position && source.get('bbox')) return badRequest('bbox oder lat/lng, nicht beides');
+  if (position && nearEligible(source)) return nearFromSnapshot(source, position, config);
+  if (position && position.sort === 'distance') {
+    const blocking = NON_SNAPSHOT_PARAMS.filter(key => source.get(key)).join(', ');
+    return badRequest(`sort=distance geht nicht zusammen mit ${blocking}`);
+  }
 
   const params = new URLSearchParams();
   for (const key of ALLOWED) {
     const value = source.get(key);
     if (value) params.set(key, value);
   }
+  // Umkreis mit Filtern, die der Snapshot nicht kennt: der Kreisfilter von
+  // /api/events (src/lib/geo/radius-filter.ts) zählt und blättert genau.
+  if (position) {
+    params.set('near', `${position.lat},${position.lng}`);
+    params.set('radius', String(position.radiusKm));
+  }
   if (!params.has('bundesland') && !params.has('bundeslands')) params.set('bundesland', 'all');
   params.set('slim', 'true');
-  const limit = Number.parseInt(source.get('limit') ?? '', 10);
-  params.set('limit', String(Number.isFinite(limit) ? Math.min(Math.max(limit, 1), MAX_LIMIT) : DEFAULT_LIMIT));
+  params.set('limit', String(pageLimit(source)));
 
   const inner = await eventsGET(new NextRequest(new URL(`/api/events?${params.toString()}`, request.nextUrl.origin)));
   if (!inner.ok) {
@@ -129,22 +212,39 @@ export async function GET(request: NextRequest) {
   };
   const cacheControl = inner.headers.get('Cache-Control') ?? 'public, max-age=60';
 
+  const scope: NearScope | undefined = position
+    ? {
+        requestedKm: position.radiusKm,
+        usedKm: position.radiusKm,
+        widened: false,
+        level: 'radius',
+        bundesland: null,
+        label: radiusLabel(position.radiusKm),
+      }
+    : undefined;
+
   if (params.get('countOnly') === 'true') {
-    return NextResponse.json({ total: body.total ?? 0 }, { headers: { 'Cache-Control': cacheControl } });
+    return NextResponse.json({ total: body.total ?? 0, ...(scope ? { scope } : {}) }, {
+      headers: { 'Cache-Control': cacheControl },
+    });
   }
 
   const ctx = await cardContext();
-  const near = parseNear(params.get('near'), params.get('radius'));
+  const legacyNear = position ? null : parseNear(params.get('near'), params.get('radius'));
 
   return NextResponse.json(
     {
       events: (body.events ?? []).map(event => {
         const card = toAppEventCard(event, ctx);
-        return near ? { ...card, distanceKm: cardDistanceKm(event, near) } : card;
+        if (position) {
+          return { ...card, distanceKm: eventDistanceKm(event, position.lat, position.lng), locationPrecision: eventPrecision(event) };
+        }
+        return legacyNear ? { ...card, distanceKm: cardDistanceKm(event, legacyNear) } : card;
       }),
       total: typeof body.total === 'number' ? body.total : null,
       nextCursor: body.nextCursor ?? null,
       hasMore: Boolean(body.hasMore),
+      ...(scope ? { scope } : {}),
     },
     { headers: { 'Cache-Control': cacheControl } },
   );
