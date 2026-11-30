@@ -80,6 +80,13 @@ Mitteilungen, Standard an). Beide ändern sich nur, wenn sie im Body stehen.
 - Versand: `GET /api/cron/push-dispatch` (Bearer `CRON_SECRET`), systemd
   `lt-cron@push-dispatch.timer` jede Minute. Code `src/lib/push/`.
 - Tabellen `push_devices`, `push_deliveries` (Migration `20261130180000_app_push.sql`).
+- Timer auf dem Server: `/etc/systemd/system/lt-cron@push-dispatch.timer` mit
+  `OnCalendar=*-*-* *:*:00` (Dienst `lt-cron@.service` wie die übrigen Crons), aktiv seit
+  30.11.2026. Ende-zu-Ende geprüft mit einem erfundenen Token: Expo antwortet
+  `DeviceNotRegistered`, der Server schaltet das Gerät ab.
+- `notifications.type` hat eine feste Liste erlaubter Arten
+  (`20261130190000_notifications_arten.sql`, Wächter `notification-types.test.ts`):
+  eine neue Art dort ergänzen, sonst scheitert das Anlegen still.
 - Expo: ohne Zugangsschlüssel; ist im Expo-Konto „Enhanced Security" an, gehört
   `EXPO_ACCESS_TOKEN` in die Umgebung des Servers. Die FCM-Zugangsdaten (Android) hinterlegt
   die App-Seite bei EAS.
