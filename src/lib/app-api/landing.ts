@@ -22,7 +22,7 @@ import { categoryLabel } from '@/lib/i18n/category-labels';
 import { bundeslandDisplayName } from '@/lib/i18n/bundesland-names';
 import { districtDisplayName } from '@/lib/districtsAT';
 import { dayRangeLabel, shortDateWithYear, shortViennaDay, weekdayLabel } from '@/lib/landing/day-labels';
-import { DORFFESTE_DAYS, DORFFESTE_HREF } from '@/lib/landing/dorffeste';
+import { DORFFESTE_DAYS, DORFFESTE_HREF, DORFFESTE_THEMA } from '@/lib/landing/dorffeste';
 import { DE_LOCALE } from '@/lib/site/intl';
 import { SITE_REGIONS, siteRegionImage } from '@/lib/site/regions';
 import { decodeEntities } from '@/lib/utils/decode-entities';
@@ -92,11 +92,12 @@ export interface AppLanding {
     event: AppEventCard;
   } | null;
   season: {
+    /** Saison-ID: die Liste dazu ist `GET /events?saison=<id>`. */
     id: string;
     kicker: string;
     title: string;
     more: string;
-    /** Pfad der Liste auf der Website (`/entdecken?saison=…`). */
+    /** Pfad der Liste auf der Website (`/entdecken?saison=…`), nur zum Teilen. */
     morePath: string;
     picks: Array<AppEventCard & { featured: boolean; meta: string }>;
   };
@@ -124,6 +125,9 @@ export interface AppLanding {
   };
   dorffeste: {
     sub: string;
+    /** Thema-ID: die Liste dazu ist `GET /events?thema=<id>`. */
+    thema: string;
+    /** Pfad der Liste auf der Website, nur zum Teilen. */
     path: string;
     events: AppEventCard[];
   };
@@ -335,6 +339,7 @@ export function toAppLanding(data: LandingData, ctx: AppLandingContext): AppLand
     weekend: { sub: weekendSub, range: data.weekendRange, events: data.weekend.map(card) },
     dorffeste: {
       sub: ctx.t('Landing.Shelves.dorffesteSub', { days: DORFFESTE_DAYS }),
+      thema: DORFFESTE_THEMA,
       path: DORFFESTE_HREF,
       events: data.dorffeste.map(card),
     },

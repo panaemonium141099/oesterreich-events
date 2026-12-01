@@ -13,6 +13,7 @@ import { loadGemeindenMaster, type MasterGemeinde } from '@/lib/gemeinden/data';
 import { normalizeGemeindeName } from '@/lib/location/gemeinde-name';
 import { bundeslandDisplayName } from '@/lib/i18n/bundesland-names';
 import { haversineKm } from './near';
+import { districtFromGemeinde } from '@/lib/plz-district';
 
 export interface AppPlace {
   /** `g:<Gemeindekennziffer>` oder `b:<Bezirk>`; stabil, für `/me/preferences`. */
@@ -148,6 +149,23 @@ export function searchPlaces(query: string, limit = 10): AppPlace[] {
 
 export function placeById(id: string): AppPlace | null {
   return buildIndex().byId.get(id) ?? null;
+}
+
+/**
+ * Werte von `events.district` für einen Bezirk aus `placeById`: dieselbe
+ * Ableitung wie der Schreibpfad (`districtFromGemeinde` je Gemeinde des
+ * Bezirks). Die Stammdatei schreibt „Braunau", „Eisenstadt-Umgebung", die
+ * Spalte „braunau am inn", „eisenstadt".
+ */
+export function districtsOfBezirk(place: AppPlace): string[] {
+  if (place.kind !== 'bezirk') return [];
+  const out = new Set<string>();
+  for (const g of buildIndex().gemeinden) {
+    if (g.bundesland !== place.bundesland || g.bezirk !== place.bezirk) continue;
+    const district = districtFromGemeinde(g.bezirk, g.bundesland, g.plz);
+    if (district) out.add(district);
+  }
+  return [...out].sort();
 }
 
 /** Weiter weg als das liegt keine Gemeinde mehr „hier" (außerhalb Österreichs). */

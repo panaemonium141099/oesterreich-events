@@ -161,7 +161,35 @@ POST /contact  { topic, message, email?, device? }   → 202 { ok: true }
 - Die Antworten der Hilfe beschreiben, was die API tut (Ruhezeit, Prüffrist, Konto löschen);
   ändert sich eine Regel, ändert sich der Text ohne App-Update.
 
+## Listen als Daten (5.3)
+
+Neue Filter an `GET /events` (zusammen mit allen anderen Filtern, auch `lat`/`lng`):
+
+| Filter | Bedeutung | Gleiche Menge wie auf der Website |
+|---|---|---|
+| `saison=<id>` | Saison-Tags, bis zum Ende der Saison | `/entdecken?saison=<id>` |
+| `thema=dorffeste` | Fest-Tags, Fenster des Regals | `/entdecken?thema=dorffeste` |
+| `placeId=<id>` | Ort aus `/places`: Gemeinde (`g:<gkz>`) über Name oder Haupt-PLZ, Bezirk (`b:…`) über den Bezirk | Gemeinde-Seite, „Alle anzeigen“ |
+
+- Saison-IDs: `silvester`, `advent`, `halloween`, `fasching`, `winter`, `ostern`,
+  `fruehling`, `sommer`, `herbst`. Ein eigenes `dateTo` geht dem Saisonende vor.
+- 400 bei unbekannter ID, bei `saison` mit `thema` oder `tags`, bei `placeId` mit
+  `placeName`, `placePostalCode`, `district(s)`, `bundeslands` oder einem anderen
+  `bundesland`.
+- **`/landing`:** `season.id` ist die Saison, `dorffeste.thema` das Thema. `morePath`
+  und `path` bleiben nur zum Teilen.
+- **Event-Detail:** `hubs[]` ist `{ kind: "gemeinde" | "bundesland", id, label, path }`.
+  Gemeinde: `GET /events?placeId=<id>`; Bundesland: `GET /events?bundesland=<id>`.
+- **Blog:** der Block `cta` trägt `target`:
+  - `{ kind: "events", query, view }`: `query` geht so an `GET /events`; `view: "map"`
+    heißt, die Website zeigte dazu die Karte.
+  - `{ kind: "festival", id }`: `GET /festivals/<id>`.
+  - `{ kind: "web", url }`: keine Entsprechung in der App.
+
+  Jeder Knopf, der eine Liste ergibt, ist ein gültiger Filter (Test
+  `list-filters.test.ts` prüft alle Beiträge).
+
 ## Noch offen aus der Übergabe
 
-Listen als Daten, die zwei Dateien unter `/.well-known/` (brauchen Team-ID und
-Fingerabdruck), Plan-Begleiter Stufe 2. Mitteilungen: `docs/app-api-push.md`.
+Die zwei Dateien unter `/.well-known/` (brauchen Team-ID und Fingerabdruck),
+Plan-Begleiter Stufe 2, E-Mail ändern. Mitteilungen: `docs/app-api-push.md`.

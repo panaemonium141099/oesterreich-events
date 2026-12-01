@@ -59,6 +59,7 @@ export function buildGemeindenDe(): SiteGemeinde[] {
       lat: g.lat,
       lng: g.lng,
       slug,
+      gkz: g.ags,
     });
   }
   deSlugByKey = byKey;

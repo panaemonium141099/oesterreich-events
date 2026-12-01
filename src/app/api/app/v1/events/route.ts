@@ -29,6 +29,11 @@
  * `ids=<Kurz-ID,…>` (1 bis 48 Kurz-IDs aus dem Karten-Snapshot, je 12 Hex)
  * liefert stattdessen genau diese Events als Karten, in der Reihenfolge der
  * IDs: die Karte der App füllt damit einen angetippten Punkt oder Cluster.
+ *
+ * Listen als Daten (docs/app-api-launch.md, „Listen“): `saison=<id>` und
+ * `thema=dorffeste` (dieselbe Menge wie /entdecken auf der Website),
+ * `placeId=<id aus /places>` (Gemeinde wie ihre Seite, Bezirk über
+ * `district`). Übersetzt in `src/lib/app-api/list-filters.ts`.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
@@ -56,6 +61,7 @@ import {
   type NearRequest,
 } from '@/lib/app-api/near-events';
 import { hydratePoints, loadSnapshot } from '@/lib/app-api/snapshot';
+import { resolveListFilters } from '@/lib/app-api/list-filters';
 
 /** Parameter von /api/events, die die App setzen darf. */
 const ALLOWED = [
@@ -165,9 +171,11 @@ async function nearFromSnapshot(source: URLSearchParams, near: NearRequest, conf
 }
 
 export async function GET(request: NextRequest) {
-  const source = request.nextUrl.searchParams;
-  const ids = source.get('ids');
+  const ids = request.nextUrl.searchParams.get('ids');
   if (ids !== null) return eventsByShortIds(ids);
+  const listFilters = resolveListFilters(request.nextUrl.searchParams);
+  if ('error' in listFilters) return badRequest(listFilters.error);
+  const source = listFilters.params;
 
   const config = nearConfig();
   const parsed = parseNearRequest(source, config);

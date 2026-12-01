@@ -21,11 +21,9 @@ import {
 } from '@/components/Discover/v4';
 import { type V4EntdeckenMode } from '@/components/Events/v4';
 import type { EventFilters } from '@/types/events';
-import { seasonById, seasonEndDate } from '@/lib/landing/seasons';
+import { seasonPreset, themaPreset } from '@/lib/landing/list-presets';
 import { resolveCategoryParam } from '@/lib/category-classifier/taxonomy';
 import { isoDayParam } from '@/lib/landing/day-labels';
-import { DORFFEST_TAGS, DORFFESTE_DAYS, DORFFESTE_THEMA } from '@/lib/landing/dorffeste';
-import { addViennaDays, viennaToday } from '@/lib/utils/event-time';
 
 function resolveMode(raw: string | null): V4EntdeckenMode {
   if (raw === 'smart') return 'smart';
@@ -63,18 +61,20 @@ function deriveInitialFilters(
   if (region && !out.search) out.search = region;
   // Saison-Link der Landing (?saison=herbst): alle Stichwörter der Saison
   // statt eines einzelnen Suchworts, begrenzt auf das Saisonende.
-  const season = seasonById(search.get('saison'));
+  // Dieselben Regeln nutzt die App (src/lib/landing/list-presets.ts).
+  const season = seasonPreset(search.get('saison'));
   if (season) {
     out.tags = season.tags;
-    out.dateTo = seasonEndDate(season);
+    out.dateTo = season.dateTo;
     out.topicLabel = seasonLabel(season.id);
   }
   // Dorffeste-Regal der Startseite (?thema=dorffeste): die Fest-Tags,
   // begrenzt auf das Fenster des Regals.
-  if (search.get('thema') === DORFFESTE_THEMA) {
-    out.tags = [...DORFFEST_TAGS];
-    out.dateTo = addViennaDays(viennaToday(), DORFFESTE_DAYS - 1);
-    out.topicLabel = themaLabel(DORFFESTE_THEMA);
+  const thema = themaPreset(search.get('thema'));
+  if (thema) {
+    out.tags = thema.tags;
+    out.dateTo = thema.dateTo;
+    out.topicLabel = themaLabel(thema.id);
   }
   // Tagesbereich der Startseite (fn-30): „Ganzes Programm" und „Alle
   // anzeigen" verlinken /entdecken?von=<Tag>&bis=<Tag> (Wiener

@@ -22,6 +22,8 @@ export interface AustrianGemeinde {
   lng: number;
   /** The URL-safe segment used by /gemeinde/[slug]. Format `{plz}-{name-slug}`. */
   slug: string;
+  /** Gemeindekennziffer (Statistik Austria; auf .de der AGS); die App führt sie als `g:<gkz>`. */
+  gkz: string;
 }
 
 /** Slugifies a gemeinde name — lowercases, strips umlauts + diacritics,
@@ -139,6 +141,7 @@ function loadAll(): AustrianGemeinde[] {
         lat: g.lat,
         lng: g.lng,
         slug,
+        gkz: g.gkz,
       };
     });
 }
