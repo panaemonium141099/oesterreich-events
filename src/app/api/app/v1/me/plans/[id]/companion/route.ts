@@ -26,7 +26,7 @@ import {
 } from '@/lib/app-api/companion';
 import { toAppEventCard, type AppTranslate } from '@/lib/app-api/landing';
 import { distancesFrom, filterPoints, pointPrecision, roundKm, sortPoints } from '@/lib/app-api/near';
-import { searchPlaces } from '@/lib/app-api/places';
+import { arrivalPlace } from '@/lib/app-api/places';
 import { hydratePoints, loadSnapshot, shortIdOf } from '@/lib/app-api/snapshot';
 import { bboxAround } from '@/lib/gemeinden/data';
 import { loadMessages } from '@/i18n/messages';
@@ -92,7 +92,7 @@ async function loadRoute(plan: PlanWithEvents, event: Event | null) {
   if (!plan.arrival_from?.trim() || event?.latitude == null || event.longitude == null) return null;
   const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
   if (!token) return null;
-  const from = searchPlaces(plan.arrival_from, 5).find(p => p.kind === 'gemeinde');
+  const from = arrivalPlace(plan.arrival_from);
   if (!from) return null;
   const coords = `${from.lng.toFixed(5)},${from.lat.toFixed(5)};${event.longitude.toFixed(5)},${event.latitude.toFixed(5)}`;
   const url = `https://api.mapbox.com/directions/v5/mapbox/${MAPBOX_PROFILE[mode]}/${coords}?overview=false&access_token=${token}`;
@@ -104,7 +104,8 @@ async function loadRoute(plan: PlanWithEvents, event: Event | null) {
       headers: { Referer: `${SITE_ORIGIN}/` },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return routeOf(await res.json());
+    const route = routeOf(await res.json());
+    return route ? { ...route, from: { id: from.id, label: from.label } } : null;
   } catch (err) {
     console.error('[app-api] companion Route:', (err as Error).message);
     return null;

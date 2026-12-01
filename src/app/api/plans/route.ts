@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { normalizeArrivalFrom } from '@/lib/app-api/places';
 
 type PlanItemStatus = 'open' | 'done' | 'skip' | 'later';
 type ArrivalMode = 'auto' | 'oeffis' | 'fuss' | 'fahrrad';
@@ -50,6 +51,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'plan_date YYYY-MM-DD required' }, { status: 400 });
   }
 
+  // Startort: Freitext oder eine Gemeinde aus /api/app/v1/places (`g:<gkz>`).
+  const arrivalFrom = normalizeArrivalFrom(body.arrival_from);
+  if (arrivalFrom === undefined) {
+    return NextResponse.json({ error: 'invalid arrival_from' }, { status: 400 });
+  }
+
   const { data: plan, error: planErr } = await supabase
     .from('plans')
     .insert({
@@ -60,7 +67,7 @@ export async function POST(req: NextRequest) {
       tickets_status: pickStatus(body.tickets_status),
       arrival_status: pickStatus(body.arrival_status),
       arrival_mode: pickArrivalMode(body.arrival_mode),
-      arrival_from: body.arrival_from ?? null,
+      arrival_from: arrivalFrom,
       accommodation_status: pickStatus(body.accommodation_status),
       accommodation_city: body.accommodation_city ?? null,
       reminder_7d: body.reminder_7d ?? true,

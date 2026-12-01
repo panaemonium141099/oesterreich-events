@@ -218,6 +218,8 @@ export async function fetchRelated(event: Event): Promise<RelatedRow[]> {
 export interface HubLink {
   href: string;
   label: string;
+  /** Name allein („Ollersdorf im Burgenland“, „Burgenland“), für die App. */
+  name: string;
   /** Für die App (Filter statt Pfad): Gemeinde als `g:<gkz>` wie in
    *  `/api/app/v1/places`, Bundesland als ID (`burgenland`). */
   kind: 'gemeinde' | 'bundesland';
@@ -234,7 +236,7 @@ export function hubLinksFor(
   // und könnten mit einer AT-Gemeinde-PLZ kollidieren.
   if (event.postal_code && (!event.country || event.country === 'AT')) {
     const g = ALL_GEMEINDEN.find(x => x.plz === event.postal_code);
-    if (g) links.push({ href: `/gemeinde/${g.slug}`, label: `Events in ${g.name}`, kind: 'gemeinde', id: `g:${g.gkz}` });
+    if (g) links.push({ href: `/gemeinde/${g.slug}`, label: `Events in ${g.name}`, name: g.name, kind: 'gemeinde', id: `g:${g.gkz}` });
   }
   const bl = effectiveBundesland(event);
   if (bl && bl in BUNDESLAND_NAMES) {
@@ -243,6 +245,7 @@ export function hubLinksFor(
       id: bl,
       href: `/${bl}`,
       label: `Events in ${BUNDESLAND_NAMES[bl as BundeslandId]}`,
+      name: BUNDESLAND_NAMES[bl as BundeslandId],
     });
   }
   return links;

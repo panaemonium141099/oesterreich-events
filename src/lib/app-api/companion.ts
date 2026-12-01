@@ -10,7 +10,7 @@
  *
  * Pur, ohne I/O; die Uhr kommt als Argument.
  */
-import { buildOebbScottyUrl } from '@/lib/plans/deep-links';
+import { arrivalText, buildOebbScottyUrl } from '@/lib/plans/deep-links';
 import { decodeEntities } from '@/lib/utils/decode-entities';
 import { EVENT_TZ, hasKnownStartTime, toViennaDate, viennaDayDiff, viennaToday } from '@/lib/utils/event-time';
 import { DE_LOCALE } from '@/lib/site/intl';
@@ -42,6 +42,12 @@ export interface CompanionStep {
 export interface CompanionTravel {
   /** Startort, wie im Plan eingetragen. */
   from: string | null;
+  /**
+   * Gemeinde, ab der die Fahrzeit gerechnet ist (`id` wie in `/places`);
+   * null ohne berechnete Fahrzeit. Bei doppelten Namen (Mühldorf, Warth,
+   * Krumbach) eindeutig, wenn der Plan `g:<gkz>` oder das `label` speichert.
+   */
+  fromPlace: { id: string; label: string } | null;
   mode: ArrivalMode | null;
   /** Fahrzeit laut Routenplaner; null bei Öffis, ohne Startort oder wenn er nicht gefunden wurde. */
   durationMin: number | null;
@@ -118,7 +124,7 @@ export interface CompanionInput {
   /** Event des Ablaufs (frühester Beginn, `earliestPlanEvent`), sonst das erste. */
   event: Event | null;
   now: Date;
-  route: { durationMin: number; distanceKm: number } | null;
+  route: { durationMin: number; distanceKm: number; from?: { id: string; label: string } } | null;
   weather: CompanionWeather | null;
   nearby: CompanionNearby[];
   group: CompanionGroup | null;
@@ -166,7 +172,8 @@ function routeUrl(plan: PlanWithEvents, event: Event | null): string | null {
   if (!destination) return null;
   const url = new URL('https://www.google.com/maps/dir/');
   url.searchParams.set('api', '1');
-  if (plan.arrival_from) url.searchParams.set('origin', plan.arrival_from);
+  const origin = arrivalText(plan.arrival_from);
+  if (origin) url.searchParams.set('origin', origin);
   url.searchParams.set('destination', destination);
   url.searchParams.set('travelmode', GOOGLE_MODE[plan.arrival_mode]);
   return url.toString();
@@ -186,10 +193,11 @@ export function buildCompanion(input: CompanionInput): AppPlanCompanion {
     ? new Date(start.getTime() - (durationMin + ARRIVAL_BUFFER_MIN) * MIN_MS)
     : null;
 
-  // Phase
+  // Phase. Mit bekanntem Beginn zählt nur die Uhr: ein Event, das über
+  // Mitternacht läuft, bleibt am Folgetag „live“ bis zu seinem Ende.
   const t = now.getTime();
   let phase: CompanionPhase;
-  if (daysUntil < 0 || (liveUntil && t >= liveUntil.getTime())) phase = 'after';
+  if (liveUntil ? t >= liveUntil.getTime() : daysUntil < 0) phase = 'after';
   else if (start && t >= start.getTime()) phase = 'live';
   else if (leave && t >= leave.getTime()) phase = 'travel';
   else phase = 'before';
@@ -197,7 +205,7 @@ export function buildCompanion(input: CompanionInput): AppPlanCompanion {
   // Ablauf
   const steps: Array<Omit<CompanionStep, 'state'> & { phase: CompanionPhase }> = [];
   if (leave) {
-    const from = plan.arrival_from ? ` ab ${plan.arrival_from}` : '';
+    const from = plan.arrival_from ? ` ab ${arrivalText(plan.arrival_from)}` : '';
     steps.push({
       key: 'leave',
       at: leave.toISOString(),
@@ -245,6 +253,7 @@ export function buildCompanion(input: CompanionInput): AppPlanCompanion {
     ? null
     : {
         from: plan.arrival_from,
+        fromPlace: durationMin != null ? input.route?.from ?? null : null,
         mode: plan.arrival_mode,
         durationMin,
         distanceKm: durationMin != null ? input.route?.distanceKm ?? null : null,

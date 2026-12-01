@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createHash } from 'crypto';
 import { SITE_COUNTRY } from '@/lib/site-country';
+import { analyticsConsent } from '@/lib/analytics/consent';
+
+/** Antwort, wenn ohne Zustimmung nichts gespeichert wird (kein Fehler für die App). */
+const NOT_STORED = { ok: true, stored: false } as const;
 
 // Simple in-memory rate limiting (per session per minute)
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -37,6 +41,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing event type' }, { status: 400 });
     }
 
+    // Zustimmung (App): ohne `consent: true` wird nichts gespeichert.
+    const decision = analyticsConsent({
+      client: body.client,
+      consent: body.consent,
+      bearer: /^Bearer\s/i.test(request.headers.get('authorization') ?? ''),
+    });
+    if (decision === 'drop') return NextResponse.json(NOT_STORED, { status: 202 });
+
     // Get session ID from body or generate one
     const sessionId = body.sessionId || 'unknown';
 
@@ -55,6 +67,14 @@ export async function POST(request: NextRequest) {
     // Get authenticated user (if any)
     const supabase = await createServerSupabaseClient();
     const { data: { user } } = await supabase.auth.getUser();
+
+    if (decision === 'check_account' && user) {
+      const { data: prefs } = await supabase
+        .from('user_preferences').select('tracking_consent').eq('user_id', user.id).maybeSingle();
+      if ((prefs as { tracking_consent: boolean | null } | null)?.tracking_consent === false) {
+        return NextResponse.json(NOT_STORED, { status: 202 });
+      }
+    }
 
     const { error } = await supabase.from('analytics_events').insert({
       user_id: user?.id || null,

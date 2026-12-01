@@ -151,6 +151,46 @@ export function placeById(id: string): AppPlace | null {
   return buildIndex().byId.get(id) ?? null;
 }
 
+const GEMEINDE_ID = /^g:\d{5}$/;
+
+/**
+ * Startort eines Plans beim Speichern (`plans.arrival_from`). Die App darf
+ * die ID einer Gemeinde aus `/places` schicken (`g:<gkz>`), gespeichert wird
+ * deren `label` („Mühldorf · Kärnten“): lesbar auf der Website, und
+ * `arrivalPlace` findet daraus genau diese Gemeinde wieder. Mühldorf, Warth
+ * und Krumbach gibt es je zweimal, der Name allein ist nicht eindeutig.
+ * Freitext bleibt Freitext; unbekannte IDs sind ein Fehler (`undefined`).
+ */
+export function normalizeArrivalFrom(raw: unknown): string | null | undefined {
+  if (raw === null || raw === undefined) return null;
+  const text = String(raw).trim().slice(0, 200);
+  if (!text) return null;
+  if (!GEMEINDE_ID.test(text)) return text;
+  const place = placeById(text);
+  return place?.kind === 'gemeinde' ? place.label : undefined;
+}
+
+/**
+ * Gemeinde zum gespeicherten Startort: ID, genaues `label` aus `/places`,
+ * sonst die erste Gemeinde der Namenssuche (Freitext älterer Pläne).
+ */
+export function arrivalPlace(text: string | null | undefined): AppPlace | null {
+  const t = text?.trim();
+  if (!t) return null;
+  if (GEMEINDE_ID.test(t)) {
+    const place = placeById(t);
+    return place?.kind === 'gemeinde' ? place : null;
+  }
+  if (t.includes('·')) {
+    const want = t.toLocaleLowerCase('de').replace(/\s+/g, ' ');
+    const exact = buildIndex().places.find(
+      p => p.place.kind === 'gemeinde' && p.place.label.toLocaleLowerCase('de') === want,
+    );
+    if (exact) return exact.place;
+  }
+  return searchPlaces(t.split('·')[0], 5).find(p => p.kind === 'gemeinde') ?? null;
+}
+
 /**
  * Werte von `events.district` für einen Bezirk aus `placeById`: dieselbe
  * Ableitung wie der Schreibpfad (`districtFromGemeinde` je Gemeinde des

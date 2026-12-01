@@ -9,7 +9,7 @@
 
 import type { PlanWithEvents, PlanItemStatus, ArrivalMode } from '@/types/plans';
 import { V4Status, type V4StatusKind } from '@/components/Events/v4';
-import { buildOebbScottyUrl, buildBookingUrl } from '@/lib/plans/deep-links';
+import { arrivalText, buildOebbScottyUrl, buildBookingUrl } from '@/lib/plans/deep-links';
 
 interface Props {
   plan: PlanWithEvents;
@@ -125,7 +125,7 @@ function ticketDesc(s: PlanItemStatus): string {
 function arrivalDesc(mode: ArrivalMode | null, from: string | null): string {
   if (!mode) return 'Noch nicht festgelegt';
   const label = MODE_LABELS[mode];
-  if (from?.trim()) return `${label} · von ${from.trim()}`;
+  if (from?.trim()) return `${label} · von ${arrivalText(from)}`;
   return label;
 }
 

@@ -193,9 +193,10 @@ export interface AppEventDetail {
   /**
    * „Mehr entdecken": Gemeinde und Bundesland. Die Liste dazu:
    * `GET /events?placeId=<id>` (Gemeinde, `g:<gkz>` wie in `/places`) bzw.
-   * `GET /events?bundesland=<id>`. `path` ist die Seite auf der Website, nur zum Teilen.
+   * `GET /events?bundesland=<id>`. `label` ist „Events in X“, `name` nur X (für einen
+   * Filter-Chip). `path` ist die Seite auf der Website, nur zum Teilen.
    */
-  hubs: Array<{ kind: 'gemeinde' | 'bundesland'; id: string; label: string; path: string }>;
+  hubs: Array<{ kind: 'gemeinde' | 'bundesland'; id: string; label: string; name: string; path: string }>;
   /** Nächste Ausgabe eines vergangenen Events. */
   successor: { id: string; title: string; dateLabel: string } | null;
 }
@@ -361,7 +362,7 @@ export function toAppEventDetail(input: AppEventDetailInput, ctx: AppEventDetail
           : ctx.t('EventDetail.relatedHeading'),
       events: input.related.map(row => toAppEventCard(row as unknown as Event, { ...ctx, mapboxToken: null })),
     },
-    hubs: hubLinksFor(event).map(h => ({ kind: h.kind, id: h.id, label: h.label, path: h.href })),
+    hubs: hubLinksFor(event).map(h => ({ kind: h.kind, id: h.id, label: h.label, name: h.name, path: h.href })),
     successor: input.successor
       ? {
           id: input.successor.id,

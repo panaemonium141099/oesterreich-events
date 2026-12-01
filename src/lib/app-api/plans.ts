@@ -10,18 +10,17 @@
  * über `/api/plans` (POST, PATCH, DELETE); `state` trägt deshalb genau die
  * Feldnamen dieses Bodys.
  */
-import { buildBookingUrl, buildOebbScottyUrl, deriveAccommodationCity } from '@/lib/plans/deep-links';
-import { earliestPlanEvent, planReminderSchedule } from '@/lib/push/rules';
+import { arrivalText, buildBookingUrl, buildOebbScottyUrl, deriveAccommodationCity } from '@/lib/plans/deep-links';
+import { earliestPlanEvent, planCountdownTarget, planReminderSchedule } from '@/lib/push/rules';
 import { DE_LOCALE } from '@/lib/site/intl';
 import { decodeEntities } from '@/lib/utils/decode-entities';
-import { EVENT_TZ, viennaDayDiff, viennaDayStart, viennaToday } from '@/lib/utils/event-time';
+import { EVENT_TZ, viennaDayDiff, viennaToday } from '@/lib/utils/event-time';
 import type { Event } from '@/types/events';
 import type { ArrivalMode, Plan, PlanItemStatus, PlanWithEvents } from '@/types/plans';
 import { toAppEventCard, type AppEventCard, type AppLandingContext } from './landing';
 
 export const APP_PLANS_VERSION = 1;
 
-const HOUR_MS = 60 * 60 * 1000;
 
 export type AppPlanBadgeKind = 'open' | 'done' | 'skip' | 'later' | 'plan';
 export type AppPlanAccent = 'go' | 'ticket' | 'match';
@@ -195,12 +194,9 @@ function summaryBadges(plan: Plan): AppPlanBadge[] {
   return badges;
 }
 
-/** Ziel des Countdowns: Beginn des ersten Events, sonst 19 Uhr Wiener Zeit am Plantag. */
-export function planTarget(planDate: string, firstStart: string | null): Date {
-  const start = firstStart ? new Date(firstStart) : null;
-  return start && !Number.isNaN(start.getTime())
-    ? start
-    : new Date(viennaDayStart(planDate).getTime() + 19 * HOUR_MS);
+/** Ziel des Countdowns: eine Regel für App und Website (`planCountdownTarget`). */
+export function planTarget(planDate: string, events: Array<{ title: string | null; start_date: string | null }>): Date {
+  return planCountdownTarget(planDate, events);
 }
 
 const REMINDER_LABEL: Record<AppPlanReminder['key'], string> = {
@@ -406,7 +402,7 @@ function arrivalModule(plan: PlanWithEvents): AppPlanModule {
   return {
     ...base,
     primary: `${MODE_LABEL[plan.arrival_mode]}${plan.arrival_mode === 'oeffis' ? ' · ÖBB' : ''}`,
-    sub: plan.arrival_from ? `Von ${plan.arrival_from}` : 'Startpunkt nicht gesetzt',
+    sub: plan.arrival_from ? `Von ${arrivalText(plan.arrival_from)}` : 'Startpunkt nicht gesetzt',
     accent: 'go',
     action: oebb
       ? { label: 'Route bei ÖBB öffnen', url: buildOebbScottyUrl(event, plan.arrival_from, plan.plan_date), primary: false }
@@ -486,7 +482,7 @@ export function toAppPlanDetail(plan: PlanWithEvents, ctx: AppLandingContext, no
   const firstCard = first ? toAppEventCard(first, ctx) : null;
   const days = viennaDayDiff(viennaToday(now), plan.plan_date);
 
-  const target = planTarget(plan.plan_date, first?.start_date ?? null);
+  const target = planTarget(plan.plan_date, plan.events);
   const reminders = planReminders(plan, earliestPlanEvent(plan.events), now);
 
   return {

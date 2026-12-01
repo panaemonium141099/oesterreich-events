@@ -441,7 +441,11 @@ node / next.js
   Trigger hält `profiles.email` nach), `/.well-known/` für App-Links (404 bis
   `APP_ANDROID_CERT_SHA256` bzw. `APP_IOS_TEAM_ID` gesetzt sind).
   Plan-Erinnerungen: eine Regel für Versand, App-API und Plan-Seite
-  (`planReminderSchedule` in `src/lib/push/rules.ts`).
+  (`planReminderSchedule` in `src/lib/push/rules.ts`, Countdown-Ziel
+  `planCountdownTarget`). Registrieren unter 14 lehnt der Hook
+  `hook_before_user_created` am Auth-Server mit 422 ab (Override-Datei,
+  `GOTRUE_HOOK_BEFORE_USER_CREATED_*`); geteilte Event-Links löst
+  `/api/app/v1/events/resolve` auf.
 - **Push aufs Handy (2026-11-30):** `/api/cron/push-dispatch` jede Minute
   (`lt-cron@push-dispatch.timer`) liest neue Zeilen aus `notifications` und
   schickt sie über Expo; Ruhezeit 22 bis 6 Uhr Wien (Plan ausgenommen), iOS erst
