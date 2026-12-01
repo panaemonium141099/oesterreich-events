@@ -435,6 +435,13 @@ node / next.js
   Inhaltstabellen; neue Tabelle mit Nutzerinhalten braucht dieselbe Policy
   (Wächter `reports.test.ts`). Apple-Anmeldung per ID-Token ist am Auth-Server
   an (`docker-compose.override.yml`, Bundle-ID). Vertrag `docs/app-api-launch.md`.
+  Seit 2026-12-01 dazu: Plan-Begleiter `/me/plans/{id}/companion`
+  (`src/lib/app-api/companion.ts`, Wetter Open-Meteo, Fahrzeit Mapbox
+  Directions), E-Mail ändern über GoTrue (Vorlage `email_change.html`,
+  Trigger hält `profiles.email` nach), `/.well-known/` für App-Links (404 bis
+  `APP_ANDROID_CERT_SHA256` bzw. `APP_IOS_TEAM_ID` gesetzt sind).
+  Plan-Erinnerungen: eine Regel für Versand, App-API und Plan-Seite
+  (`planReminderSchedule` in `src/lib/push/rules.ts`).
 - **Push aufs Handy (2026-11-30):** `/api/cron/push-dispatch` jede Minute
   (`lt-cron@push-dispatch.timer`) liest neue Zeilen aus `notifications` und
   schickt sie über Expo; Ruhezeit 22 bis 6 Uhr Wien (Plan ausgenommen), iOS erst

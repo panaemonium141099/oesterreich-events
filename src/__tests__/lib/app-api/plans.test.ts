@@ -7,6 +7,7 @@ import {
   toAppPlanDraft,
   toAppPlanList,
 } from '@/lib/app-api/plans';
+import { planReminderSchedule } from '@/lib/push/rules';
 import type { Event } from '@/types/events';
 import type { Plan, PlanWithEvents } from '@/types/plans';
 
@@ -128,16 +129,39 @@ describe('toAppPlanList', () => {
     ]);
   });
 
-  it('gibt jeder Karte die Zeitpunkte ihrer aktiven Erinnerungen mit', () => {
+  it('gibt jeder Karte die Erinnerungen zu den Zeiten des Versands mit', () => {
     const id = 'bbbbbbbb-0000-4000-8000-000000000001';
-    const [withEvent] = toAppPlanList([plan()], { [id]: { count: 1, firstTitle: 'A', firstStart: '2026-11-07T19:00:00+00:00' } }, NOW).upcoming;
-    expect(withEvent.reminders.map(r => [r.key, r.at])).toEqual([
-      ['7d', '2026-10-31T19:00:00.000Z'],
-      ['1d', '2026-11-06T19:00:00.000Z'],
+    const earliest = { title: 'A', start_date: '2026-11-07T19:00:00+00:00' };
+    const [withEvent] = toAppPlanList(
+      [plan({ reminder_3h: true })],
+      { [id]: { count: 1, firstTitle: 'A', firstStart: earliest.start_date, earliest } },
+      NOW,
+    ).upcoming;
+    // 10 Uhr eine Woche vorher, 18 Uhr am Vortag, 3 Stunden vor 20 Uhr (Wiener Winterzeit).
+    expect(withEvent.reminders.map(r => [r.key, r.at, r.past])).toEqual([
+      ['7d', '2026-10-31T09:00:00.000Z', true],
+      ['1d', '2026-11-06T17:00:00.000Z', false],
+      ['3h', '2026-11-07T16:00:00.000Z', false],
     ]);
-    // Ohne Event: 19 Uhr Wiener Zeit am Plantag.
+    expect(withEvent.nextReminder).toMatchObject({ key: '1d', title: 'Morgen: A', body: "Los geht's um 20:00." });
+    // Ohne Event mit Uhrzeit: am Plantag um 9 Uhr.
     const [noEvent] = toAppPlanList([plan({ reminder_7d: false, reminder_1d: false, reminder_3h: true })], {}, NOW).upcoming;
-    expect(noEvent.reminders).toEqual([{ key: '3h', at: '2026-11-07T15:00:00.000Z', label: 'Aufbrechen und Route öffnen' }]);
+    expect(noEvent.reminders).toEqual([{
+      key: '3h',
+      at: '2026-11-07T08:00:00.000Z',
+      label: 'Aufbrechen und Route öffnen',
+      title: 'Heute: Abend in Graz',
+      body: 'Heute ist es so weit.',
+      past: false,
+    }]);
+  });
+
+  it('rechnet dieselben Zeiten wie der Versand', () => {
+    const p = plan({ reminder_3h: true });
+    const earliest = { title: 'A', start_date: '2026-11-07T19:00:00+00:00' };
+    const app = toAppPlanList([p], { [p.id]: { count: 1, firstTitle: 'A', earliest } }, NOW).upcoming[0].reminders;
+    const sent = planReminderSchedule({ ...p, first_start: earliest.start_date, first_title: earliest.title });
+    expect(app.map(r => [r.key, r.at, r.title, r.body])).toEqual(sent.map(r => [r.key, r.at.toISOString(), r.title, r.body]));
   });
 
   it('nennt ein einzelnes Event in der Einzahl und lässt das Hotel ohne Stadt weg', () => {
@@ -207,10 +231,11 @@ describe('toAppPlanDetail', () => {
     expect(detail.isPast).toBe(false);
     expect(detail.ticketsOpen).toBe(true);
     expect(detail.target).toBe('2026-11-07T19:00:00.000Z');
-    expect(detail.reminders).toEqual([
-      { key: '7d', at: '2026-10-31T19:00:00.000Z', label: 'Wetter und Anfahrt prüfen' },
-      { key: '1d', at: '2026-11-06T19:00:00.000Z', label: 'Letzter Check: alles da?' },
+    expect(detail.reminders.map(r => [r.key, r.at, r.label])).toEqual([
+      ['7d', '2026-10-31T09:00:00.000Z', 'Wetter und Anfahrt prüfen'],
+      ['1d', '2026-11-06T17:00:00.000Z', 'Letzter Check: alles da?'],
     ]);
+    expect(detail.nextReminder?.key).toBe('1d');
     expect(detail.events).toHaveLength(1);
     expect(detail.draft.state.event_ids).toEqual(['aaaaaaaa-0000-4000-8000-000000000001']);
   });
@@ -275,7 +300,10 @@ describe('toAppPlanDetail', () => {
 
   it('fasst die Erinnerungen zusammen', () => {
     const some = toAppPlanDetail(withEvents(plan(), []), ctx, NOW).modules[3];
-    expect(some).toMatchObject({ primary: '2 aktiv', sub: '7 T · 1 T vorher', accent: 'match' });
+    expect(some).toMatchObject({ primary: '2 aktiv', sub: 'Nächste: Fr., 6. Nov., 18:00', accent: 'match' });
+    const allSent = toAppPlanDetail(withEvents(plan({ plan_date: '2026-11-05' }), []), ctx, NOW);
+    expect(allSent.modules[3].sub).toBe('Alle verschickt.');
+    expect(allSent.nextReminder).toBeNull();
     const none = toAppPlanDetail(
       withEvents(plan({ reminder_7d: false, reminder_1d: false, reminder_3h: false }), []),
       ctx,

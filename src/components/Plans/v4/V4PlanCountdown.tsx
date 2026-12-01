@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import type { PlanWithEvents } from '@/types/plans';
 import { EVENT_TZ } from '@/lib/utils/event-time';
 import { DE_LOCALE } from '@/lib/site/intl';
+import { earliestPlanEvent, planReminderSchedule } from '@/lib/push/rules';
 
 interface Props {
   plan: PlanWithEvents;
@@ -36,17 +37,21 @@ function computeCountdown(target: Date): Countdown {
   return { days, hours, minutes, isLive: false, isPast: false };
 }
 
-function nextReminderLabel(plan: PlanWithEvents, target: Date): string | null {
-  const now = new Date();
-  const candidates: { ms: number; label: string }[] = [];
-  if (plan.reminder_7d) candidates.push({ ms: target.getTime() - 7 * 24 * 60 * 60 * 1000, label: 'Wetter & Anfahrt' });
-  if (plan.reminder_1d) candidates.push({ ms: target.getTime() - 24 * 60 * 60 * 1000, label: 'Letzter Call' });
-  if (plan.reminder_3h) candidates.push({ ms: target.getTime() - 3 * 60 * 60 * 1000, label: 'Aufbrechen · Route öffnen' });
-  const future = candidates.filter(c => c.ms > now.getTime()).sort((a, b) => a.ms - b.ms);
-  if (!future[0]) return null;
-  const d = new Date(future[0].ms);
-  const dateStr = d.toLocaleDateString(DE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short', timeZone: EVENT_TZ });
-  return `${dateStr} · ${future[0].label}`;
+const REMINDER_LABEL = { '7d': 'Wetter & Anfahrt', '1d': 'Letzter Call', '3h': 'Aufbrechen · Route öffnen' } as const;
+
+/** Nächste Erinnerung zu den Zeiten des Versands (`planReminderSchedule`). */
+function nextReminderLabel(plan: PlanWithEvents): string | null {
+  const now = Date.now();
+  const earliest = earliestPlanEvent(plan.events);
+  const next = planReminderSchedule({
+    ...plan,
+    first_start: earliest?.start_date ?? null,
+    first_title: earliest?.title ?? null,
+  }).find(r => r.at.getTime() > now);
+  if (!next) return null;
+  const dateStr = next.at.toLocaleDateString(DE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short', timeZone: EVENT_TZ });
+  const time = next.at.toLocaleTimeString(DE_LOCALE, { hour: '2-digit', minute: '2-digit', timeZone: EVENT_TZ });
+  return `${dateStr}, ${time} · ${REMINDER_LABEL[next.key]}`;
 }
 
 export function V4PlanCountdown({ plan }: Props) {
@@ -61,7 +66,7 @@ export function V4PlanCountdown({ plan }: Props) {
     return () => clearInterval(t);
   }, [target.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const reminder = nextReminderLabel(plan, target);
+  const reminder = nextReminderLabel(plan);
 
   if (cd.isPast) {
     return (

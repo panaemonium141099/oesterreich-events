@@ -189,7 +189,71 @@ Neue Filter an `GET /events` (zusammen mit allen anderen Filtern, auch `lat`/`ln
   Jeder Knopf, der eine Liste ergibt, ist ein gültiger Filter (Test
   `list-filters.test.ts` prüft alle Beiträge).
 
+## E-Mail ändern (2.6)
+
+Ganz über den Auth-Server, keine eigene Route:
+
+1. `supabase.auth.updateUser({ email: neu }, { emailRedirectTo: 'lasstreffen://auth/callback' })`.
+2. Der Server schickt **zwei** Mails (sicherer Wechsel, Standard von GoTrue): an die alte und an
+   die neue Adresse, je mit eigenem sechsstelligem Code und Link, Betreff
+   „Deine E-Mail-Adresse bei LassTreffen ändern" (Vorlage `email_change.html`).
+3. `verifyOtp({ email: alt, token, type: 'email_change' })` und
+   `verifyOtp({ email: neu, token, type: 'email_change' })`. Erst wenn beide bestätigt sind,
+   gilt die neue Adresse; bis dahin steht sie in `getUser()` unter `new_email`.
+4. Danach zieht ein Trigger `profiles.email` nach (Migration `20261201100000`), damit Mails der
+   Website an die neue Adresse gehen.
+
+Konten mit Google oder Apple: ein Wechsel ändert nur die Adresse des LassTreffen-Kontos, nicht
+die Anmeldung bei Google oder Apple.
+
+## Plan-Begleiter, Stufe 2 (6)
+
+```
+GET /api/app/v1/me/plans/{id}/companion      (Bearer)
+→ { version: 1, planId, planDate, isToday, daysUntil, phase, eventId,
+    timeline: [{ key: "leave"|"start"|"end", at, label, sub, state: "done"|"now"|"next"|"later" }],
+    venue:   { name, address, postalCode, lat, lng, precision, parking: null, notes: null } | null,
+    travel:  { from, mode, durationMin, distanceKm, leaveAt, source: "mapbox"|null, routeUrl } | null,
+    weather: { at, tempC, precipProbability, precipMm, summary, source: "Open-Meteo" } | null,
+    nearby:  [EventCard + distanceKm + locationPrecision],
+    group:   { id, name, accepted, members: [{ id, firstName, avatarUrl, rsvp }] } | null }
+```
+
+Eigene Route neben `GET /me/plans/{id}`, weil sie Open-Meteo und Mapbox fragt; fällt ein Dienst
+aus, fehlt nur sein Teil. Die App ruft sie am Plantag (`isToday`) und beim Öffnen des
+Begleiters, gern alle paar Minuten; Wetter liegt 30 Minuten, die Route einen Tag im Cache.
+
+- **Event des Ablaufs:** das früheste Event des Plans mit echter Uhrzeit am Plantag, sonst das
+  erste. Platzhalter-Uhrzeiten (Mitternacht) gelten nicht als Uhrzeit: dann ist `timeline` leer
+  und `phase` bleibt `before` bis zum Folgetag.
+- **phase:** `before`, ab `leaveAt` `travel`, ab Beginn `live`, ab Ende `after` (ohne Ende der
+  Quelle drei Stunden nach Beginn). `doors` kommt nicht vor: keine Quelle nennt den Einlass.
+- **travel:** Fahrzeit über Mapbox Directions für Auto, Fahrrad und zu Fuß, wenn der Startort
+  (`arrival_from`) eine Gemeinde aus `/places` trifft (gerechnet ab deren Mittelpunkt).
+  `leaveAt` = Beginn minus Fahrzeit minus 10 Minuten. Öffis: keine Fahrzeit, `routeUrl` ist der
+  ÖBB-Routenplaner; sonst Google Maps mit den Koordinaten des Orts. Anreise übersprungen:
+  `travel` ist null. Tipp: den Startort im Assistenten über `/places` wählen lassen, dann gibt es
+  immer eine Fahrzeit.
+- **weather:** Vorhersage für die Stunde des Beginns (ohne Uhrzeit 19 Uhr), bis 15 Tage voraus.
+- **nearby:** bis 6 Events am selben Tag im Umkreis von 5 km, nächste zuerst, ohne die des Plans.
+- **group:** eine Gruppe, in der du Mitglied bist und die an einem Event des Plans hängt
+  (`groups.linked_event_id`). Ungelesene Nachrichten zählt der Server nicht (es gibt keinen
+  Lesestand je Gruppe).
+- **Nicht im Bestand:** Einlass, Parken, Hinweise zum Ort (`parking`, `notes` immer null).
+- **Sperrbildschirm bei geschlossener App** (Token der Live-Aktivität, Aktualisierung über APNs)
+  ist nicht gebaut; kommt mit dem iOS-Start.
+
+## Links öffnen die App (5.4)
+
+`/.well-known/assetlinks.json` und `/.well-known/apple-app-site-association` sind gebaut
+(`src/lib/app-api/app-links.ts`) und antworten 404, bis die Schlüssel in der Umgebung des
+Servers stehen: `APP_ANDROID_CERT_SHA256` (SHA-256 des Signaturschlüssels aus der Play Console;
+mehrere mit Komma, z. B. zusätzlich der Upload-Schlüssel) und `APP_IOS_TEAM_ID`. Paket bzw.
+Bundle `at.lasstreffen.app`. iOS-Pfade: `/events/*`, `/kuenstler/*`, `/festivals/*`,
+`/aktivitaet/*`, `/blog/*`, `/join/*`, `/plan/*`, `/auth/*`, jeweils auch unter `/en`. Android
+führt die Pfade in den `intentFilters` der App (mit `autoVerify`).
+
 ## Noch offen aus der Übergabe
 
-Die zwei Dateien unter `/.well-known/` (brauchen Team-ID und Fingerabdruck),
-Plan-Begleiter Stufe 2, E-Mail ändern. Mitteilungen: `docs/app-api-push.md`.
+Schlüssel für die Links (5.4), Aktualisierung des Begleiters auf dem Sperrbildschirm über APNs.
+Mitteilungen: `docs/app-api-push.md`.

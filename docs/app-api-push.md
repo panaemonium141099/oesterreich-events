@@ -54,7 +54,13 @@ Für Pläne mit gesetzten Schaltern `reminder_7d`, `reminder_1d`, `reminder_3h` 
 Server die Erinnerungen selbst an (auch für Pläne von der Website):
 
 - 7 Tage vorher um 10 Uhr, am Vortag um 18 Uhr,
-- 3 Stunden vor dem ersten Event des Plans (ohne bekannte Uhrzeit: am Plantag um 9 Uhr).
+- 3 Stunden vor dem frühesten Event des Plans (ohne bekannte Uhrzeit: am Plantag um 9 Uhr;
+  Mitternacht als Platzhalter zählt nicht als Uhrzeit).
+
+`GET /me/plans` und `GET /me/plans/{id}` liefern dieselben Zeitpunkte und Texte: `reminders[]`
+mit `{ key, at, label, title, body, past }` und `nextReminder` (die nächste noch nicht fällige,
+sonst null). Eine Regel für alle (`planReminderSchedule` in `src/lib/push/rules.ts`); vorher
+rechnete die API „Beginn minus 7 Tage / 1 Tag“.
 
 **Die App plant Plan-Erinnerungen nicht mehr selbst**, sonst kommen sie doppelt. Wer keine
 Mitteilungen erlaubt, sieht sie in der Glocke.
