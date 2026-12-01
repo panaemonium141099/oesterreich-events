@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { normalizeArrivalFrom } from '@/lib/app-api/places';
 
 type PlanItemStatus = 'open' | 'done' | 'skip' | 'later';
 type ArrivalMode = 'auto' | 'oeffis' | 'fuss' | 'fahrrad';
@@ -93,7 +94,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
   if (body.arrival_from !== undefined) {
-    updates.arrival_from = body.arrival_from === null ? null : String(body.arrival_from).trim() || null;
+    // Freitext oder eine Gemeinde aus /api/app/v1/places (`g:<gkz>`).
+    const arrivalFrom = normalizeArrivalFrom(body.arrival_from);
+    if (arrivalFrom === undefined) {
+      return NextResponse.json({ error: 'invalid arrival_from' }, { status: 400 });
+    }
+    updates.arrival_from = arrivalFrom;
   }
 
   // Unterkunft

@@ -224,9 +224,30 @@ export function dueReminders(p: PlanForReminder, now: Date): DueReminder[] {
   return planReminderSchedule(p).filter(r => r.at.getTime() <= now.getTime() && now.getTime() - r.at.getTime() <= REMINDER_GRACE_MS);
 }
 
-/** Frühestes Event eines Plans mit bekanntem Beginn (wie der Versand es nimmt). */
+/**
+ * Frühestes Event eines Plans (wie der Versand es nimmt): unter den Events
+ * mit echter Uhrzeit das früheste, sonst das früheste überhaupt. Mitternacht
+ * als Platzhalter (`hasKnownStartTime`) liegt sonst vor jedem Abendtermin.
+ */
 export function earliestPlanEvent<T extends { title: string | null; start_date: string | null }>(events: T[]): T | null {
-  return [...events]
-    .filter(e => e.start_date && !Number.isNaN(Date.parse(e.start_date)))
+  const dated = events.filter(e => e.start_date && !Number.isNaN(Date.parse(e.start_date)));
+  const timed = dated.filter(e => hasKnownStartTime({ start_date: e.start_date! }));
+  return [...(timed.length > 0 ? timed : dated)]
     .sort((a, b) => Date.parse(a.start_date!) - Date.parse(b.start_date!))[0] ?? null;
+}
+
+/**
+ * Ziel des Countdowns eines Plans (App und Website): Beginn des frühesten
+ * Events mit echter Uhrzeit, sonst 19 Uhr Wiener Zeit am Plantag.
+ * Mitternacht als Platzhalter ist kein Beginn: der Countdown zeigte sonst
+ * ab etwa 1 Uhr „Live“.
+ */
+export function planCountdownTarget(
+  planDate: string,
+  events: Array<{ title: string | null; start_date: string | null }>,
+): Date {
+  const first = earliestPlanEvent(events);
+  return first?.start_date && hasKnownStartTime({ start_date: first.start_date })
+    ? new Date(first.start_date)
+    : viennaAt(planDate, 19);
 }

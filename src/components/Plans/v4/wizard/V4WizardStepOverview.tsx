@@ -14,6 +14,7 @@ import { V4WizardHead } from './V4WizardShared';
 import { V4Status, type V4StatusKind } from '@/components/Events/v4';
 import { EVENT_TZ } from '@/lib/utils/event-time';
 import { DE_LOCALE } from '@/lib/site/intl';
+import { arrivalText } from '@/lib/plans/deep-links';
 
 interface Props {
   event: Event;
@@ -173,7 +174,7 @@ function ticketStatusDesc(s: PlanItemStatus): string {
 function arrivalDesc(mode: ArrivalMode | null, from: string): string {
   if (!mode) return 'Noch nicht festgelegt';
   const modeLabel = MODE_LABELS[mode];
-  if (from.trim()) return `${modeLabel} · von ${from.trim()}`;
+  if (from.trim()) return `${modeLabel} · von ${arrivalText(from)}`;
   return modeLabel;
 }
 

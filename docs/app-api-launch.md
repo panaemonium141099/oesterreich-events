@@ -24,8 +24,17 @@ Am Abend desselben Tages dazu (Abschnitt 7 der Übergabe):
   `POST /signals` mit `consent: true` nur nach Ja; ohne Ja auch keine Klicks an
   `/api/analytics` senden und keine Gerätekennung erzeugen. Ohne Zustimmung speichert
   der Server nichts, ein gespeichertes Nein gilt immer; „Weniger davon“ wirkt trotzdem.
+  `/api/analytics` prüft das seit 01.12.2026 selbst: die App schickt `client: "app"` und
+  `consent: true` im Body. Eine Anfrage der App (`client: "app"` oder mit Bearer) ohne
+  `consent: true` und jede mit `consent: false` wird nicht gespeichert (202
+  `{ ok: true, stored: false }`), angemeldet zählt zusätzlich ein Nein im Konto. Für die
+  Website ändert sich nichts.
 - **Geburtsdatum nur für das Mindestalter 14.** Registrierung und Profil lehnen jüngere
-  ab; die Datenbank auch (Trigger `profiles_mindestalter`). **Für die App:** dieselbe
+  ab; die Datenbank auch (Trigger `profiles_mindestalter`). Beim Registrieren lehnt der
+  Auth-Server ein Geburtsdatum unter 14 vorher ab (Hook `hook_before_user_created`,
+  Migration `20261201130000`): HTTP 422 `{ "code": 422, "error_code": "unknown", "msg":
+  "Mindestalter 14 Jahre" }`, kein Konto. Vorher kam HTTP 500 mit `code: "23514"`.
+  **Für die App:** dieselbe
   Prüfung im Formular und der Hinweis „Wir nutzen dein Geburtsdatum nur, um das
   Mindestalter von 14 Jahren zu prüfen.“
 - **Adresse gestrichen.** Straße und Land fragt niemand mehr ab. PLZ und Ort bleiben
@@ -178,7 +187,8 @@ Neue Filter an `GET /events` (zusammen mit allen anderen Filtern, auch `lat`/`ln
   `bundesland`.
 - **`/landing`:** `season.id` ist die Saison, `dorffeste.thema` das Thema. `morePath`
   und `path` bleiben nur zum Teilen.
-- **Event-Detail:** `hubs[]` ist `{ kind: "gemeinde" | "bundesland", id, label, path }`.
+- **Event-Detail:** `hubs[]` ist `{ kind: "gemeinde" | "bundesland", id, label, name, path }`;
+  `name` ist der Ort allein („Ollersdorf im Burgenland“), `label` „Events in …“.
   Gemeinde: `GET /events?placeId=<id>`; Bundesland: `GET /events?bundesland=<id>`.
 - **Blog:** der Block `cta` trägt `target`:
   - `{ kind: "events", query, view }`: `query` geht so an `GET /events`; `view: "map"`
@@ -203,6 +213,11 @@ Ganz über den Auth-Server, keine eigene Route:
 4. Danach zieht ein Trigger `profiles.email` nach (Migration `20261201100000`), damit Mails der
    Website an die neue Adresse gehen.
 
+**Abbrechen:** `DELETE /api/app/v1/me/email-change` (Bearer) → `{ ok: true, cancelled }`
+(`cancelled: false`, wenn kein Wechsel lief). Löscht `new_email` und beide Codes (GoTrue hat
+dafür keinen Aufruf; SQL-Funktion `cancel_email_change`, Migration `20261201120000`, nur mit
+Service-Key). Danach `supabase.auth.refreshSession()`, dann fehlt `new_email` auch in der App.
+
 Konten mit Google oder Apple: ein Wechsel ändert nur die Adresse des LassTreffen-Kontos, nicht
 die Anmeldung bei Google oder Apple.
 
@@ -213,7 +228,8 @@ GET /api/app/v1/me/plans/{id}/companion      (Bearer)
 → { version: 1, planId, planDate, isToday, daysUntil, phase, eventId,
     timeline: [{ key: "leave"|"start"|"end", at, label, sub, state: "done"|"now"|"next"|"later" }],
     venue:   { name, address, postalCode, lat, lng, precision, parking: null, notes: null } | null,
-    travel:  { from, mode, durationMin, distanceKm, leaveAt, source: "mapbox"|null, routeUrl } | null,
+    travel:  { from, fromPlace: { id, label } | null, mode, durationMin, distanceKm, leaveAt,
+               source: "mapbox"|null, routeUrl } | null,
     weather: { at, tempC, precipProbability, precipMm, summary, source: "Open-Meteo" } | null,
     nearby:  [EventCard + distanceKm + locationPrecision],
     group:   { id, name, accepted, members: [{ id, firstName, avatarUrl, rsvp }] } | null }
@@ -227,13 +243,20 @@ Begleiters, gern alle paar Minuten; Wetter liegt 30 Minuten, die Route einen Tag
   erste. Platzhalter-Uhrzeiten (Mitternacht) gelten nicht als Uhrzeit: dann ist `timeline` leer
   und `phase` bleibt `before` bis zum Folgetag.
 - **phase:** `before`, ab `leaveAt` `travel`, ab Beginn `live`, ab Ende `after` (ohne Ende der
-  Quelle drei Stunden nach Beginn). `doors` kommt nicht vor: keine Quelle nennt den Einlass.
+  Quelle drei Stunden nach Beginn). Mit Uhrzeit zählt nur die Uhr: ein Event, das über
+  Mitternacht läuft, bleibt am Folgetag `live` bis zu seinem Ende (`daysUntil` ist dann -1).
+  `doors` kommt nicht vor: keine Quelle nennt den Einlass.
 - **travel:** Fahrzeit über Mapbox Directions für Auto, Fahrrad und zu Fuß, wenn der Startort
   (`arrival_from`) eine Gemeinde aus `/places` trifft (gerechnet ab deren Mittelpunkt).
   `leaveAt` = Beginn minus Fahrzeit minus 10 Minuten. Öffis: keine Fahrzeit, `routeUrl` ist der
   ÖBB-Routenplaner; sonst Google Maps mit den Koordinaten des Orts. Anreise übersprungen:
-  `travel` ist null. Tipp: den Startort im Assistenten über `/places` wählen lassen, dann gibt es
-  immer eine Fahrzeit.
+  `travel` ist null. `fromPlace` nennt die Gemeinde, ab der gerechnet wurde.
+- **Startort (`arrival_from`)** beim Speichern über `POST /api/plans` und `PATCH /api/plans/{id}`:
+  Freitext oder die ID einer Gemeinde aus `/places` (`g:<gkz>`). Eine ID speichert der Server als
+  deren `label` („Mühldorf · Kärnten“), daraus findet die Route genau diese Gemeinde wieder;
+  ein `label` aus `/places` direkt geht genauso. Unbekannte ID: 400 `invalid arrival_from`.
+  Mühldorf, Warth und Krumbach gibt es je zweimal, der Name allein nimmt die erste. Angezeigt
+  wird „Mühldorf, Kärnten“ (Website, `modules[].sub`, `timeline[].sub`).
 - **weather:** Vorhersage für die Stunde des Beginns (ohne Uhrzeit 19 Uhr), bis 15 Tage voraus.
 - **nearby:** bis 6 Events am selben Tag im Umkreis von 5 km, nächste zuerst, ohne die des Plans.
 - **group:** eine Gruppe, in der du Mitglied bist und die an einem Event des Plans hängt
@@ -250,10 +273,38 @@ Begleiters, gern alle paar Minuten; Wetter liegt 30 Minuten, die Route einen Tag
 Servers stehen: `APP_ANDROID_CERT_SHA256` (SHA-256 des Signaturschlüssels aus der Play Console;
 mehrere mit Komma, z. B. zusätzlich der Upload-Schlüssel) und `APP_IOS_TEAM_ID`. Paket bzw.
 Bundle `at.lasstreffen.app`. iOS-Pfade: `/events/*`, `/kuenstler/*`, `/festivals/*`,
-`/aktivitaet/*`, `/blog/*`, `/join/*`, `/plan/*`, `/auth/*`, jeweils auch unter `/en`. Android
-führt die Pfade in den `intentFilters` der App (mit `autoVerify`).
+`/aktivitaet/*`, `/blog/*`, `/join/*`, `/plan/*`, jeweils auch unter `/en`. Ohne `/auth/*`:
+die Website braucht `/auth/callback`, `/auth/reset-password` und `/auth/spotify/callback` selbst,
+die Mails des Auth-Servers öffnen die App über `lasstreffen://auth/callback`. Android führt die
+Pfade in den `intentFilters` der App (mit `autoVerify`).
+
+**Event über die Adresse:** Event-Links tragen keine Kennung. Die App fragt
+
+```
+GET /api/app/v1/events/resolve?path=/events/{plz-ort}/{datum}/{slug}
+→ 200 { id, path } | 400 (keine Event-Adresse) | 404
+```
+
+`path` darf die ganze Adresse sein (`https://lasstreffen.at/en/events/…?utm=…`), alle drei
+Formen der Website gehen (auch ältere mit Kurz-ID). Dieselbe Auflösung wie die Detailseite: eine
+Dublette liefert ihren Primary, zurückgehaltene Events und andere Länder 404. Danach
+`GET /events/{id}`. `path` in der Antwort ist die heutige Adresse (zum Teilen).
+
+## Countdown im Plan
+
+`target` von `GET /me/plans/{id}` ist der Beginn des frühesten Events mit echter Uhrzeit,
+sonst 19 Uhr Wiener Zeit am Plantag. Mitternacht als Platzhalter zählt nicht (vorher zeigte der
+Countdown dann ab etwa 1 Uhr „Live“). Dieselbe Regel nutzt die Plan-Seite der Website und der
+Versand der Erinnerungen (`planCountdownTarget`, `earliestPlanEvent` in `src/lib/push/rules.ts`):
+hat ein Plan einen Platzhalter und ein Event mit Uhrzeit, hängt „In 3 Stunden“ am zweiten.
 
 ## Noch offen aus der Übergabe
 
 Schlüssel für die Links (5.4), Aktualisierung des Begleiters auf dem Sperrbildschirm über APNs.
+
+**Ortsliste langsam (Rückfrage 10):** am 01.12.2026 vom Internet aus gemessen antwortet
+`GET /events?placeId=…` in 0,2 bis 0,7 s, auch für Gemeinden, die vorher niemand abgefragt hat
+(13 Messungen, darunter Bezirk und `sort=date`). Die zehn Sekunden im Emulator ließen sich am
+Server nicht wiederfinden: das Zugriffsprotokoll hält nur Bot-Verkehr. Für einen Befund braucht
+es Uhrzeit und vollständige Adresse eines langsamen Abrufs.
 Mitteilungen: `docs/app-api-push.md`.

@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import type { PlanWithEvents } from '@/types/plans';
 import { EVENT_TZ } from '@/lib/utils/event-time';
 import { DE_LOCALE } from '@/lib/site/intl';
-import { earliestPlanEvent, planReminderSchedule } from '@/lib/push/rules';
+import { earliestPlanEvent, planCountdownTarget, planReminderSchedule } from '@/lib/push/rules';
 
 interface Props {
   plan: PlanWithEvents;
@@ -55,9 +55,7 @@ function nextReminderLabel(plan: PlanWithEvents): string | null {
 }
 
 export function V4PlanCountdown({ plan }: Props) {
-  const target = plan.events[0]?.start_date
-    ? new Date(plan.events[0].start_date)
-    : new Date(plan.plan_date + 'T19:00:00');
+  const target = planCountdownTarget(plan.plan_date, plan.events);
   const [cd, setCd] = useState<Countdown>(() => computeCountdown(target));
 
   useEffect(() => {

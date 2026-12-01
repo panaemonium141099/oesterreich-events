@@ -13,7 +13,12 @@
 
 export const APP_PACKAGE = 'at.lasstreffen.app';
 
-/** Pfade, die die App öffnet (iOS; Android führt sie in den intentFilters der App). */
+/**
+ * Pfade, die die App öffnet (iOS; Android führt sie in den intentFilters der
+ * App). Ohne `/auth/*`: die Website braucht `/auth/callback`,
+ * `/auth/reset-password` und `/auth/spotify/callback` selbst, die Mails des
+ * Auth-Servers öffnen die App über `lasstreffen://auth/callback`.
+ */
 export const APP_LINK_PATHS = [
   '/events/*',
   '/kuenstler/*',
@@ -22,7 +27,6 @@ export const APP_LINK_PATHS = [
   '/blog/*',
   '/join/*',
   '/plan/*',
-  '/auth/*',
 ] as const;
 
 const SHA256 = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;

@@ -15,7 +15,7 @@
 
 import type { ReactNode } from 'react';
 import type { PlanWithEvents, ArrivalMode, PlanItemStatus } from '@/types/plans';
-import { buildOebbScottyUrl, buildBookingUrl } from '@/lib/plans/deep-links';
+import { arrivalText, buildOebbScottyUrl, buildBookingUrl } from '@/lib/plans/deep-links';
 import { BookingStayWidget } from './BookingStayWidget';
 
 interface Props {
@@ -87,7 +87,7 @@ export function V4PlanModules({ plan }: Props) {
         icon={<IconNav/>}
         label="Anreise"
         primary={`${MODE_LABELS[plan.arrival_mode]}${plan.arrival_mode === 'oeffis' ? ' · ÖBB' : ''}`}
-        sub={plan.arrival_from ? `Von ${plan.arrival_from}` : 'Startpunkt nicht gesetzt'}
+        sub={plan.arrival_from ? `Von ${arrivalText(plan.arrival_from)}` : 'Startpunkt nicht gesetzt'}
         accent="var(--v4-go)"
         action={oebbUrl ? (
           <ExternalAction href={oebbUrl}>Route bei ÖBB öffnen</ExternalAction>

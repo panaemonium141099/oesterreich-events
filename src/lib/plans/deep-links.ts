@@ -11,6 +11,16 @@ import { buildAffiliateStayLink } from '@/lib/booking/affiliate';
 import { formatTime } from '@/lib/utils/date';
 
 /**
+ * Startort zum Lesen und für Routenplaner: die App speichert Gemeinden als
+ * `label` aus `/places` („Mühldorf · Kärnten“), angezeigt und gesucht wird
+ * „Mühldorf, Kärnten“.
+ */
+export function arrivalText(from: string | null | undefined): string | null {
+  const t = from?.trim();
+  return t ? t.replace(/\s*·\s*/g, ', ') : null;
+}
+
+/**
  * Baut ÖBB-Scotty Routenplaner-URL.
  *
  * `fahrplan.oebb.at/webapp/` akzeptiert:
@@ -48,7 +58,8 @@ export function buildOebbScottyUrl(
   }
 
   const params = new URLSearchParams();
-  if (from && from.trim()) params.set('S', from.trim());
+  const start = arrivalText(from);
+  if (start) params.set('S', start);
   params.set('Z', dest);
   if (dateParam) params.set('date', dateParam);
   params.set('time', timeParam);
