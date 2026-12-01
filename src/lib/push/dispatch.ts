@@ -23,6 +23,7 @@ import {
   MAX_AGE_HOURS,
   decide,
   dueReminders,
+  earliestPlanEvent,
   messagesFor,
   type ExpoMessage,
   type NotificationRow,
@@ -79,10 +80,11 @@ type PlanRow = Omit<PlanForReminder, 'first_start' | 'first_title'> & {
 };
 
 export function planForReminder(row: PlanRow): PlanForReminder {
-  const events = (row.items ?? [])
-    .map(i => (Array.isArray(i.event) ? i.event[0] : i.event))
-    .filter((e): e is { title: string | null; start_date: string | null } => !!e?.start_date)
-    .sort((a, b) => Date.parse(a.start_date!) - Date.parse(b.start_date!));
+  const first = earliestPlanEvent(
+    (row.items ?? [])
+      .map(i => (Array.isArray(i.event) ? i.event[0] : i.event))
+      .filter((e): e is { title: string | null; start_date: string | null } => !!e),
+  );
   return {
     id: row.id,
     user_id: row.user_id,
@@ -91,8 +93,8 @@ export function planForReminder(row: PlanRow): PlanForReminder {
     reminder_7d: row.reminder_7d,
     reminder_1d: row.reminder_1d,
     reminder_3h: row.reminder_3h,
-    first_start: events[0]?.start_date ?? null,
-    first_title: events[0]?.title ?? null,
+    first_start: first?.start_date ?? null,
+    first_title: first?.title ?? null,
   };
 }
 

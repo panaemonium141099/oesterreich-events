@@ -11,6 +11,7 @@
  * Feldnamen dieses Bodys.
  */
 import { buildBookingUrl, buildOebbScottyUrl, deriveAccommodationCity } from '@/lib/plans/deep-links';
+import { earliestPlanEvent, planReminderSchedule } from '@/lib/push/rules';
 import { DE_LOCALE } from '@/lib/site/intl';
 import { decodeEntities } from '@/lib/utils/decode-entities';
 import { EVENT_TZ, viennaDayDiff, viennaDayStart, viennaToday } from '@/lib/utils/event-time';
@@ -21,7 +22,6 @@ import { toAppEventCard, type AppEventCard, type AppLandingContext } from './lan
 export const APP_PLANS_VERSION = 1;
 
 const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 
 export type AppPlanBadgeKind = 'open' | 'done' | 'skip' | 'later' | 'plan';
 export type AppPlanAccent = 'go' | 'ticket' | 'match';
@@ -33,9 +33,14 @@ export interface AppPlanBadge {
 
 export interface AppPlanReminder {
   key: '7d' | '1d' | '3h';
-  /** Zeitpunkt der Erinnerung (UTC). */
+  /** Zeitpunkt, zu dem der Server die Erinnerung verschickt (UTC); dieselbe Regel wie der Versand. */
   at: string;
   label: string;
+  /** Text der Mitteilung, wie sie ankommt. */
+  title: string;
+  body: string;
+  /** Zeitpunkt vorbei (verschickt, sofern Mitteilungen an sind). */
+  past: boolean;
 }
 
 export interface AppPlanSummary {
@@ -46,8 +51,10 @@ export interface AppPlanSummary {
   /** „2 Events · Titel des ersten". */
   eventsLabel: string;
   badges: AppPlanBadge[];
-  /** Aktive Erinnerungen mit Zeitpunkt: die App plant daraus ihre Mitteilungen. */
+  /** Aktive Erinnerungen mit Zeitpunkt; der Server verschickt sie, die App plant nichts. */
   reminders: AppPlanReminder[];
+  /** Nächste noch nicht fällige Erinnerung, sonst null. */
+  nextReminder: AppPlanReminder | null;
 }
 
 export interface AppPlanStat {
@@ -125,6 +132,8 @@ export interface AppPlanDetail {
   target: string;
   /** Aktive Erinnerungen mit Zeitpunkt, früheste zuerst. */
   reminders: AppPlanReminder[];
+  /** Nächste noch nicht fällige Erinnerung, sonst null. */
+  nextReminder: AppPlanReminder | null;
   modules: AppPlanModule[];
   events: AppEventCard[];
   note: string | null;
@@ -194,24 +203,65 @@ export function planTarget(planDate: string, firstStart: string | null): Date {
     : new Date(viennaDayStart(planDate).getTime() + 19 * HOUR_MS);
 }
 
-/** Aktive Erinnerungen eines Plans mit Zeitpunkt, früheste zuerst. */
-export function planReminders(plan: Plan, target: Date): AppPlanReminder[] {
-  const reminders: AppPlanReminder[] = [];
-  if (plan.reminder_7d) reminders.push({ key: '7d', at: new Date(target.getTime() - 7 * DAY_MS).toISOString(), label: 'Wetter und Anfahrt prüfen' });
-  if (plan.reminder_1d) reminders.push({ key: '1d', at: new Date(target.getTime() - DAY_MS).toISOString(), label: 'Letzter Check: alles da?' });
-  if (plan.reminder_3h) reminders.push({ key: '3h', at: new Date(target.getTime() - 3 * HOUR_MS).toISOString(), label: 'Aufbrechen und Route öffnen' });
-  return reminders;
+const REMINDER_LABEL: Record<AppPlanReminder['key'], string> = {
+  '7d': 'Wetter und Anfahrt prüfen',
+  '1d': 'Letzter Check: alles da?',
+  '3h': 'Aufbrechen und Route öffnen',
+};
+
+/**
+ * Aktive Erinnerungen eines Plans, früheste zuerst, mit den Zeiten und Texten
+ * des Versands (`planReminderSchedule`: 10 Uhr eine Woche vorher, 18 Uhr am
+ * Vortag, 3 Stunden vor dem frühesten Event). `earliest` ist das früheste
+ * Event mit Beginn (`earliestPlanEvent`), wie der Versand es nimmt.
+ */
+export function planReminders(
+  plan: Plan,
+  earliest: { title: string | null; start_date: string | null } | null,
+  now: Date,
+): AppPlanReminder[] {
+  return planReminderSchedule({
+    id: plan.id,
+    user_id: plan.user_id,
+    name: plan.name,
+    plan_date: plan.plan_date,
+    reminder_7d: plan.reminder_7d,
+    reminder_1d: plan.reminder_1d,
+    reminder_3h: plan.reminder_3h,
+    first_start: earliest?.start_date ?? null,
+    first_title: earliest?.title ?? null,
+  }).map(r => ({
+    key: r.key,
+    at: r.at.toISOString(),
+    label: REMINDER_LABEL[r.key],
+    title: r.title,
+    body: r.body,
+    past: r.at.getTime() <= now.getTime(),
+  }));
 }
 
-/** Je Plan: Zahl der Events, Titel und Beginn des ersten. */
-export type AppPlanMeta = Record<string, { count: number; firstTitle: string | null; firstStart?: string | null }>;
+function nextOf(reminders: AppPlanReminder[]): AppPlanReminder | null {
+  return reminders.find(r => !r.past) ?? null;
+}
 
-export function toAppPlanSummary(plan: Plan, meta: AppPlanMeta[string] | undefined): AppPlanSummary {
+/**
+ * Je Plan: Zahl der Events, Titel und Beginn des ersten (nach Position, für
+ * die Karte) und das früheste Event mit Beginn (für die Erinnerungen).
+ */
+export type AppPlanMeta = Record<string, {
+  count: number;
+  firstTitle: string | null;
+  firstStart?: string | null;
+  earliest?: { title: string | null; start_date: string | null } | null;
+}>;
+
+export function toAppPlanSummary(plan: Plan, meta: AppPlanMeta[string] | undefined, now: Date = new Date()): AppPlanSummary {
   const d = planDay(plan.plan_date);
   const part = (options: Intl.DateTimeFormatOptions) =>
     d.toLocaleDateString(DE_LOCALE, { ...options, timeZone: EVENT_TZ }).replace(/\.$/, '');
   const count = meta?.count ?? 0;
   const first = meta?.firstTitle ? decodeEntities(meta.firstTitle) : null;
+  const reminders = planReminders(plan, meta?.earliest ?? null, now);
   return {
     id: plan.id,
     name: plan.name,
@@ -219,7 +269,8 @@ export function toAppPlanSummary(plan: Plan, meta: AppPlanMeta[string] | undefin
     dateBox: { dow: part({ weekday: 'short' }), day: part({ day: 'numeric' }), mon: part({ month: 'short' }) },
     eventsLabel: `${count} ${count === 1 ? 'Event' : 'Events'}${first ? ` · ${first}` : ''}`,
     badges: summaryBadges(plan),
-    reminders: planReminders(plan, planTarget(plan.plan_date, meta?.firstStart ?? null)),
+    reminders,
+    nextReminder: nextOf(reminders),
   };
 }
 
@@ -260,8 +311,8 @@ export function toAppPlanList(plans: Plan[], meta: AppPlanMeta, now: Date): AppP
               accent: 'go',
             },
           ],
-    upcoming: upcomingPlans.map(p => toAppPlanSummary(p, meta[p.id])),
-    past: pastPlans.map(p => toAppPlanSummary(p, meta[p.id])),
+    upcoming: upcomingPlans.map(p => toAppPlanSummary(p, meta[p.id], now)),
+    past: pastPlans.map(p => toAppPlanSummary(p, meta[p.id], now)),
   };
 }
 
@@ -389,14 +440,22 @@ function stayModule(plan: PlanWithEvents): AppPlanModule {
   };
 }
 
-function reminderModule(plan: PlanWithEvents): AppPlanModule {
+/** „Sa., 31. Okt., 10:00" in Wiener Zeit. */
+function reminderWhen(at: string): string {
+  const d = new Date(at);
+  const day = d.toLocaleDateString(DE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short', timeZone: EVENT_TZ });
+  const time = d.toLocaleTimeString(DE_LOCALE, { hour: '2-digit', minute: '2-digit', timeZone: EVENT_TZ });
+  return `${day}, ${time}`;
+}
+
+function reminderModule(plan: PlanWithEvents, reminders: AppPlanReminder[]): AppPlanModule {
   const count = reminderCount(plan);
-  const parts = [plan.reminder_7d && '7 T', plan.reminder_1d && '1 T', plan.reminder_3h && '3 Std'].filter(Boolean);
+  const next = nextOf(reminders);
   return {
     key: 'reminder',
     label: 'Reminder',
     primary: count > 0 ? `${count} aktiv` : 'Keine Erinnerung',
-    sub: count > 0 ? `${parts.join(' · ')} vorher` : 'Wir schicken dir nichts.',
+    sub: count === 0 ? 'Wir schicken dir nichts.' : next ? `Nächste: ${reminderWhen(next.at)}` : 'Alle verschickt.',
     accent: count > 0 ? 'match' : null,
     dim: count === 0,
     badge: null,
@@ -428,7 +487,7 @@ export function toAppPlanDetail(plan: PlanWithEvents, ctx: AppLandingContext, no
   const days = viennaDayDiff(viennaToday(now), plan.plan_date);
 
   const target = planTarget(plan.plan_date, first?.start_date ?? null);
-  const reminders = planReminders(plan, target);
+  const reminders = planReminders(plan, earliestPlanEvent(plan.events), now);
 
   return {
     version: APP_PLANS_VERSION,
@@ -443,7 +502,8 @@ export function toAppPlanDetail(plan: PlanWithEvents, ctx: AppLandingContext, no
     place: firstCard?.place || null,
     target: target.toISOString(),
     reminders,
-    modules: [ticketModule(plan), arrivalModule(plan), stayModule(plan), reminderModule(plan)],
+    nextReminder: nextOf(reminders),
+    modules: [ticketModule(plan), arrivalModule(plan), stayModule(plan), reminderModule(plan, reminders)],
     events: plan.events.map(e => toAppEventCard(e, ctx)),
     note: plan.note?.trim() || null,
     draft: toAppPlanDraft(first ?? null, planState(plan), ctx),

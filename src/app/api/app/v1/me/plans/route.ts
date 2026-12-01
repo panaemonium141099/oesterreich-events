@@ -9,6 +9,7 @@
  */
 import { NextResponse } from 'next/server';
 import { toAppPlanList, type AppPlanMeta } from '@/lib/app-api/plans';
+import { earliestPlanEvent } from '@/lib/push/rules';
 import { SITE_COUNTRY } from '@/lib/site-country';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import type { Plan } from '@/types/plans';
@@ -59,11 +60,12 @@ export async function GET() {
     for (const row of rows) {
       const event = Array.isArray(row.event) ? row.event[0] : row.event;
       if (!event) continue;
-      const entry = (meta[row.plan_id] ??= { count: 0, firstTitle: null, firstStart: null });
+      const entry = (meta[row.plan_id] ??= { count: 0, firstTitle: null, firstStart: null, earliest: null });
       if (entry.count === 0) {
         entry.firstTitle = event.title;
         entry.firstStart = event.start_date;
       }
+      entry.earliest = earliestPlanEvent([...(entry.earliest ? [entry.earliest] : []), event]);
       entry.count += 1;
     }
   }

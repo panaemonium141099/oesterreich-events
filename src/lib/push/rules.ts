@@ -9,7 +9,7 @@
  * - `target` sagt der App, welche Stelle sie öffnet; dasselbe hängt an den
  *   Zeilen von GET /api/app/v1/me/notifications.
  */
-import { addViennaDays, toViennaDate, viennaFields, viennaOffsetMinutes } from '@/lib/utils/event-time';
+import { addViennaDays, hasKnownStartTime, toViennaDate, viennaFields, viennaOffsetMinutes } from '@/lib/utils/event-time';
 
 export const QUIET_FROM_HOUR = 22;
 export const QUIET_UNTIL_HOUR = 6;
@@ -193,14 +193,17 @@ export interface DueReminder {
 export const REMINDER_GRACE_MS = 2 * 3_600_000;
 
 /**
- * Fällige Erinnerungen eines Plans: 7 Tage vorher um 10 Uhr, am Vortag um
- * 18 Uhr, 3 Stunden vor dem ersten Event (ohne Uhrzeit am Plantag um 9 Uhr).
- * Fällig heißt: Zeitpunkt erreicht und höchstens zwei Stunden vorbei.
+ * Alle Erinnerungen eines Plans mit Zeitpunkt und Text, früheste zuerst:
+ * 7 Tage vorher um 10 Uhr, am Vortag um 18 Uhr, 3 Stunden vor dem ersten
+ * Event (ohne Uhrzeit am Plantag um 9 Uhr). Einzige Quelle der Zeiten: der
+ * Versand (`dueReminders`), die App-API und die Plan-Seite lesen hier ab.
  */
-export function dueReminders(p: PlanForReminder, now: Date): DueReminder[] {
+export function planReminderSchedule(p: PlanForReminder): DueReminder[] {
   const name = (p.first_title ?? p.name ?? 'dein Plan').trim();
   const start = p.first_start ? new Date(p.first_start) : null;
-  const hasTime = start != null && !Number.isNaN(start.getTime()) && toViennaDate(start) === p.plan_date;
+  // Platzhalter-Uhrzeiten (Mitternacht UTC bzw. Wien) sind keine Uhrzeit.
+  const hasTime = start != null && !Number.isNaN(start.getTime()) && toViennaDate(start) === p.plan_date
+    && hasKnownStartTime({ start_date: p.first_start! });
   const time = hasTime ? `${String(viennaFields(start!).hour).padStart(2, '0')}:${String(viennaFields(start!).minute).padStart(2, '0')}` : null;
   const all: DueReminder[] = [];
   if (p.reminder_7d) {
@@ -213,5 +216,17 @@ export function dueReminders(p: PlanForReminder, now: Date): DueReminder[] {
     const at = hasTime ? new Date(start!.getTime() - 3 * 3_600_000) : viennaAt(p.plan_date, 9);
     all.push({ planId: p.id, userId: p.user_id, key: '3h', at, title: hasTime ? `In 3 Stunden: ${name}` : `Heute: ${name}`, body: time ? `Beginn um ${time}.` : 'Heute ist es so weit.' });
   }
-  return all.filter(r => r.at.getTime() <= now.getTime() && now.getTime() - r.at.getTime() <= REMINDER_GRACE_MS);
+  return all.sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+/** Fällig heißt: Zeitpunkt erreicht und höchstens zwei Stunden vorbei. */
+export function dueReminders(p: PlanForReminder, now: Date): DueReminder[] {
+  return planReminderSchedule(p).filter(r => r.at.getTime() <= now.getTime() && now.getTime() - r.at.getTime() <= REMINDER_GRACE_MS);
+}
+
+/** Frühestes Event eines Plans mit bekanntem Beginn (wie der Versand es nimmt). */
+export function earliestPlanEvent<T extends { title: string | null; start_date: string | null }>(events: T[]): T | null {
+  return [...events]
+    .filter(e => e.start_date && !Number.isNaN(Date.parse(e.start_date)))
+    .sort((a, b) => Date.parse(a.start_date!) - Date.parse(b.start_date!))[0] ?? null;
 }
