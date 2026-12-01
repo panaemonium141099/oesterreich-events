@@ -215,21 +215,32 @@ export async function fetchRelated(event: Event): Promise<RelatedRow[]> {
   return rows.slice(0, LIMIT_SHOWN);
 }
 
+export interface HubLink {
+  href: string;
+  label: string;
+  /** Für die App (Filter statt Pfad): Gemeinde als `g:<gkz>` wie in
+   *  `/api/app/v1/places`, Bundesland als ID (`burgenland`). */
+  kind: 'gemeinde' | 'bundesland';
+  id: string;
+}
+
 /** Hub-Links: Gemeinde via PLZ-Registry-Lookup (nur wenn der Hub wirklich
  *  existiert — kein toter Link), Bundesland via ID-Whitelist. */
 export function hubLinksFor(
   event: Pick<Event, 'postal_code' | 'bundesland' | 'country'>,
-): Array<{ href: string; label: string }> {
-  const links: Array<{ href: string; label: string }> = [];
+): HubLink[] {
+  const links: HubLink[] = [];
   // Gemeinde-Lookup nur für AT — Schweizer PLZs sind ebenfalls 4-stellig
   // und könnten mit einer AT-Gemeinde-PLZ kollidieren.
   if (event.postal_code && (!event.country || event.country === 'AT')) {
     const g = ALL_GEMEINDEN.find(x => x.plz === event.postal_code);
-    if (g) links.push({ href: `/gemeinde/${g.slug}`, label: `Events in ${g.name}` });
+    if (g) links.push({ href: `/gemeinde/${g.slug}`, label: `Events in ${g.name}`, kind: 'gemeinde', id: `g:${g.gkz}` });
   }
   const bl = effectiveBundesland(event);
   if (bl && bl in BUNDESLAND_NAMES) {
     links.push({
+      kind: 'bundesland',
+      id: bl,
       href: `/${bl}`,
       label: `Events in ${BUNDESLAND_NAMES[bl as BundeslandId]}`,
     });

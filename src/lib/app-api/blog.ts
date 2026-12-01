@@ -18,6 +18,7 @@ import { parseProse, parseRuns, type ProseRun } from '@/lib/blog/prose';
 import { buildAffiliateStayLink, deriveCityFromLocation } from '@/lib/booking/affiliate';
 import { shortDateWithYear } from '@/lib/landing/day-labels';
 import { absoluteUrl } from './landing';
+import { appTargetForPath, type AppLinkTarget } from './link-target';
 
 export const APP_BLOG_VERSION = 1;
 
@@ -80,7 +81,16 @@ export type AppBlogBlock =
       sub: string;
       items: Array<{ id: string; dateLabel: string; title: string; place: string | null; tickets: boolean; price: string | null }>;
     }
-  | { type: 'cta'; eyebrow: string; title: string; label: string; path: string };
+  | {
+      type: 'cta';
+      eyebrow: string;
+      title: string;
+      label: string;
+      /** Ziel in der App (Liste mit Filtern, Festival oder Website). */
+      target: AppLinkTarget;
+      /** Pfad auf der Website, nur zum Teilen. */
+      path: string;
+    };
 
 export interface AppBlogPost {
   version: typeof APP_BLOG_VERSION;
@@ -304,6 +314,7 @@ export function toAppBlogPost({ post, ticketEvents, relatedEvents, today }: AppB
     eyebrow: 'Mehr entdecken',
     title: 'Noch mehr Events in Österreich',
     label: post.ctaText,
+    target: appTargetForPath(post.ctaLink, ctx.origin),
     path: post.ctaLink,
   });
 

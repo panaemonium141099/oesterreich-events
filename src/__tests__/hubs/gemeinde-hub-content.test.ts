@@ -47,6 +47,7 @@ const G: AustrianGemeinde = {
   lat: 47.95,
   lng: 16.85,
   slug: '7100-testdorf',
+  gkz: '10799',
 };
 
 function makeEvents(n: number): HubJsonLdEvent[] {
