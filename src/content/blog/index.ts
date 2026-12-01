@@ -289,6 +289,8 @@ import { post as winterkonzertUniorchesterInnsbruck2027 } from './posts/winterko
 import { post as xMasSpecialPartyWieFrueher2026 } from './posts/x-mas-special-party-wie-frueher-2026';
 import { post as klanglichtImPark2026 } from './posts/klanglicht-im-park-2026';
 import { post as singleBellsWennDasDerPapaleNochSehNKoennt2026 } from './posts/single-bells-wenn-das-der-papale-noch-seh-n-koennt-2026';
+import { post as straussDinnerShow2026 } from './posts/strauss-dinner-show-2026';
+import { post as momentsInChurch2027 } from './posts/moments-in-church-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -590,6 +592,8 @@ export const ALL_POSTS: FestivalPost[] = [
   xMasSpecialPartyWieFrueher2026,
   klanglichtImPark2026,
   singleBellsWennDasDerPapaleNochSehNKoennt2026,
+  straussDinnerShow2026,
+  momentsInChurch2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
