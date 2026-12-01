@@ -380,13 +380,15 @@ export default async function EventDetailPage({
         priceFrom={priceFrom}
         priceAtDoor={priceAtDoor}
         duplicateSources={duplicateSources}
+        // Anzeige am Ende der Inhaltsspalte, nach der Quellenangabe und vor
+        // den ähnlichen Events. Ganz unten (bis 2026-12-01) war sie nur bei
+        // 7,7 % der 4.091 Impressionen sichtbar (AdSense, 01.09. bis 30.11.).
+        // Ticket-Box und Unterkünfte stehen weiter darüber und unberührt.
+        belowContent={
+          <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_EVENT ?? ''} minHeight={250} tone="dark" />
+        }
       />
       <V4RelatedEvents event={event}/>
-      {/* Anzeige bewusst ganz unten: Ticket-Box und Unterkuenfte
-          verdienen pro Klick deutlich mehr und bleiben unberuehrt. */}
-      <div className="max-w-[1180px] mx-auto px-5 md:px-14 pb-10">
-        <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_EVENT ?? ''} minHeight={250} tone="dark" />
-      </div>
     </>
   );
 }

@@ -20,6 +20,22 @@ describe('V4EventDetailContent', () => {
     expect(screen.getByText('open-air')).toBeInTheDocument();
   });
 
+  it('setzt belowContent nach der Quellenangabe und vor die ähnlichen Events', () => {
+    const { container } = render(
+      <V4EventDetailContent
+        description="Text"
+        sourceName="burgenland.info"
+        hasSimilar
+        belowContent={<div data-testid="below">Anzeige</div>}
+      />,
+    );
+    const below = screen.getByTestId('below');
+    const source = screen.getByText('burgenland.info');
+    const similar = container.querySelector('#similar-events')!;
+    expect(source.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(below.compareDocumentPosition(similar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('renders similar-events anchor when section present', () => {
     const { container } = render(<V4EventDetailContent description={null} hasSimilar/>);
     expect(container.querySelector('#similar-events')).toBeTruthy();
