@@ -293,6 +293,8 @@ import { post as straussDinnerShow2026 } from './posts/strauss-dinner-show-2026'
 import { post as momentsInChurch2027 } from './posts/moments-in-church-2027';
 import { post as tangoMeetsLiteratureAchDuLiebesWeihnachtsfest2026 } from './posts/tango-meets-literature-ach-du-liebes-weihnachtsfest-2026';
 import { post as winterspieleFlipperRetroVideospiele2027 } from './posts/winterspiele-flipper-retro-videospiele-2027';
+import { post as aChristmasCarol2026 } from './posts/a-christmas-carol-2026';
+import { post as post6PayerbacherWeihnachtszauberZirkus2026 } from './posts/6-payerbacher-weihnachtszauber-zirkus-2026';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -598,6 +600,8 @@ export const ALL_POSTS: FestivalPost[] = [
   momentsInChurch2027,
   tangoMeetsLiteratureAchDuLiebesWeihnachtsfest2026,
   winterspieleFlipperRetroVideospiele2027,
+  aChristmasCarol2026,
+  post6PayerbacherWeihnachtszauberZirkus2026,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
