@@ -298,6 +298,8 @@ import { post as post6PayerbacherWeihnachtszauberZirkus2026 } from './posts/6-pa
 import { post as sonusBrass2026 } from './posts/sonus-brass-2026';
 import { post as liebestraumLisztChopinMozartSchumann2027 } from './posts/liebestraum-liszt-chopin-mozart-schumann-2027';
 import { post as voicesOfSpirit2027 } from './posts/voices-of-spirit-2027';
+import { post as dieMusikAusDemKoenigDerLoewenLiveKonzert2027 } from './posts/die-musik-aus-dem-koenig-der-loewen-live-konzert-2027';
+import { post as silvesterkonzertAowValonImeriCarlPhilippFromherz2026 } from './posts/silvesterkonzert-aow-valon-imeri-carl-philipp-fromherz-2026';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -608,6 +610,8 @@ export const ALL_POSTS: FestivalPost[] = [
   sonusBrass2026,
   liebestraumLisztChopinMozartSchumann2027,
   voicesOfSpirit2027,
+  dieMusikAusDemKoenigDerLoewenLiveKonzert2027,
+  silvesterkonzertAowValonImeriCarlPhilippFromherz2026,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
