@@ -300,6 +300,8 @@ import { post as liebestraumLisztChopinMozartSchumann2027 } from './posts/liebes
 import { post as voicesOfSpirit2027 } from './posts/voices-of-spirit-2027';
 import { post as dieMusikAusDemKoenigDerLoewenLiveKonzert2027 } from './posts/die-musik-aus-dem-koenig-der-loewen-live-konzert-2027';
 import { post as silvesterkonzertAowValonImeriCarlPhilippFromherz2026 } from './posts/silvesterkonzert-aow-valon-imeri-carl-philipp-fromherz-2026';
+import { post as audiFisSkiWeltcupHerrenSchladmingHohenhausTenneRiese2027 } from './posts/audi-fis-ski-weltcup-herren-schladming-hohenhaus-tenne-riese-2027';
+import { post as derTalismanKomoedieVonJohannNepomukNestroy2027 } from './posts/der-talisman-komoedie-von-johann-nepomuk-nestroy-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -612,6 +614,8 @@ export const ALL_POSTS: FestivalPost[] = [
   voicesOfSpirit2027,
   dieMusikAusDemKoenigDerLoewenLiveKonzert2027,
   silvesterkonzertAowValonImeriCarlPhilippFromherz2026,
+  audiFisSkiWeltcupHerrenSchladmingHohenhausTenneRiese2027,
+  derTalismanKomoedieVonJohannNepomukNestroy2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
