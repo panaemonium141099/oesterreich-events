@@ -303,6 +303,8 @@ import { post as silvesterkonzertAowValonImeriCarlPhilippFromherz2026 } from './
 import { post as audiFisSkiWeltcupHerrenSchladmingHohenhausTenneRiese2027 } from './posts/audi-fis-ski-weltcup-herren-schladming-hohenhaus-tenne-riese-2027';
 import { post as derTalismanKomoedieVonJohannNepomukNestroy2027 } from './posts/der-talisman-komoedie-von-johann-nepomuk-nestroy-2027';
 import { post as zoaFestival2027 } from './posts/zoa-festival-2027';
+import { post as kabarettSeppiNeubauerHirnMitEi2027 } from './posts/kabarett-seppi-neubauer-hirn-mit-ei-2027';
+import { post as floydDivisionTheAustrianPinkFloydShow2027 } from './posts/floyd-division-the-austrian-pink-floyd-show-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -618,6 +620,8 @@ export const ALL_POSTS: FestivalPost[] = [
   audiFisSkiWeltcupHerrenSchladmingHohenhausTenneRiese2027,
   derTalismanKomoedieVonJohannNepomukNestroy2027,
   zoaFestival2027,
+  kabarettSeppiNeubauerHirnMitEi2027,
+  floydDivisionTheAustrianPinkFloydShow2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
