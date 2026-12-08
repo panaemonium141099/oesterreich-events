@@ -305,6 +305,8 @@ import { post as derTalismanKomoedieVonJohannNepomukNestroy2027 } from './posts/
 import { post as zoaFestival2027 } from './posts/zoa-festival-2027';
 import { post as kabarettSeppiNeubauerHirnMitEi2027 } from './posts/kabarett-seppi-neubauer-hirn-mit-ei-2027';
 import { post as floydDivisionTheAustrianPinkFloydShow2027 } from './posts/floyd-division-the-austrian-pink-floyd-show-2027';
+import { post as silvesterAmAsitz2026 } from './posts/silvester-am-asitz-2026';
+import { post as nachtrodelnAmAsitz2026 } from './posts/nachtrodeln-am-asitz-2026';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -622,6 +624,8 @@ export const ALL_POSTS: FestivalPost[] = [
   zoaFestival2027,
   kabarettSeppiNeubauerHirnMitEi2027,
   floydDivisionTheAustrianPinkFloydShow2027,
+  silvesterAmAsitz2026,
+  nachtrodelnAmAsitz2026,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
