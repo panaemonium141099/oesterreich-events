@@ -96,6 +96,9 @@ export interface LocationDecision {
    *  Label einer Bestandszeile. */
   geocoding_confidence: 'scraper' | 'venue' | 'address' | 'gemeinde-centroid' | 'manual' | null;
   geocoding_source: string | null;
+  /** Anzeigeadresse aus einer gültigen Korrektur. Nur dann gesetzt; die
+   *  Adresse der Quelle steht weiter in `address_raw` und bleibt Eingabe. */
+  address?: string | null;
   country: string;
   allowed: AllowedOutputs;
   /** Herkunft je Feld. */

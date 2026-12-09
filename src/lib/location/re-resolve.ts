@@ -49,7 +49,7 @@ export interface StoredEventLocationRow {
   geocoding_confidence: string | null;
   location_status: string | null;
   location_status_changed_at?: string | null;
-  location_resolution: { input_hash?: string; reasons?: string[]; evidence?: string[] } | null;
+  location_resolution: { input_hash?: string; reasons?: string[]; evidence?: string[]; address?: string | null } | null;
   publish_status?: string | null;
   updated_at: string | null;
 }
@@ -329,7 +329,15 @@ export async function reResolveStoredEvents(
         ? 'registry'
         : decision.postal_code ? decision.provenance.postal_code : null;
     const district = regionColumns ? districtForLocation(decision.gemeinde, postalCode, bundesland, row.district, postalCodeProvenance) : null;
+    // Adresse aus einer Korrektur: gilt sie, steht sie in der Zeile; gilt sie
+    // nicht mehr, kehrt die Adresse der Quelle zurück.
+    // Nur bei Zeilen mit Quellenstand: im Altbestand ist die Anzeigespalte
+    // selbst die Eingabe, eine überschriebene Adresse machte die Korrektur
+    // beim nächsten Lauf zu einer veralteten.
+    const priorOverride = row.location_resolution?.address ?? null;
+    const address = !raw ? row.address : decision.address ?? (priorOverride ? row.address_raw : row.address);
     const unchanged =
+      (row.address ?? null) === (address ?? null) &&
       (row.bundesland ?? null) === bundesland &&
       (row.district ?? null) === district &&
       row.location_status === decision.status &&
@@ -372,6 +380,7 @@ export async function reResolveStoredEvents(
       location_provenance: decision.provenance,
       ...(decision.venue_id ? { venue_id: decision.venue_id } : {}),
       ...(decision.location_name && !row.location_name ? { location_name: decision.location_name } : {}),
+      ...((row.address ?? null) !== (address ?? null) ? { address } : {}),
     };
     let q = supabase.from('events').update(payload).eq('id', row.id);
     q = row.updated_at ? q.eq('updated_at', row.updated_at) : q.is('updated_at', null);

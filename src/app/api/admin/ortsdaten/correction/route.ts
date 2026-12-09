@@ -11,7 +11,7 @@
  *
  * POST   /api/admin/ortsdaten/correction
  *        { event_id, latitude, longitude, precision?, venue_id?, location_name?,
- *          postal_code?, reason, evidence?, valid_to? }
+ *          postal_code?, address?, reason, evidence?, valid_to? }
  * DELETE /api/admin/ortsdaten/correction?id=<correction id>
  *        beendet die Gültigkeit (valid_to = jetzt) und entscheidet neu.
  */
@@ -70,6 +70,7 @@ export async function POST(request: NextRequest) {
     geocoding_confidence: row.geocoding_confidence,
     location_name: row.location_name,
     postal_code: row.postal_code,
+    address: row.address,
     location_basis_hash: locationBasisHash(input),
     input_hash: row.location_resolution?.input_hash ?? null,
   };
@@ -80,6 +81,7 @@ export async function POST(request: NextRequest) {
     venue_id: typeof body.venue_id === 'string' && body.venue_id ? body.venue_id : null,
     location_name: typeof body.location_name === 'string' && body.location_name.trim() ? body.location_name.trim() : null,
     postal_code: postal,
+    address: typeof body.address === 'string' && body.address.trim() ? body.address.trim() : null,
   };
   const { data: inserted, error } = await sb
     .from('event_location_corrections')

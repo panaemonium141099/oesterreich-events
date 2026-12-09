@@ -22,6 +22,7 @@ function CorrectionForm({ sample, onDone }: { sample: Sample; onDone: () => void
   const [precision, setPrecision] = useState('building');
   const [name, setName] = useState('');
   const [plz, setPlz] = useState('');
+  const [address, setAddress] = useState('');
   const [reason, setReason] = useState('');
   const [evidence, setEvidence] = useState('');
   const [busy, setBusy] = useState(false);
@@ -36,7 +37,7 @@ function CorrectionForm({ sample, onDone }: { sample: Sample; onDone: () => void
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           event_id: sample.id, latitude: Number(lat), longitude: Number(lng), precision,
-          location_name: name || undefined, postal_code: plz || undefined, reason, evidence: evidence || undefined,
+          location_name: name || undefined, postal_code: plz || undefined, address: address || undefined, reason, evidence: evidence || undefined,
         }),
       });
       const json = await res.json();
@@ -64,6 +65,7 @@ function CorrectionForm({ sample, onDone }: { sample: Sample; onDone: () => void
         </select>
         <input className={cls} placeholder="Anzeigename (optional)" value={name} onChange={e => setName(e.target.value)} size={22} />
         <input className={cls} placeholder="PLZ (optional)" value={plz} onChange={e => setPlz(e.target.value)} size={6} />
+        <input className={cls} placeholder="Adresse (optional)" value={address} onChange={e => setAddress(e.target.value)} size={24} />
       </div>
       <div className="flex flex-wrap gap-2">
         <input className={cls} placeholder="Grund (Pflicht)" value={reason} onChange={e => setReason(e.target.value)} size={40} />

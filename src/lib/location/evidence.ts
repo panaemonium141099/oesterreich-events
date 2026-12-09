@@ -344,6 +344,7 @@ export function pickCorrections(rows: CorrectionRow[], now: Date): Map<string, C
       venue_id: typeof after.venue_id === 'string' && after.venue_id ? after.venue_id : null,
       location_name: typeof after.location_name === 'string' && after.location_name.trim() ? after.location_name.trim() : null,
       postal_code: typeof after.postal_code === 'string' && /^\d{4}$/.test(after.postal_code) ? after.postal_code : null,
+      address: typeof after.address === 'string' && after.address.trim() ? after.address.trim() : null,
       basis_hash: basis,
       corrected_by: r.corrected_by,
     };

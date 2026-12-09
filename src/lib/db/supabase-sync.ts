@@ -233,6 +233,8 @@ interface ExistingRow {
   price_min: number | null;
   price_max: number | null;
   address: string | null;
+  /** Adresse aus einer Korrektur, wie sie die gespeicherte Entscheidung führt. */
+  stored_address_override?: string | null;
   // Facetten (Quelle oder frühere Anreicherung): werden nur ersetzt, wenn
   // der Adapter selbst welche liefert, sonst verbatim zurückgeschrieben.
   audience: string[] | null;
@@ -299,7 +301,8 @@ async function prefetchExistingRows(
           'image_url, image_width, image_height, description, enrichment_version, price_text, ' +
           'price_min, price_max, address, ' +
           'audience, setting, occasion_tags, price_flags, language, is_family_friendly, image_credit, price_tier, ' +
-          'stored_location_reasons:location_resolution->reasons, stored_latitude_provenance:location_provenance->>latitude',
+          'stored_location_reasons:location_resolution->reasons, stored_latitude_provenance:location_provenance->>latitude, ' +
+          'stored_address_override:location_resolution->>address',
       )
       .in('source_name', uniqueSourceNames)
       .in('source_id', idSlice);
@@ -663,11 +666,20 @@ export function toSupabaseRow(
   );
   // fn-25: Eine als Seitenadresse verworfene Angabe darf nicht über die
   // „nicht auf NULL setzen"-Regel aus dem Bestand weiterleben.
-  const finalAddress = event.address_rejected
-    ? null
-    : overwriteAddress
-      ? (event.address ?? null)
-      : (existing?.address ?? null);
+  // Eine gültige Korrektur mit Adresse geht der Quelle vor (die Entscheidung
+  // trägt sie nur dann). Gilt die Korrektur nicht mehr, darf ihre Adresse
+  // nicht über die „nicht auf NULL setzen"-Regel im Bestand weiterleben.
+  // Konnte die Korrekturtabelle nicht gelesen werden, bleibt der Bestand.
+  const hadCorrectionAddress = !!existing?.stored_address_override;
+  const finalAddress = decision.address
+    ? decision.address
+    : hadCorrectionAddress && evidence.correctionsLoaded !== true
+      ? (existing?.address ?? null)
+      : event.address_rejected
+        ? null
+        : overwriteAddress || hadCorrectionAddress
+          ? (event.address ?? null)
+          : (existing?.address ?? null);
   if (event.address_rejected) resolved.reasons.push(`address_rejected:${event.address_rejected}`);
 
   // Resolve final guarded values FIRST so every row in the batch

@@ -76,6 +76,10 @@ export interface CorrectionEvidence {
   location_name: string | null;
   /** Korrigierte PLZ (optional; sonst bleibt die PLZ der Quelle). */
   postal_code: string | null;
+  /** Korrigierte Anzeigeadresse (optional; sonst bleibt die Adresse der
+   *  Quelle). Feratel nannte für ein Konzert im Kulturzentrum Mureck die
+   *  Adresse des Veranstalters (2026-12-09). */
+  address?: string | null;
   /** Ortsangaben-Hash der Quelle, auf den sich die Korrektur bezog; null = unabhängig vom Quellenstand. */
   basis_hash: string | null;
   corrected_by: string;
@@ -164,6 +168,7 @@ function applyCorrection(decision: ResolvedLocation, corr: CorrectionEvidence): 
     geocoding_confidence: 'manual',
     geocoding_source: 'event_location_corrections',
     venue_id: corr.venue_id,
+    ...(corr.address ? { address: corr.address } : {}),
     provenance: corr.location_name ? { ...provenance, location_name: 'manual' } : provenance,
     evidence: [...decision.evidence, `correction:${corr.id}:${corr.corrected_by}`],
     reasons: [...decision.reasons, 'position_from_manual_correction'],
