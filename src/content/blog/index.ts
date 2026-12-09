@@ -307,6 +307,8 @@ import { post as kabarettSeppiNeubauerHirnMitEi2027 } from './posts/kabarett-sep
 import { post as floydDivisionTheAustrianPinkFloydShow2027 } from './posts/floyd-division-the-austrian-pink-floyd-show-2027';
 import { post as silvesterAmAsitz2026 } from './posts/silvester-am-asitz-2026';
 import { post as nachtrodelnAmAsitz2026 } from './posts/nachtrodeln-am-asitz-2026';
+import { post as omarSarsamStimmt2027 } from './posts/omar-sarsam-stimmt-2027';
+import { post as derUntergangDerTitanic2026 } from './posts/der-untergang-der-titanic-2026';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -626,6 +628,8 @@ export const ALL_POSTS: FestivalPost[] = [
   floydDivisionTheAustrianPinkFloydShow2027,
   silvesterAmAsitz2026,
   nachtrodelnAmAsitz2026,
+  omarSarsamStimmt2027,
+  derUntergangDerTitanic2026,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
