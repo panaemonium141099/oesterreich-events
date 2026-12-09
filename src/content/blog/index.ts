@@ -317,8 +317,10 @@ export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './
 import { post as christkindlmaerkteOesterreich } from './posts/christkindlmaerkte-oesterreich';
 import { post as krampuslaufPerchtenlaufOesterreich } from './posts/krampuslauf-perchtenlauf-oesterreich';
 import { post as silvesterOesterreich } from './posts/silvester-oesterreich';
+import { post as ballFaschingssaisonOesterreich } from './posts/ball-faschingssaison-oesterreich';
 
 export const ALL_POSTS: FestivalPost[] = [
+  ballFaschingssaisonOesterreich,
   silvesterOesterreich,
   krampuslaufPerchtenlaufOesterreich,
   christkindlmaerkteOesterreich,
