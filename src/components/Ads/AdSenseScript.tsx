@@ -23,9 +23,13 @@
  * Die Reihenfolge ist unkritisch: AdSlot legt seine Anforderung in die
  * Warteschlange window.adsbygoogle, das Skript arbeitet sie nach dem Laden ab.
  *
- * strategy="lazyOnload" wie bisher: die Kernmetriken der Seite bleiben
- * unberuehrt; mountet die Komponente erst nach dem load-Event, laedt
- * next/script das Skript in der naechsten Idle-Phase.
+ * strategy="afterInteractive": das Skript laedt sofort, wenn die Komponente
+ * es rendert, also direkt nach der Geste. Die Kernmetriken der Seite bleiben
+ * unberuehrt, weil vor der Geste nichts laedt. Bis 2026-12-10 stand hier
+ * "lazyOnload": next/script wartet dann auf requestIdleCallback ohne
+ * Zeitgrenze. Gemessen auf lasstreffen.at/blog/wien-modern-2026: 26 s nach
+ * der Geste war das Skript noch nicht eingefuegt, ein eigener Idle-Callback
+ * kam in 8 s nicht. Die Anzeige waere in der Zeit ausgeblieben.
  */
 
 import Script from 'next/script';
@@ -43,7 +47,7 @@ export function AdSenseScript() {
   return (
     <Script
       id="adsense"
-      strategy="lazyOnload"
+      strategy="afterInteractive"
       async
       crossOrigin="anonymous"
       src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${CLIENT_ID}`}

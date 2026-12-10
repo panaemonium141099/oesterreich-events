@@ -14,7 +14,9 @@ vi.mock('@/lib/ads/ads-allowed', () => ({ useAdsAllowed: () => adsAllowed }));
 // next/script haengt das Skript ausserhalb des React-Baums ein; hier zaehlt
 // nur, ob die Komponente es ueberhaupt rendert.
 vi.mock('next/script', () => ({
-  default: ({ src, id }: { src?: string; id?: string }) => <span data-testid="script" data-id={id} data-src={src} />,
+  default: ({ src, id, strategy }: { src?: string; id?: string; strategy?: string }) => (
+    <span data-testid="script" data-id={id} data-src={src} data-strategy={strategy} />
+  ),
 }));
 
 async function loadAdSenseScript() {
@@ -66,6 +68,9 @@ describe('AdSenseScript — adsbygoogle.js nur fuer Menschen', () => {
       'data-src',
       'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-test',
     );
+    // Nicht "lazyOnload": das wartet auf requestIdleCallback ohne Zeitgrenze,
+    // gemessen blieb das Skript 26 s nach der Geste aus.
+    expect(script(container)).toHaveAttribute('data-strategy', 'afterInteractive');
   });
 
   it('synthetische Ereignisse und programmatisches Scrollen laden nichts', async () => {
