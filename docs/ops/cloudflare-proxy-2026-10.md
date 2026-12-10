@@ -168,6 +168,9 @@ Dashboard:
      `/var/log/lt-traffic-audit.log`, Zustand `/var/lib/lt-traffic-audit/state.json`.
      Trockenlauf: `python3 /opt/app/traffic-audit.py --dry-run --hours 48`.
      Kopie im Repo: `docs/ops/cloudflare/traffic-audit.py` (+ Unit-Dateien).
+   - Stand seit 2026-12-10 (Abschnitt 6): die Regeln „Chrome-Build unter 140“
+     und „China“ sind eine Regel, `traffic-audit.py` pflegt zwei auto-Regeln
+     (Sperre an erster Stelle, Challenge am Ende).
 8. Cache Rules: Eligible für die statischen Pfade aus Abschnitt 3 (Edge-TTL
    „respect origin“), Bypass für alles andere.
 
@@ -251,3 +254,66 @@ dieses Dokument verlinken, CLAUDE.md-Betriebsnotiz. Danach PR auf master.
 - Cloudflare-Logs sind auf Free nur 24 h im Dashboard sichtbar; die
   Beweislage für Abuse-Meldungen bleibt deshalb das Caddy-Log mit
   `client_ip`.
+
+## 6. Nachtrag 2026-12-10: Welle, die die Challenge löst
+
+Anlass: AdSense meldete 5.683 Seitenaufrufe aus den USA bei 5 Impressionen.
+
+**Befund (analytics_events, 30 Tage bis 10.12., nur lasstreffen.at):**
+
+- Eine Kennung, `Mozilla/5.0 (Windows NT 10.0; Win64; x64) … Chrome/154.0.0.0
+  Safari/537.36`, machte 29.981 von 69.137 Pageviews (43 %), von 29.111 IPs,
+  29.879 von 29.930 Sitzungen mit genau einer Seite, jede Stunde des Tages
+  rund 1.250 Pageviews, Google-Referrer 7. Beginn 12.11., Spitze 15.11. mit
+  2.899, zuletzt rund 700 am Tag. Länder in der Stichprobe (Kopfzeile
+  `Cf-Ipcountry`, 8 Abrufe): ID, US, BD, PY, also wieder ein
+  Residential-Proxy-Netz wie am 23.10.
+- 10.463 dieser Pageviews kamen mit `__cf_chl_tk` im Referrer an: die Welle
+  löst die interaktive Challenge der /en-Regel. Ein Captcha auf weiteren
+  Seiten hätte nur Menschen getroffen.
+- Das Audit sah sie nicht. Nach bestandener Challenge ist die eigene Seite der
+  Referrer; das zählte als „hat Referrer“ (53 % ohne statt 100 %, Schwelle 85 %).
+- Anzeigen: 23 `ad_request` auf 29.981 Pageviews, AdSlot hielt. `adsbygoogle.js`
+  lud aber bei jeder Seitenladung, AdSense zählte den Seitenaufruf.
+- `neu.lasstreffen.at` (DNS-only) ging ohne Cloudflare, Bot-Sperren und
+  Rate-Limits an Next.js. `Reflectionbot/1.0` (rendert mit Chromium 159, aus
+  16.216.x) holte dort 218 Seiten in 17 Minuten, rund 18.000 am Tag. Im
+  Tracker taucht er nicht auf.
+- Aus den USA kommen daneben vor allem verifizierte Crawler ohne JavaScript
+  (Stichprobe 12 Minuten: bingbot 653, OAI-SearchBot 345, Googlebot 29).
+
+**Umgesetzt:**
+
+1. `AdSenseScript` lädt `adsbygoogle.js` erst nach einer echten Nutzergeste
+   (`src/lib/ads/human-gesture.ts`, dieselbe Regel wie in `AdSlot`). Eine
+   Seitenladung ohne Geste erreicht AdSense nicht mehr, egal woher sie kommt.
+2. `traffic-audit.py`: Rückkehr aus der Challenge (Referrer mit `__cf_chl_tk`
+   oder die eigene Seite) zählt als ohne Referrer und als gelöste Challenge.
+   Eine rotierende Kennung (Signatur R), die die Challenge löst (mindestens 30
+   Pageviews und 5 %), bekommt eine Sperre statt einer Challenge, in einer
+   zweiten auto-Regel an erster Stelle des Rulesets. Weiter hinten erreichte
+   sie /en nie: dort beendet die Challenge-Regel die Auswertung, und wer sie
+   löst, kommt mit Referer zurück. Gesperrte Kennungen verfallen nach 30 Tagen
+   (im Tracker sind sie nicht mehr zu sehen), Kennungen mit „google“ im Namen
+   (Mediapartners-Google) werden nie bewertet.
+3. `cf-setup.py`: Chrome-Build und China in einer Managed-Challenge-Regel, damit
+   der fünfte Platz für die Sperre frei ist; auto-Sperren stehen beim PUT vorn.
+4. Caddy: `neu.lasstreffen.at` leitet mit 301 auf `lasstreffen.at` weiter.
+
+**Belege 10.12., 13:04 bis 13:10 UTC:** Trockenlauf markiert genau diese
+Kennung (661 Pageviews, 660 IPs, 100 % ohne Referrer, 313 gelöste Challenges,
+„R → Sperre“). Nach dem scharfen Lauf von außen: Chrome/154 ohne Referer 403
+(Sperrseite) auf `/entdecken`, `/en`, `/en/events/…`; mit Google-Referer und
+für `robots.txt` durchgelassen; Chrome/158 ohne Referer 200 auf `/` und
+`/entdecken`, Challenge auf `/en/…` wie bisher.
+
+**Rückwege:** `/opt/app/traffic-audit.py.bak-2026-12-10`,
+`/root/cf-setup.py.bak-2026-12-10`, Regelstand vorher
+`/root/cf-waf-rules.bak-2026-12-10.json`, Zustand
+`/var/lib/lt-traffic-audit/state.json.bak-2026-12-10`,
+`Caddyfile.bak-2026-12-10-vor-neu-redirect`. Die Sperre allein nimmt man
+zurück, indem man die Kennung aus `state.json` löscht und das Audit laufen lässt.
+
+**Offen:** Der API-Token hat kein Analytics-Recht; wie oft die Sperre greift,
+zeigt nur das Dashboard (Security → Events). Die Sperre hängt am leeren
+Referer: setzt die Welle künftig einen, hält nur noch Schicht 1.

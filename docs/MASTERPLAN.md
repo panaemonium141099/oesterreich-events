@@ -640,6 +640,23 @@ Server geht per IPv6 raus; der IP-gefilterte API-Token verlangt `curl -4`.
 IP-Access-Allow-Regel greift vorher. (5) `cf.threat_score` ist dauerhaft 0,
 Challenges brauchen eigene Signale (UA-Build, Land, `cf.client.bot`).
 
+**Nachtrag 2026-12-10, eine Welle löst die Challenge:** Kennung Chrome/154
+Windows über Residential-Proxys, 29.981 von 69.137 Pageviews in 30 Tagen
+(43 %), von 29.111 IPs, 10.463-mal mit bestandener interaktiver Challenge
+(`__cf_chl_tk` im Referrer). Das tägliche Audit übersah sie vier Wochen, weil
+die Rückkehr aus der Challenge als „hat Referrer“ zählte. Anzeigen löste sie
+kaum aus (23 `ad_request`), AdSense zählte aber jede Seitenladung, weil
+`adsbygoogle.js` ohne Geste lud. Seither drei Schichten: (1) `AdSenseScript`
+lädt erst nach echter Nutzergeste (`src/lib/ads/human-gesture.ts`), das wirkt
+unabhängig von Herkunft und Erkennung; (2) `traffic-audit.py` zählt
+Challenge-Rückkehrer richtig und sperrt rotierende Kennungen, die die
+Challenge lösen, in einer eigenen Regel an erster Stelle (Chrome-Build und
+China teilen sich dafür eine Regel); (3) `neu.lasstreffen.at` lief ohne jeden
+Schutz direkt an Next.js (Reflectionbot, rund 18.000 gerenderte Seiten am Tag)
+und leitet jetzt nur noch weiter. Mehr Captcha ist keine Antwort: diese Welle
+besteht es, Menschen stört es. Belege und Rückwege:
+`docs/ops/cloudflare-proxy-2026-10.md` Abschnitt 6.
+
 ### 3.15 Deploy bremst die Datenbank: Nachtlauf rot (2026-11-05)
 
 Der AT-Nachtlauf vom 05.11. (Run 42003360765) endete rot: Schritt `report`

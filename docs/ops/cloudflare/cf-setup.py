@@ -106,11 +106,10 @@ waf_rules = [
     {"description": "Block: Baidu-Render-Crawler Chrome/99.0.4844.51 (Welle 10/2026, Caddy gibt dasselbe 403)",
      "expression": '(http.user_agent contains "Chrome/99.0.4844.51" and http.request.uri.path ne "/robots.txt")',
      "action": "block", "enabled": True},
-    {"description": "Managed Challenge: Chrome-Build unter 140 ohne verifizierten Bot (alle Bot-Wellen fuhren veraltete Builds)",
-     "expression": f"(({old_chrome}) and {guard})",
-     "action": "managed_challenge", "enabled": True},
-    {"description": "Managed Challenge: nicht verifizierte Clients aus China (Herkunft der Baidu-Welle)",
-     "expression": f'(ip.src.country eq "CN" and {guard})',
+    # Bis 2026-12-10 zwei Regeln (Chrome-Build, China). Zusammengelegt, weil
+    # der Free-Plan fuenf Plaetze hat und traffic-audit.py zwei braucht.
+    {"description": "Managed Challenge: Chrome-Build unter 140 oder Client aus China, ohne verifizierten Bot (Bot-Wellen 09-10/2026)",
+     "expression": f'(({old_chrome} or ip.src.country eq "CN") and {guard})',
      "action": "managed_challenge", "enabled": True},
     # 2026-10-23: echtes Chromium 151 ueber Residential-Proxys (jede Pageview
     # neue IP, ~4.300/Tag, 90 % auf /en, Referer immer leer) kam durch Bot
@@ -124,12 +123,17 @@ waf_rules = [
      "expression": f'(starts_with(http.request.uri.path, "/en/") and http.request.method eq "GET" and http.referer eq "" and {guard})',
      "action": "challenge", "enabled": True},
 ]
-# Die fuenfte Regel (Free-Plan-Limit) pflegt /opt/app/traffic-audit.py
-# ("auto: ..."), sie bleibt beim PUT erhalten.
+# Zwei der fuenf Plaetze (Free-Plan-Limit) pflegt /opt/app/traffic-audit.py
+# ("auto: ..."), sie bleiben beim PUT erhalten. Die Sperre steht an erster
+# Stelle: hinter der /en-Challenge erreichte sie /en nie (die Challenge
+# beendet die Auswertung, und wer sie loest, kommt mit Referer zurueck).
 live = (cf("GET", f"/zones/{ZONE}/rulesets/phases/http_request_firewall_custom/entrypoint").get("result") or {}).get("rules", [])
 auto_rules = [{k: r[k] for k in ("description", "expression", "action", "enabled") if k in r}
               for r in live if r.get("description", "").startswith("auto:")]
-d = cf("PUT", f"/zones/{ZONE}/rulesets/phases/http_request_firewall_custom/entrypoint", {"rules": waf_rules + auto_rules})
+auto_block = [r for r in auto_rules if r.get("action") == "block"]
+auto_rest = [r for r in auto_rules if r.get("action") != "block"]
+d = cf("PUT", f"/zones/{ZONE}/rulesets/phases/http_request_firewall_custom/entrypoint",
+       {"rules": auto_block + waf_rules + auto_rest})
 for r in (d.get("result") or {}).get("rules", []):
     print(f"  {r['action']:18} {r['description'][:70]}")
 

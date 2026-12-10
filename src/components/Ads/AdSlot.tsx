@@ -56,6 +56,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useAdsAllowed } from '@/lib/ads/ads-allowed';
+import { useHumanGesture } from '@/lib/ads/human-gesture';
 import { trackEvent } from '@/lib/analytics';
 
 const CLIENT_ID = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID;
@@ -77,50 +78,14 @@ export interface AdSlotProps {
   className?: string;
 }
 
-/** Eingaben, die sofort als Geste gelten — wenn der Browser sie erzeugt hat. */
-const IMMEDIATE_GESTURES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
-/** Zeigerbewegung gilt erst, wenn sie sich ueber Zeit erstreckt (Punkt 8). */
-const MOVE_MIN_COUNT = 3;
-const MOVE_MIN_SPAN_MS = 300;
-
 export function AdSlot({ slot, minHeight = 280, tone = 'dark', className = '' }: AdSlotProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [interacted, setInteracted] = useState(false);
   const [inView, setInView] = useState(false);
   const [unfilled, setUnfilled] = useState(false);
   const adsAllowed = useAdsAllowed();
-
-  // Erste echte Nutzergeste abwarten. Unter Automation (Playwright,
-  // Puppeteer, Selenium setzen navigator.webdriver) wird nie angefordert.
-  useEffect(() => {
-    if (!ADS_ENABLED || !CLIENT_ID) return;
-    if (typeof navigator !== 'undefined' && navigator.webdriver) return;
-    let moves = 0;
-    let firstMoveAt = 0;
-    const accept = () => {
-      setInteracted(true);
-      remove();
-    };
-    // Nur vom Browser erzeugte Ereignisse; per dispatchEvent erzeugte
-    // tragen isTrusted=false.
-    const onImmediate = (ev: Event) => {
-      if (ev.isTrusted) accept();
-    };
-    const onMove = (ev: Event) => {
-      if (!ev.isTrusted) return;
-      const now = Date.now();
-      if (moves === 0) firstMoveAt = now;
-      moves += 1;
-      if (moves >= MOVE_MIN_COUNT && now - firstMoveAt >= MOVE_MIN_SPAN_MS) accept();
-    };
-    const remove = () => {
-      for (const ev of IMMEDIATE_GESTURES) window.removeEventListener(ev, onImmediate);
-      window.removeEventListener('pointermove', onMove);
-    };
-    for (const ev of IMMEDIATE_GESTURES) window.addEventListener(ev, onImmediate, { passive: true });
-    window.addEventListener('pointermove', onMove, { passive: true });
-    return remove;
-  }, []);
+  // Erste echte Nutzergeste abwarten (Punkte 6 und 8); dieselbe Regel
+  // entscheidet in AdSenseScript, ob adsbygoogle.js ueberhaupt laedt.
+  const interacted = useHumanGesture(ADS_ENABLED && !!CLIENT_ID);
 
   useEffect(() => {
     // Der Container existiert erst, wenn Anzeigen erlaubt sind; der Effekt
