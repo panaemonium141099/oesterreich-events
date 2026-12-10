@@ -13,6 +13,7 @@ Anmeldung wie bisher mit `Authorization: Bearer <Zugangstoken>`.
 | 2.1 Ort statt Bundesland | `GET /events?lat=&lng=&radiusKm=&sort=distance` | fertig |
 | 2.1 Entfernung, Genauigkeit | `distanceKm`, `locationPrecision` an jeder Karte mit Ortsbezug | fertig |
 | 2.1 Orte auflösen | `GET /places?query=`, `GET /places?id=`, `GET /places/reverse?lat=&lng=` | fertig |
+| 2.1 Ortsgrenze für die Karte | `GET /places/boundary?id=` | fertig |
 | 2.1 Heimatort im Konto | `GET/PATCH /me/preferences` | fertig |
 | 2.2 Erweiterung | `scope` in `/events` (mit Position) und in jedem Feed-Abschnitt | fertig |
 | 2.3 Startseite mit Ort und Person | `GET /feed` (neu, `/landing` bleibt unverändert) | fertig, regelbasiert |
@@ -83,6 +84,25 @@ nimmt schon heute eine Komma-Liste (`categories=Musik,Märkte %26 Feste`).
   `b:burgenland:neusiedl-am-see` und den Schnitt der Gemeinde-Mittelpunkte).
 - `GET /places/reverse?lat=&lng=` liefert die nächste Gemeinde plus `distanceKm` zum
   Mittelpunkt, 404 außerhalb Österreichs. Die Position wird nicht gespeichert.
+
+### Grenze eines Orts: `GET /places/boundary?id=`
+
+```json
+{ "boundary": { "placeId": "g:10101", "bbox": [16.4838, 47.7935, 16.5853, 47.884],
+  "geometry": { "type": "MultiPolygon", "coordinates": [[[[16.5041, 47.8152], [16.5019, 47.817]]]] },
+  "attribution": "Verwaltungsgrenzen: Statistik Austria, data.statistik.gv.at", "stand": "2026-01-01" } }
+```
+
+- Für jede ID aus `/places`: Gemeinde (`g:<gkz>`) und Bezirk (`b:…`, die verschmolzene Fläche
+  seiner Gemeinden). Wien ist eine Fläche. Ohne `id` 400, unbekannte ID 404.
+- `bbox` ist West, Süd, Ost, Nord; `geometry` eine GeoJSON-Fläche mit `[lng, lat]`, vereinfacht
+  (Gemeinden auf rund 30 m, Bezirke auf rund 80 m), je Ort unter 1 500 Punkte.
+- Die Karte der App umrandet damit den im Filter gewählten Ort und zeigt nur Punkte des
+  Karten-Snapshots innerhalb der Fläche; die Liste dazu kommt über `placeId`.
+- `attribution` muss sichtbar an der Karte stehen (CC BY 4.0, Statistik Austria).
+- Quelle: `data/gemeinde-grenzen-at.json`, gebaut mit `npm run build:grenzen` (Kopf von
+  `src/scripts/build-gemeinde-grenzen.ts`). Bei neuem Gebietsstand zusammen mit der
+  Gemeinde-Stammdatei neu bauen; `place-boundary.test.ts` prüft, dass jeder Ort eine Grenze hat.
 
 ## Einstellungen: `GET/PATCH /me/preferences`
 

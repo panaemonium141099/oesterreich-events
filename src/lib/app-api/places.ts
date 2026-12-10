@@ -151,6 +151,22 @@ export function placeById(id: string): AppPlace | null {
   return buildIndex().byId.get(id) ?? null;
 }
 
+/** Alle Orte der Ortssuche: jede Gemeinde und jeder Bezirk mit mehr als einer Gemeinde. */
+export function allPlaces(): AppPlace[] {
+  return buildIndex().places.map(p => p.place);
+}
+
+/**
+ * Gemeindekennziffern eines Orts: die Gemeinde selbst, bei einem Bezirk alle
+ * seine Gemeinden. Daraus setzt der Build der Grenz-Datei die Fläche zusammen.
+ */
+export function gemeindenOfPlace(place: AppPlace): string[] {
+  if (place.kind === 'gemeinde') return [place.id.slice(2)];
+  return buildIndex()
+    .gemeinden.filter(g => g.bundesland === place.bundesland && g.bezirk === place.bezirk)
+    .map(g => g.gkz);
+}
+
 const GEMEINDE_ID = /^g:\d{5}$/;
 
 /**
