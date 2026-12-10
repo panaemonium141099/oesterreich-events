@@ -4,11 +4,15 @@
  * übersetzt sie hier in die Filter, die `/api/events` kennt. Die Website
  * öffnet dieselben Listen über /entdecken (`?saison=`, `?thema=`) und die
  * Gemeinde-Seite (`placeName` + `placePostalCode`), mit denselben Regeln;
- * ein Bezirk filtert über `districts` (Werte wie der Schreibpfad).
+ * ein Bezirk filtert über `districts` (Werte wie der Schreibpfad), Wien
+ * über sein Bundesland.
  * Pur, ohne I/O.
  */
 import { seasonPreset, themaPreset } from '@/lib/landing/list-presets';
 import { districtsOfBezirk, placeById } from './places';
+
+/** Wien in der Ortssuche (Gemeindekennziffer 90001). */
+const WIEN_PLACE_ID = 'g:90001';
 
 /** Parameter, die nur über diese Übersetzung entstehen dürfen. */
 const SET_BY_PRESET = ['tags'] as const;
@@ -53,7 +57,11 @@ export function resolveListFilters(source: URLSearchParams, now: Date = new Date
       return { error: `placeId liegt nicht in bundesland=${bl}` };
     }
     out.set('bundesland', place.bundesland);
-    if (place.kind === 'gemeinde') {
+    if (place.id === WIEN_PLACE_ID) {
+      // Wien ist Gemeinde und Bundesland zugleich: das Bundesland allein ist
+      // der Ort. Name und Haupt-PLZ (1010) träfen nur die Hälfte der Events,
+      // die übrigen 22 Bezirke haben eigene PLZ und oft keinen Ort „Wien".
+    } else if (place.kind === 'gemeinde') {
       // Wie die Gemeinde-Seite (entdeckenScope): Name oder Haupt-PLZ.
       out.set('placeName', place.name);
       if (place.plz) out.set('placePostalCode', place.plz);

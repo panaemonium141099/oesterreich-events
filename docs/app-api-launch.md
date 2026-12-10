@@ -178,7 +178,7 @@ Neue Filter an `GET /events` (zusammen mit allen anderen Filtern, auch `lat`/`ln
 |---|---|---|
 | `saison=<id>` | Saison-Tags, bis zum Ende der Saison | `/entdecken?saison=<id>` |
 | `thema=dorffeste` | Fest-Tags, Fenster des Regals | `/entdecken?thema=dorffeste` |
-| `placeId=<id>` | Ort aus `/places`: Gemeinde (`g:<gkz>`) über Name oder Haupt-PLZ, Bezirk (`b:…`) über den Bezirk | Gemeinde-Seite, „Alle anzeigen“ |
+| `placeId=<id>` | Ort aus `/places`: Gemeinde (`g:<gkz>`) über Name oder Haupt-PLZ, Bezirk (`b:…`) über den Bezirk, Wien (`g:90001`) über sein Bundesland | Gemeinde-Seite, „Alle anzeigen“ |
 
 - Saison-IDs: `silvester`, `advent`, `halloween`, `fasching`, `winter`, `ostern`,
   `fruehling`, `sommer`, `herbst`. Ein eigenes `dateTo` geht dem Saisonende vor.

@@ -63,6 +63,11 @@ describe('placeId aus /places', () => {
     });
   });
 
+  it('Wien filtert allein über sein Bundesland, nicht über Name und PLZ 1010', () => {
+    const wien = searchPlaces('Wien').find(p => p.id === 'g:90001')!;
+    expect(params(`placeId=${encodeURIComponent(wien.id)}`)).toEqual({ bundesland: 'wien' });
+  });
+
   it('Bezirk filtert über districts, geschrieben wie events.district', () => {
     const bezirk = searchPlaces('Neusiedl').find(p => p.kind === 'bezirk')!;
     expect(params(`placeId=${encodeURIComponent(bezirk.id)}`)).toEqual({

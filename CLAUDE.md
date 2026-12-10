@@ -437,6 +437,13 @@ node / next.js
   Erweiterung 15/30/60 km → Bundesland → Land über `APP_NEAR_*`. Heimatort
   ist immer ein Gemeinde-Mittelpunkt. Tabellen `user_preferences`,
   `user_event_feedback`, Spalte `analytics_events.device_id`.
+  Seit 2026-12-10 dazu `/places/boundary?id=`: Grenze einer Gemeinde oder
+  eines Bezirks für die Karte der App (`src/lib/app-api/place-boundary.ts`,
+  Geometrie in `src/lib/geo/polygon.ts`). Quelle
+  `data/gemeinde-grenzen-at.json` (Statistik Austria, CC BY 4.0, Namensnennung
+  im Feld `attribution`), gebaut mit `npm run build:grenzen`; bei neuem
+  Gebietsstand zusammen mit der Stammdatei neu bauen. `placeId` für Wien
+  filtert über das Bundesland (Name + PLZ 1010 traf nur die Hälfte).
 - **App-API Store-Pflichten (2026-11-30):** `DELETE /api/app/v1/me` (Konto
   löschen, Gruppen/Alben gehen an andere, `src/lib/app-api/account-delete.ts`),
   `/reports`, `/me/blocks`, Prüfung unter `/admin/meldungen` (24 h). Blockieren
@@ -650,6 +657,8 @@ npm run match:viator         # Viator-Matching + Preis-Refresh (--match | --refr
 npm run import-osm-pois      # OSM-Freizeit-POIs → osm_pois (Overpass, Disk-Cache;
                              # --fetch-only | --skip-fetch | --region X | --dry-run)
 npm run build:stammdaten     # data/gemeinden-at.json + URL-Ortsslugs neu bauen
+npm run build:grenzen        # data/gemeinde-grenzen-at.json (Ortsgrenzen der App) aus den
+                             # Gemeindegrenzen der Statistik Austria: <geojson> <Gebietsstand>
 npm run scrape:festival-lineups | match-artists
 npm run import:festivals     # data/festivals-upcoming.json → festivals + festival_artists
                              # (--dry-run | --fetch-images | --slug X); validiert vorab komplett
