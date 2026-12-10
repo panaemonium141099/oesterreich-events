@@ -243,6 +243,15 @@ node / next.js
   per API mit `/root/.cloudflare-token` (IP-gefiltert, `curl -4`), Skript
   `docs/ops/cloudflare/cf-setup.py`; Plan/Rückwege
   `docs/ops/cloudflare-proxy-2026-10.md`, Betrieb MASTERPLAN §3.14.
+  Bot-Wellen findet `/opt/app/traffic-audit.py` täglich (Kopie
+  `docs/ops/cloudflare/`) und pflegt zwei WAF-Regeln: Challenge, und Sperre
+  für Kennungen, die die Challenge lösen (seit 2026-12-10: Chrome/154 über
+  Residential-Proxys, 43 % aller Pageviews, 10.463 gelöste Challenges).
+  Gegen AdSense-Schaden zählt die Schicht im Code: `adsbygoogle.js` und jede
+  Anzeige laden erst nach echter Nutzergeste (`src/lib/ads/human-gesture.ts`);
+  nie wieder ohne diese Bedingung einbinden. Jede Adresse, die an Next.js
+  geht, braucht `(lt_site)` im Caddyfile oder eine Weiterleitung
+  (`neu.lasstreffen.at` lief bis 10.12. ungeschützt).
 - **Postfächer office@ und support@lasstreffen.at (seit 2026-11-06):** eigener
   Mailserver auf dem Hetzner-Server, nativ per apt: Postfix (25 Empfang,
   465/587 Submission) und Dovecot 2.4 (IMAPS 993), virtuelle Postfächer mit

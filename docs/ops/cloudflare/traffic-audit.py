@@ -16,12 +16,27 @@ Anteil Google-Referrer von >= 10 % gilt als menschlich und schützt vor
 Fehltreffern. Deklarierte Bots (bot|crawl|spider …) regelt Caddy, nicht
 diese Regel.
 
-Cloudflare Free erlaubt 5 WAF-Custom-Rules; vier belegt cf-setup.py, die
-fünfte gehört diesem Skript (Beschreibung beginnt mit "auto:"; cf-setup.py
-lässt sie stehen). Aktion "challenge" (interaktiv): die Managed Challenge
-bestand ein echtes Chromium am 23.10. Bedingung Referer leer, damit
-Besucher aus Google nie eine Challenge sehen. Kennungen verfallen nach
-EXPIRE_DAYS ohne Treffer.
+Cloudflare Free erlaubt 5 WAF-Custom-Rules; drei belegt cf-setup.py, zwei
+gehören diesem Skript (Beschreibung beginnt mit "auto:"; cf-setup.py lässt
+sie stehen). Bedingung beider Regeln: Referer leer, damit Besucher aus
+Google nie betroffen sind.
+  challenge  interaktive Challenge (die Managed Challenge bestand ein echtes
+             Chromium am 23.10.). Für jede auffällige Kennung, solange nicht
+             belegt ist, dass sie die Challenge löst.
+  block      Sperre, steht im Ruleset VOR allen Challenge-Regeln. Für
+             rotierende Kennungen, die die Challenge nachweislich lösen.
+             Seit 2026-12-10: Chrome/154 Windows kam über Residential-Proxys
+             (29.981 Pageviews von 29.111 IPs in 30 Tagen, 43 % aller
+             Pageviews) und löste die interaktive Challenge 10.463-mal.
+
+Wer eine Challenge löst, kommt mit der eigenen Seite als Referrer zurück
+(document.referrer = Challenge-URL mit __cf_chl_tk). Solche Pageviews zählen
+hier als "ohne Referrer" und zusätzlich als bestandene Challenge. Bis
+2026-12-10 galten sie als "hat Referrer": die Welle lag damit bei 53 % statt
+100 % ohne Referrer und blieb vier Wochen unter der Schwelle.
+
+Kennungen verfallen nach EXPIRE_DAYS ohne Treffer; gesperrte erst nach
+EXPIRE_DAYS_BLOCK, weil eine gesperrte Welle im Tracker nicht mehr auftaucht.
 
 Aufruf: traffic-audit.py [--dry-run] [--mail] [--hours 24]
   --dry-run  nichts an Cloudflare ändern, nur Bericht (Stdout)
@@ -48,6 +63,10 @@ API = "https://api.cloudflare.com/client/v4"
 AUTO_PREFIX = "auto:"
 AUTO_DESCRIPTION = (AUTO_PREFIX + " Traffic-Audit — Browser-Kennungen mit Bot-Signatur "
                     "(rotierende IPs oder Farm, Referrer leer, nachts aktiv); interaktive Challenge")
+AUTO_BLOCK_DESCRIPTION = (AUTO_PREFIX + " Traffic-Audit — Sperre: rotierende Browser-Kennungen, "
+                          "die die interaktive Challenge lösen (Referrer leer)")
+# Aktion -> Beschreibung; je Aktion höchstens eine Regel.
+AUTO_RULES = (("block", AUTO_BLOCK_DESCRIPTION), ("challenge", AUTO_DESCRIPTION))
 
 # Schwellen (24 h je User-Agent)
 MIN_PV = 300          # darunter kein Urteil
@@ -56,9 +75,16 @@ FARM_PV_PER_IP = 8.0  # F: Pageviews je IP
 NOREF_SHARE = 0.85    # beide: Anteil Pageviews ohne Referrer
 NIGHT_SHARE = 0.12    # R: Anteil 0-5 Uhr Wien (Menschen ~0.03)
 HUMAN_GOOGLE_SHARE = 0.10
+# Sperre statt Challenge: Signatur R und die Kennung kommt nachweislich durch
+# die Challenge (Anteil und Mindestzahl der Pageviews mit Challenge-Rückkehr).
+BLOCK_CHL_SHARE = 0.05
+BLOCK_CHL_MIN = 30
 EXPIRE_DAYS = 7
+EXPIRE_DAYS_BLOCK = 30
 MAX_UAS = 20          # Ausdruck bleibt unter Cloudflares 4-KB-Grenze
-DECLARED_BOT = re.compile(r"bot|crawl|spider|slurp|preview|fetch|scrap|python|curl|wget|http", re.I)
+# "google": Mediapartners-Google (AdSense-Crawler), Google-Read-Aloud u. a.
+# tragen keines der anderen Wörter; ein Browser nennt sich nie "Google".
+DECLARED_BOT = re.compile(r"bot|crawl|spider|slurp|preview|fetch|scrap|python|curl|wget|http|google", re.I)
 
 # IPv4 erzwingen (Token ist auf 157.180.42.4 gefiltert, Server geht sonst IPv6 raus)
 _orig = socket.getaddrinfo
@@ -102,7 +128,10 @@ def load_rows(hours):
     sql = f"""
 with e as (
   select user_agent, event_type, ip_hash, referrer, page,
-         (created_at at time zone 'Europe/Vienna') lt
+         (created_at at time zone 'Europe/Vienna') lt,
+         -- Rückkehr aus einer Cloudflare-Challenge: Referrer ist die eigene Seite
+         (coalesce(referrer, '') <> '' and (referrer like '%__cf_chl_tk=%'
+           or regexp_replace(split_part(referrer, '?', 1), '^https?://[^/]+', '') = split_part(page, '?', 1))) chl
   from analytics_events
   where created_at >= now() - interval '{int(hours)} hours'
     and event_type in ('page_view', 'ad_request')
@@ -110,7 +139,8 @@ with e as (
 select coalesce(user_agent, ''),
   count(*) filter (where event_type = 'page_view') pv,
   count(distinct ip_hash) filter (where event_type = 'page_view') ips,
-  count(*) filter (where event_type = 'page_view' and coalesce(referrer, '') = '') noref,
+  count(*) filter (where event_type = 'page_view' and (coalesce(referrer, '') = '' or chl)) noref,
+  count(*) filter (where event_type = 'page_view' and chl) chl,
   count(*) filter (where event_type = 'page_view' and referrer ilike '%google.%') gref,
   count(*) filter (where event_type = 'page_view' and page like '/en/%') en,
   count(*) filter (where event_type = 'page_view' and extract(hour from lt) < 6) night,
@@ -123,8 +153,8 @@ order by pv desc;
     rows = []
     for r in psql(sql):
         ua, *nums = r
-        pv, ips, noref, gref, en, night, adreq, adips = (int(x) for x in nums)
-        rows.append(dict(ua=ua, pv=pv, ips=ips, noref=noref, gref=gref, en=en,
+        pv, ips, noref, chl, gref, en, night, adreq, adips = (int(x) for x in nums)
+        rows.append(dict(ua=ua, pv=pv, ips=ips, noref=noref, chl=chl, gref=gref, en=en,
                          night=night, adreq=adreq, adips=adips))
     return rows
 
@@ -143,6 +173,11 @@ def classify(r):
     if r["ips"] and pv / r["ips"] >= FARM_PV_PER_IP:
         return "F"
     return None
+
+
+def solves_challenge(r):
+    """True, wenn die Kennung nachweislich durch die Challenge kommt."""
+    return r["chl"] >= BLOCK_CHL_MIN and r["chl"] / r["pv"] >= BLOCK_CHL_SHARE
 
 
 def caddy_blocks(hours):
@@ -192,28 +227,43 @@ def cf_expression(uas):
             f"and not cf.client.bot and http.request.uri.path ne \"/robots.txt\")")
 
 
-def cf_sync_rule(uas, dry_run):
-    """Hält genau eine Regel mit AUTO_PREFIX; leer -> Regel deaktiviert."""
+def cf_sync_rules(by_action, dry_run):
+    """Hält je Aktion höchstens eine Regel mit AUTO_PREFIX.
+
+    by_action: {"block": [UA, …], "challenge": [UA, …]}. Eine leere Liste
+    deaktiviert die vorhandene Regel; ohne Kennungen wird keine angelegt
+    (der Free-Plan hat fünf Plätze). Die Sperre kommt an die erste Stelle:
+    weiter hinten erreichte sie /en nie, dort beendet die Challenge-Regel
+    aus cf-setup.py die Auswertung, und wer sie löst, kommt mit Referer zurück.
+    """
     ruleset = cf("GET", f"/zones/{ZONE}/rulesets/phases/http_request_firewall_custom/entrypoint")
     auto = [r for r in ruleset.get("rules", []) if r.get("description", "").startswith(AUTO_PREFIX)]
-    if len(auto) > 1:
-        raise RuntimeError(f"{len(auto)} auto-Regeln vorhanden, erwartet höchstens eine")
-    enabled = bool(uas)
-    expression = cf_expression(uas) if uas else cf_expression(["traffic-audit: leer"])
-    body = {"description": AUTO_DESCRIPTION, "expression": expression,
-            "action": "challenge", "enabled": enabled}
-    current = auto[0] if auto else None
-    unchanged = (current and current["expression"] == expression
-                 and current["enabled"] == enabled and current["action"] == "challenge")
-    if unchanged:
-        return "unverändert"
-    if dry_run:
-        return "Trockenlauf: " + ("Regel würde angelegt" if not current else "Regel würde geändert")
-    if current:
-        cf("PATCH", f"/zones/{ZONE}/rulesets/{ruleset['id']}/rules/{current['id']}", body)
-        return "Regel geändert"
-    cf("POST", f"/zones/{ZONE}/rulesets/{ruleset['id']}/rules", body)
-    return "Regel angelegt"
+    results = []
+    for action, description in AUTO_RULES:
+        uas = by_action.get(action, [])
+        mine = [r for r in auto if r.get("action") == action]
+        if len(mine) > 1:
+            raise RuntimeError(f"{len(mine)} auto-Regeln mit Aktion {action}, erwartet höchstens eine")
+        current = mine[0] if mine else None
+        if not current and not uas:
+            results.append(f"{action}: keine Kennung")
+            continue
+        enabled = bool(uas)
+        expression = cf_expression(uas) if uas else cf_expression(["traffic-audit: leer"])
+        body = {"description": description, "expression": expression, "action": action, "enabled": enabled}
+        if current and current["expression"] == expression and current["enabled"] == enabled:
+            results.append(f"{action}: unverändert")
+        elif dry_run:
+            results.append(f"{action}: Trockenlauf, Regel würde " + ("geändert" if current else "angelegt"))
+        elif current:
+            cf("PATCH", f"/zones/{ZONE}/rulesets/{ruleset['id']}/rules/{current['id']}", body)
+            results.append(f"{action}: Regel geändert")
+        else:
+            if action == "block":
+                body["position"] = {"index": 1}
+            cf("POST", f"/zones/{ZONE}/rulesets/{ruleset['id']}/rules", body)
+            results.append(f"{action}: Regel angelegt")
+    return " · ".join(results)
 
 
 # ---------------------------------------------------------------- Bericht/Mail
@@ -264,18 +314,29 @@ def main():
         flagged.append(r)
         s = state.get(r["ua"], {"first": today, "pv_max": 0})
         s.update(last=today, pv_max=max(s.get("pv_max", 0), r["pv"]), sig=sig)
+        # Einmal gesperrt bleibt gesperrt, bis die Kennung verfällt.
+        if sig == "R" and solves_challenge(r):
+            s["action"] = "block"
+        r["action"] = s.get("action", "challenge")
         state[r["ua"]] = s
 
-    # Verfall: EXPIRE_DAYS ohne Treffer
-    cutoff = (dt.date.today() - dt.timedelta(days=EXPIRE_DAYS)).isoformat()
-    expired = [ua for ua, s in state.items() if s.get("last", "") < cutoff]
+    # Verfall: EXPIRE_DAYS ohne Treffer, gesperrte Kennungen EXPIRE_DAYS_BLOCK
+    def cutoff(days):
+        return (dt.date.today() - dt.timedelta(days=days)).isoformat()
+    expired = [ua for ua, s in state.items()
+               if s.get("last", "") < cutoff(EXPIRE_DAYS_BLOCK if s.get("action") == "block" else EXPIRE_DAYS)]
     for ua in expired:
         del state[ua]
-    active = sorted(state.items(), key=lambda kv: kv[1].get("last", ""), reverse=True)[:MAX_UAS]
+    active = sorted(state.items(), key=lambda kv: kv[1].get("last", ""), reverse=True)
+    by_action = {
+        "block": [ua for ua, s in active if s.get("action") == "block"][:MAX_UAS],
+        "challenge": [ua for ua, s in active if s.get("action") != "block"][:MAX_UAS],
+    }
+    active = [(ua, s) for ua, s in active if ua in by_action["block"] or ua in by_action["challenge"]]
     active_uas = [ua for ua, _ in active]
 
     try:
-        action = cf_sync_rule(active_uas, args.dry_run)
+        action = cf_sync_rules(by_action, args.dry_run)
     except Exception as e:  # Bericht trotzdem schicken
         action = f"FEHLER Cloudflare: {e}"
 
@@ -298,16 +359,19 @@ def main():
     if flagged:
         lines.append(f"AUFFÄLLIG ({len(flagged)} Kennungen) — Cloudflare: {action}")
         for r in flagged:
-            lines.append(f"  [{r['sig']}] pv {r['pv']} · IPs {r['ips']} · ohne Referrer {pct(r['noref'], r['pv'])}"
+            lines.append(f"  [{r['sig']} → {'Sperre' if r['action'] == 'block' else 'Challenge'}] pv {r['pv']} · IPs {r['ips']}"
+                         f" · ohne Referrer {pct(r['noref'], r['pv'])} · Challenge gelöst {r['chl']}"
                          f" · Google {pct(r['gref'], r['pv'])} · nachts {pct(r['night'], r['pv'])}"
                          f" · /en {pct(r['en'], r['pv'])} · ad_request {r['adreq']}")
             lines.append(f"      {r['ua']}")
     else:
         lines.append(f"Keine Kennung über den Schwellen — Cloudflare: {action}")
     lines.append("")
-    lines.append(f"Aktive Kennungen in der auto-Regel ({len(active_uas)}, Verfall nach {EXPIRE_DAYS} Tagen ohne Treffer):")
+    lines.append(f"Aktive Kennungen in den auto-Regeln ({len(active_uas)}; Verfall ohne Treffer: Challenge nach"
+                 f" {EXPIRE_DAYS} Tagen, Sperre nach {EXPIRE_DAYS_BLOCK}):")
     for ua, s in active:
-        lines.append(f"  seit {s.get('first')} · zuletzt {s.get('last')} · max {s.get('pv_max')} pv · [{s.get('sig')}] {ua[:100]}")
+        lines.append(f"  {'Sperre' if s.get('action') == 'block' else 'Challenge'} · seit {s.get('first')} · zuletzt {s.get('last')}"
+                     f" · max {s.get('pv_max')} pv · [{s.get('sig')}] {ua[:100]}")
     if expired:
         lines.append(f"Verfallen: {len(expired)}")
     if ad_susp:
@@ -318,6 +382,8 @@ def main():
     lines.append("")
     lines.append("Schwellen: pv>=%d; R: IPs/pv>=%.2f & nachts>=%.0f %%; F: pv/IP>=%.0f; beide: ohne Referrer>=%.0f %%, Google<%.0f %%"
                  % (MIN_PV, ROT_IPS_PER_PV, NIGHT_SHARE * 100, FARM_PV_PER_IP, NOREF_SHARE * 100, HUMAN_GOOGLE_SHARE * 100))
+    lines.append("Sperre statt Challenge: R und Challenge gelöst >= %d Pageviews und >= %.0f %% (Rückkehr aus der Challenge zählt als ohne Referrer)"
+                 % (BLOCK_CHL_MIN, BLOCK_CHL_SHARE * 100))
     lines.append("Skript: /opt/app/traffic-audit.py · Log: /var/log/lt-traffic-audit.log · Doku: docs/ops/cloudflare-proxy-2026-10.md")
     report = "\n".join(lines)
     print(report)
