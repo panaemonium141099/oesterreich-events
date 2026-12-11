@@ -25,9 +25,11 @@ interface V4MobileStickyBarProps {
   ticketUrl?: string;
   priceAtDoor?: string;
   onPlanClick?: () => void;
+  /** Nur für state=soldout: „Ausgebucht" statt „Ausverkauft" (siehe V4SoldoutBox). */
+  bookedOut?: boolean;
 }
 
-export function V4MobileStickyBar({ state, eventId, provider, priceFrom, ticketUrl, priceAtDoor, onPlanClick }: V4MobileStickyBarProps) {
+export function V4MobileStickyBar({ state, eventId, provider, priceFrom, ticketUrl, priceAtDoor, onPlanClick, bookedOut }: V4MobileStickyBarProps) {
   const t = useTranslations('EventDetail');
   return (
     <div
@@ -104,7 +106,7 @@ export function V4MobileStickyBar({ state, eventId, provider, priceFrom, ticketU
         </>
       ) : state === 'soldout' ? (
         <>
-          <V4Badge kind="soldout">{t('badgeSoldout')}</V4Badge>
+          <V4Badge kind="soldout">{bookedOut ? t('badgeBookedOut') : t('badgeSoldout')}</V4Badge>
           <div className="flex-1"/>
           <a href="#similar-events" className="press-haptic px-5 py-3 rounded-full border border-[var(--v4-hairline-3)] text-sm font-semibold text-[var(--v4-ink)]">{t('similarEvents')}</a>
         </>

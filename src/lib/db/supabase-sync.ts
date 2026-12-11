@@ -59,6 +59,7 @@ import { scoreAndAdmit } from '@/lib/quality/score-event';
 import { isContactHandleTitle } from '@/lib/scrapers/detail-extract/validate';
 import { isGarbageRow, namedPageKeys } from '@/lib/pipeline/garbage-filter';
 import { extractDimsFromUrl } from '@/lib/event-images/extract-dims-from-url';
+import { mergePriceFlags } from '@/lib/events/sold-out';
 import {
   validateAndUpgradeImageUrl,
   type ValidatedImage,
@@ -884,7 +885,7 @@ export function toSupabaseRow(
   const sourceMin = overwritePrice ? (event.price_min ?? null) : (existing?.price_min ?? null);
   const tierFromPrice: string | null =
     event.price_min == null ? null : event.price_min <= 0 ? 'gratis' : event.price_min <= 15 ? 'günstig' : event.price_min <= 50 ? 'mittel' : 'premium';
-  const baseFlags = event.price_flags && event.price_flags.length > 0 ? event.price_flags : existing?.price_flags ?? [];
+  const baseFlags = mergePriceFlags(event.price_flags, existing?.price_flags);
   const finalPriceFlags =
     sourceMin != null && sourceMin > 0
       ? baseFlags.filter((f) => f !== 'freier-eintritt' && f !== 'spende-erbeten')

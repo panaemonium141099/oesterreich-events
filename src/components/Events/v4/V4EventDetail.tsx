@@ -24,7 +24,7 @@ import type { Event } from '@/types/events';
 import type { DeriveCtx, V4EventState } from '@/lib/v4/derive-event-state';
 import { resolveSourceAttribution } from '@/lib/source-attribution-overrides';
 import { buildAlsoListedSources, type DuplicateSourceRow } from '@/lib/events/also-listed-sources';
-import { deriveEventState } from '@/lib/v4/derive-event-state';
+import { deriveEventState, isFreeAdmission } from '@/lib/v4/derive-event-state';
 import { isLocationApproximate, isLocationTrusted } from '@/lib/utils/location-trust';
 import { V4EventDetailHero } from './V4EventDetailHero';
 import { V4EventDetailContent } from './V4EventDetailContent';
@@ -165,6 +165,7 @@ export function V4EventDetail({
             priceMin={event.price_min}
             priceMax={event.price_max}
             priceTier={event.price_tier}
+            bookedOut={isFreeAdmission(event)}
           />
           {/* Direkt unter der Zustands-Box: Erinnerung ohne Konto fuer
               anonyme Besucher, Merken fuer eingeloggte. Vorher war der
@@ -184,6 +185,7 @@ export function V4EventDetail({
         ticketUrl={ticketUrl}
         priceAtDoor={priceAtDoor}
         onPlanClick={() => setPlanSheetOpen(true)}
+        bookedOut={isFreeAdmission(event)}
       />
 
       {planSheetOpen && (

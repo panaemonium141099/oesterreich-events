@@ -19,6 +19,7 @@ import { extractCity } from '@/lib/utils/city';
 import { buildEventUrlV2, isSitePlz } from '@/lib/utils/slugify';
 import { resolvePrimaryEventImage } from '@/lib/event-images';
 import { getSite } from '@/lib/site';
+import { isSoldOut } from '@/lib/events/sold-out';
 import {
   hasKnownStartTime,
   parseEventDate,
@@ -230,9 +231,10 @@ export function buildJsonLd(event: Event, opts: BuildJsonLdOptions = {}): string
       url: event.ticket_url || canonicalUrl,
       priceCurrency: 'EUR',
       price,
-      // Ein abgesagtes Event darf nicht weiter als buchbar ausgezeichnet werden.
+      // Ein abgesagtes oder ausverkauftes Event darf nicht weiter als buchbar
+      // ausgezeichnet werden.
       availability:
-        status === 'cancelled'
+        status === 'cancelled' || isSoldOut(event)
           ? 'https://schema.org/SoldOut'
           : 'https://schema.org/InStock',
       validFrom: event.created_at || event.start_date,

@@ -1,4 +1,5 @@
 import type { Event } from '@/types/events';
+import { isSoldOut } from '@/lib/events/sold-out';
 
 /**
  * V4 card-state slug. Drives V4Badge.kind and which side-box / sticky-bar
@@ -6,8 +7,7 @@ import type { Event } from '@/types/events';
  *
  * Priority order (first match wins):
  *   1. expired      → 'unknown' (safety; suppress promotion)
- *   2. soldout      → reserved; not derivable yet (waiting for Eventim API
- *                     or `ausverkauft` flag enrichment)
+ *   2. soldout      → price_flags ∋ ausverkauft (von Hand gesetzt)
  *   3. inplan       → user already saved
  *   4. match        → user follows a single artist tied to this event
  *   5. lineup       → user follows an artist on this event's festival
@@ -37,13 +37,25 @@ export interface DeriveCtx {
   lineupMatchEventIds: Set<string>;
 }
 
+/**
+ * Eintritt frei oder gegen Spende. Bei solchen Events heißt „soldout" auf der
+ * Seite „Ausgebucht" (Plätze), sonst „Ausverkauft" (Tickets).
+ */
+export function isFreeAdmission(event: Pick<Event, 'price_tier' | 'price_flags'>): boolean {
+  const flags = event.price_flags ?? [];
+  return event.price_tier === 'gratis' ||
+    flags.includes('freier-eintritt') ||
+    flags.includes('spende-erbeten');
+}
+
 export function deriveEventState(event: Event, ctx: DeriveCtx): V4EventState {
   // Safety: expired events never show promotional badges.
   if (event.publish_status === 'expired') return 'unknown';
 
-  // 2. soldout — reserved slot, currently uncommented stays inactive.
-  //    When `ausverkauft` joins PRICE_FLAGS or Eventim availability is wired:
-  //      if (event.price_flags?.includes('ausverkauft')) return 'soldout';
+  // 2. soldout: der Betreiber hat das Kennzeichen gesetzt, weil der
+  //    Veranstalter es gemeldet hat (keine Quelle liefert es bisher). Geht
+  //    allem anderen vor: weder Kauf-Button noch „Kein Ticket nötig" stimmen.
+  if (isSoldOut(event)) return 'soldout';
 
   if (ctx.savedEventIds.has(event.id))         return 'inplan';
   if (ctx.artistMatchEventIds.has(event.id))   return 'match';
@@ -70,14 +82,9 @@ export function deriveEventState(event: Event, ctx: DeriveCtx): V4EventState {
     return 'ticket';
   }
 
-  const flags = event.price_flags ?? [];
-  if (event.price_tier === 'gratis' ||
-      flags.includes('freier-eintritt') ||
-      flags.includes('spende-erbeten')) {
-    return 'free';
-  }
+  if (isFreeAdmission(event)) return 'free';
 
-  if (flags.includes('abendkasse')) return 'doorsale';
+  if (event.price_flags?.includes('abendkasse')) return 'doorsale';
 
   return 'unknown';
 }

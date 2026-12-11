@@ -40,11 +40,14 @@ interface V4SideBoxProps {
   priceMin?: number | null;
   priceMax?: number | null;
   priceTier?: 'gratis' | 'günstig' | 'mittel' | 'premium' | 'unbekannt' | null;
+  /** Nur für state=soldout: Eintritt frei oder gegen Spende, die Box sagt
+   *  „Ausgebucht" (Plätze) statt „Ausverkauft" (Tickets). */
+  bookedOut?: boolean;
 }
 
 export function V4SideBox(props: V4SideBoxProps) {
   const { eventId, state, provider, priceFrom, ticketUrl, priceAtDoor, artistName, mapsUrl, locationApprox, onPlanClick,
-    priceText, priceMin, priceMax, priceTier } = props;
+    priceText, priceMin, priceMax, priceTier, bookedOut } = props;
 
   // Variants of TicketBox.
   if (state === 'ticket' || state === 'match' || state === 'lineup') {
@@ -75,6 +78,6 @@ export function V4SideBox(props: V4SideBoxProps) {
   if (state === 'free')     return <V4FreeBox eventId={eventId} onPlanClick={onPlanClick} mapsUrl={mapsUrl} locationApprox={locationApprox} priceText={priceText} priceMin={priceMin} priceMax={priceMax}/>;
   if (state === 'doorsale') return <V4DoorsaleBox eventId={eventId} priceAtDoor={priceAtDoor} mapsUrl={mapsUrl} locationApprox={locationApprox} onPlanClick={onPlanClick}/>;
   if (state === 'inplan')   return <V4InPlanBox onPlanClick={onPlanClick}/>;
-  if (state === 'soldout')  return <V4SoldoutBox/>;
+  if (state === 'soldout')  return <V4SoldoutBox bookedOut={bookedOut}/>;
   return <V4UnknownBox eventId={eventId} mapsUrl={mapsUrl} locationApprox={locationApprox} onPlanClick={onPlanClick} priceText={priceText} priceMin={priceMin} priceMax={priceMax} priceTier={priceTier}/>;
 }
