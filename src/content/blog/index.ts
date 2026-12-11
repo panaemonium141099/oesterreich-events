@@ -311,6 +311,8 @@ import { post as omarSarsamStimmt2027 } from './posts/omar-sarsam-stimmt-2027';
 import { post as derUntergangDerTitanic2026 } from './posts/der-untergang-der-titanic-2026';
 import { post as lafee20JahreVirusTour2027 } from './posts/lafee-20-jahre-virus-tour-2027';
 import { post as dasBesteVonJohnWilliamsLiveKonzert2027 } from './posts/das-beste-von-john-williams-live-konzert-2027';
+import { post as eferdingerGauklerfest2027 } from './posts/eferdinger-gauklerfest-2027';
+import { post as eferdingerGauklerfestGauklerCowboysUndBanditen2027 } from './posts/eferdinger-gauklerfest-gaukler-cowboys-und-banditen-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -636,6 +638,8 @@ export const ALL_POSTS: FestivalPost[] = [
   derUntergangDerTitanic2026,
   lafee20JahreVirusTour2027,
   dasBesteVonJohnWilliamsLiveKonzert2027,
+  eferdingerGauklerfest2027,
+  eferdingerGauklerfestGauklerCowboysUndBanditen2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
