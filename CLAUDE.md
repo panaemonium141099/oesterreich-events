@@ -550,8 +550,10 @@ node / next.js
   dann die Box `soldout` („Ausgebucht" bei freiem Eintritt, sonst
   „Ausverkauft"), die App-API dieselben Worte in der neutralen Box, das
   JSON-LD `SoldOut`. Der Sync behält das Kennzeichen (`mergePriceFlags`).
-  Eventseiten liegen 24 h im ISR-Cache: sofort sichtbar wird es erst mit dem
-  nächsten Deploy.
+  Gemessen am 11.12.2026: die Eventseite antwortet mit `s-maxage=300`, der
+  erste Abruf nach dem Deploy zeigte noch den alten Stand, der zweite den
+  neuen. Ob ein neu gesetztes Kennzeichen ohne Deploy erscheint, ist nicht
+  gemessen.
 - `src/components/Analytics/` — PageviewTracker + ClickTracker (global im Layout)
 - `src/lib/eventim/` — PFT-Feed-Client, Parser, Kategorie/Genre-Mapping, Import
 - `src/lib/scrapers/` — ~144 Scraper (Registry in index.ts; `getScrapersForShard`).
