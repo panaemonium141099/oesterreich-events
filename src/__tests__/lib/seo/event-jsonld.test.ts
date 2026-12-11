@@ -197,6 +197,13 @@ describe('buildJsonLd — eventStatus (fn-23)', () => {
     expect(ld.offers.availability).toBe('https://schema.org/SoldOut');
   });
 
+  it('zeichnet ein ausverkauftes Event nicht als buchbar aus', () => {
+    const ld = parse(makeEvent({ price_text: 'Eintritt frei', price_min: 0, price_flags: ['ausverkauft'] }));
+    expect(ld.eventStatus).toBe('https://schema.org/EventScheduled');
+    expect(ld.offers.availability).toBe('https://schema.org/SoldOut');
+    expect(parse(makeEvent({ price_min: 0 })).offers.availability).toBe('https://schema.org/InStock');
+  });
+
   it('emittiert previousStartDate bei einer Verschiebung', () => {
     const ld = parse(makeEvent({
       event_status: 'rescheduled',

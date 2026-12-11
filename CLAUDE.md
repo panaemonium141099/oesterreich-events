@@ -544,6 +544,14 @@ node / next.js
   Programm" bei über 300 Silvester-Events in der DB).
 - `src/components/Events/v4/V4TicketBox.tsx` — Ticket-CTA Event-Detail
   (Eventim-exklusiv, data-track="ticket_click")
+- **Ausverkauft / ausgebucht (2026-12-11):** keine Quelle liefert das, der
+  Betreiber setzt nach Meldung des Veranstalters `ausverkauft` in
+  `events.price_flags` (`src/lib/events/sold-out.ts`). Die Detailseite zeigt
+  dann die Box `soldout` („Ausgebucht" bei freiem Eintritt, sonst
+  „Ausverkauft"), die App-API dieselben Worte in der neutralen Box, das
+  JSON-LD `SoldOut`. Der Sync behält das Kennzeichen (`mergePriceFlags`).
+  Eventseiten liegen 24 h im ISR-Cache: sofort sichtbar wird es erst mit dem
+  nächsten Deploy.
 - `src/components/Analytics/` — PageviewTracker + ClickTracker (global im Layout)
 - `src/lib/eventim/` — PFT-Feed-Client, Parser, Kategorie/Genre-Mapping, Import
 - `src/lib/scrapers/` — ~144 Scraper (Registry in index.ts; `getScrapersForShard`).

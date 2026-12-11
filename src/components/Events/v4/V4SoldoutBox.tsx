@@ -2,14 +2,17 @@
  * V4SoldoutBox — restrained red side-box when tickets are sold out.
  *
  * Doesn't shout. Pivots the user to similar events further down the
- * page (anchor link). Phase 3 reserves the soldout state visually;
- * actual derivation comes later when Eventim availability is wired.
+ * page (anchor link). Der Zustand kommt aus dem von Hand gesetzten
+ * Kennzeichen `ausverkauft` (`src/lib/events/sold-out.ts`).
+ *
+ * `bookedOut`: Eintritt frei oder gegen Spende, dort gibt es Plätze statt
+ * Tickets. Die Box sagt dann „Ausgebucht" statt „Ausverkauft".
  */
 
 import { useTranslations } from 'next-intl';
 import { V4Badge } from './V4Badge';
 
-export function V4SoldoutBox() {
+export function V4SoldoutBox({ bookedOut = false }: { bookedOut?: boolean }) {
   const t = useTranslations('EventDetail');
   return (
     <div
@@ -19,9 +22,9 @@ export function V4SoldoutBox() {
     >
       <div className="h-[3px]" style={{ background: 'var(--v4-alert)' }}/>
       <div className="p-[20px_22px_22px]">
-        <V4Badge kind="soldout">{t('badgeSoldout')}</V4Badge>
+        <V4Badge kind="soldout">{bookedOut ? t('badgeBookedOut') : t('badgeSoldout')}</V4Badge>
         <p className="mt-3.5 text-[15.5px] font-semibold text-[var(--v4-ink)] tracking-[-0.015em] leading-[1.4]">
-          {t('soldoutHeadline')}
+          {bookedOut ? t('bookedOutHeadline') : t('soldoutHeadline')}
         </p>
         <p className="mt-2 text-[12.5px] text-[var(--v4-ink-50)] leading-[1.5]">
           {t('soldoutSub')}

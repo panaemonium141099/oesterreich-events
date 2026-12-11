@@ -23,7 +23,7 @@ import { resolveSourceAttribution } from '@/lib/source-attribution-overrides';
 import { decodeEntities } from '@/lib/utils/decode-entities';
 import { formatEventDate } from '@/lib/utils/event-time';
 import { isLocationApproximate, isLocationTrusted } from '@/lib/utils/location-trust';
-import { deriveEventState } from '@/lib/v4/derive-event-state';
+import { deriveEventState, isFreeAdmission } from '@/lib/v4/derive-event-state';
 import { deriveTicketMeta } from '@/lib/v4/ticket-meta';
 import { artistSlug } from '@/lib/artists/directory';
 import type { EventLineupData } from '@/lib/events/event-lineup';
@@ -247,6 +247,22 @@ function box(event: Event, ctx: AppEventDetailContext): AppEventDetail['box'] {
       sub: t('freeSub'),
       priceFrom: null,
       priceItems: priceBlockItems({ ...prices, priceTier: 'gratis' }, labels),
+      priceAtDoor: null,
+      ticket: null,
+    };
+  }
+  if (state === 'soldout') {
+    // Die App kennt keine eigene Art dafür (Vertrag: vier Arten). Sie zeichnet
+    // die neutrale Box, Badge und Zeile sagen, was Sache ist. Kein Preis,
+    // kein Kauf-Link.
+    const bookedOut = isFreeAdmission(event);
+    return {
+      kind: 'unknown',
+      badge: bookedOut ? t('badgeBookedOut') : t('badgeSoldout'),
+      headline: bookedOut ? t('bookedOutHeadline') : t('soldoutHeadline'),
+      sub: null,
+      priceFrom: null,
+      priceItems: [],
       priceAtDoor: null,
       ticket: null,
     };

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deriveEventState, type DeriveCtx } from '@/lib/v4/derive-event-state';
+import { deriveEventState, isFreeAdmission, type DeriveCtx } from '@/lib/v4/derive-event-state';
 import type { Event } from '@/types/events';
 
 function emptyCtx(): DeriveCtx {
@@ -123,6 +123,37 @@ describe('deriveEventState', () => {
     ctx.savedEventIds.add('e1');
     ctx.artistMatchEventIds.add('e1');
     expect(deriveEventState(ev, ctx)).toBe('inplan');
+  });
+});
+
+describe('deriveEventState — ausverkauft', () => {
+  it('geht „Eintritt frei" vor (Fall Bühnenfieber Graz, 2026-12-11)', () => {
+    // Die Seite zeigte „Kein Ticket nötig", obwohl die Vorstellung
+    // ausgebucht war.
+    const ev = baseEvent({ price_tier: 'gratis', price_text: 'Eintritt frei', price_flags: ['ausverkauft'] });
+    expect(deriveEventState(ev, emptyCtx())).toBe('soldout');
+  });
+
+  it('geht dem Kauf-Button und dem eigenen Plan vor', () => {
+    const ev = baseEvent({ id: 'e1', source_name: 'Eventim', ticket_url: 'x', price_flags: ['ausverkauft'] });
+    expect(deriveEventState(ev, emptyCtx())).toBe('soldout');
+    const ctx = emptyCtx(); ctx.savedEventIds.add('e1'); ctx.artistMatchEventIds.add('e1');
+    expect(deriveEventState(ev, ctx)).toBe('soldout');
+  });
+
+  it('ein abgelaufenes Event bleibt unknown', () => {
+    const ev = baseEvent({ publish_status: 'expired', price_flags: ['ausverkauft'] });
+    expect(deriveEventState(ev, emptyCtx())).toBe('unknown');
+  });
+});
+
+describe('isFreeAdmission', () => {
+  it('frei heißt gratis, freier Eintritt oder Spende', () => {
+    expect(isFreeAdmission({ price_tier: 'gratis', price_flags: [] })).toBe(true);
+    expect(isFreeAdmission({ price_tier: null, price_flags: ['freier-eintritt'] })).toBe(true);
+    expect(isFreeAdmission({ price_tier: null, price_flags: ['spende-erbeten', 'ausverkauft'] })).toBe(true);
+    expect(isFreeAdmission({ price_tier: 'mittel', price_flags: ['ausverkauft'] })).toBe(false);
+    expect(isFreeAdmission({ price_tier: null, price_flags: null })).toBe(false);
   });
 });
 

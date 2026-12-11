@@ -109,6 +109,22 @@ describe('toAppEventDetail', () => {
     ]);
   });
 
+  it('meldet ausverkauft und ausgebucht in der neutralen Box', () => {
+    // Die App kennt vier Arten; Badge und Zeile tragen die Nachricht.
+    expect(detail({ price_tier: 'gratis', price_text: 'Eintritt frei', price_flags: ['ausverkauft'] }).box).toEqual({
+      kind: 'unknown',
+      badge: 'Ausgebucht',
+      headline: 'Ausgebucht, keine Restplätze.',
+      sub: null,
+      priceFrom: null,
+      priceItems: [],
+      priceAtDoor: null,
+      ticket: null,
+    });
+    const eventim = detail({ source_name: 'Eventim', ticket_url: 'https://tickets.example/kaufen', price_min: 29, price_flags: ['ausverkauft'] });
+    expect(eventim.box).toMatchObject({ kind: 'unknown', badge: 'Ausverkauft', headline: 'Tickets sind aktuell vergriffen.', ticket: null });
+  });
+
   it('kennt Eintritt frei und Abendkasse', () => {
     expect(detail({ price_tier: 'gratis' }).box).toMatchObject({ kind: 'free', badge: 'Eintritt frei', priceItems: [] });
     expect(detail({ price_flags: ['abendkasse'], price_text: '15 €' }).box).toMatchObject({

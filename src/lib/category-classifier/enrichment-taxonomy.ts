@@ -321,6 +321,7 @@ export const PRICE_FLAGS = [
   'unter-20-euro',
   'spende-erbeten',                // NEU v2 (fn-14.3): "Spende erbeten" / "Auf Spendenbasis" — price_min=0
   'abendkasse',                    // NEU v4-redesign: Tickets/Eintritt nur vor Ort, kein Online-Vorverkauf
+  'ausverkauft',                   // 2026-12: keine Karten bzw. Plätze mehr. Nur von Hand gesetzt (src/lib/events/sold-out.ts), keine Quelle liefert es
 ] as const;
 
 export type PriceFlag = typeof PRICE_FLAGS[number];
