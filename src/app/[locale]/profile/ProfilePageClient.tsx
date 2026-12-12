@@ -12,6 +12,7 @@ import { EVENT_TZ } from '@/lib/utils/event-time';
 import { DE_LOCALE } from '@/lib/site/intl';
 import { isOldEnough, MIN_AGE_YEARS } from '@/lib/utils/min-age';
 import { getSite } from '@/lib/site';
+import { spotifyAuthorizeUrl } from '@/lib/spotify-connect';
 import { hasFeature } from '@/lib/site/features';
 
 const SITE = getSite();
@@ -362,18 +363,10 @@ export function ProfilePageClient() {
             <button
               onClick={() => {
                 if (!profile?.spotify_connected) {
-                  // Canonical origin only — Spotify does exact-string match
-                  // on redirect_uri. Using window.location.origin breaks when
-                  // a user lands on the non-www host.
-                  const ORIGIN = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
-                  const params = new URLSearchParams({
-                    client_id: process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID || '',
-                    response_type: 'code',
-                    redirect_uri: `${ORIGIN}/auth/spotify/callback`,
-                    scope: 'user-top-read user-read-recently-played user-follow-read',
-                    show_dialog: 'true',
-                  });
-                  window.location.href = `https://accounts.spotify.com/authorize?${params.toString()}`;
+                  // Rücksprung-Adresse an einer Stelle (spotify-connect.ts):
+                  // Spotify vergleicht sie buchstabengenau.
+                  const url = spotifyAuthorizeUrl();
+                  if (url) window.location.href = url;
                 }
               }}
               className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] hover:border-white/[0.10] transition-colors"

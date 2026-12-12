@@ -137,7 +137,7 @@ export const SITES: Record<SiteCountry, SiteConfig> = {
     // 177.613 kommende Events, 14.11.2026).
     landingDorffesteDays: 10,
     previewHosts: ['deutschland.lasstreffen.at'],
-    spotifyConnect: false,
+    spotifyConnect: true,
     phone: { prefix: '+49', example: '+4915112345678' },
     // Start mit dem Kern, dazu Künstler, das kostenlose Inserat und Konten
     // (Anmelden, Merken, Künstlern folgen; seit 12.12.2026). Die übrigen

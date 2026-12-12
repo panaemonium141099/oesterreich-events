@@ -56,6 +56,7 @@ function arm(following: unknown, follow: (init: RequestInit) => Promise<unknown>
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
     if (url.startsWith('/api/artists/following')) return ok(following);
     if (url === '/api/artists/follow') return follow(init ?? {});
+    if (url === '/api/spotify/status') return ok({ connected: false });
     throw new Error(`unexpected fetch ${url}`);
   });
 }
@@ -166,5 +167,19 @@ describe('ArtistsWall', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Spotify verbinden: anonym ein Login-Link ohne Request, eingeloggt ein Knopf nach der Statusabfrage', async () => {
+    const { unmount } = render(<ArtistsWall artists={ARTISTS} today={TODAY} />);
+    const anon = screen.getByTestId('artists-spotify');
+    expect(within(anon).getByRole('link', { name: 'Mit Spotify verbinden' }).getAttribute('href')).toContain('/auth/login?redirect=/artists');
+    expect(fetchMock).not.toHaveBeenCalled();
+    unmount();
+
+    setCookie();
+    arm({ artists: [] });
+    render(<ArtistsWall artists={ARTISTS} today={TODAY} />);
+    await waitFor(() => expect(within(screen.getByTestId('artists-spotify')).getByRole('button', { name: 'Mit Spotify verbinden' })).toBeTruthy());
+    expect(fetchMock.mock.calls.map(c => c[0])).toContain('/api/spotify/status');
   });
 });

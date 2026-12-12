@@ -36,6 +36,7 @@ import {
   type DirectoryArtist,
 } from '@/lib/artists/directory';
 import { ArtistSheet } from './ArtistSheet';
+import { SpotifyConnect } from './SpotifyConnect';
 import { ArtistAvatar, ArtistCard, ArtistRow, FollowButton, LOGIN_HREF, dayLabel } from './artist-ui';
 import { hasFeature } from '@/lib/site/features';
 import { TOAST_CLASS, useFollowed, type FollowedArtist } from './use-followed';
@@ -180,6 +181,8 @@ export function ArtistsWall({ artists, today }: { artists: DirectoryArtist[]; to
           )}
         </div>
       </header>
+
+      {hasFeature('account') && <SpotifyConnect signedIn={signedIn} />}
 
       {signedIn && (
         <section aria-labelledby="mine-title" className="mt-4 border-y border-[var(--v4-hairline-2)] py-4" data-testid="artists-mine">

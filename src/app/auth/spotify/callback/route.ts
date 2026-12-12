@@ -15,6 +15,7 @@ import {
   type MatchResult,
 } from '@/lib/artist-matching';
 import { SITE_COUNTRY } from '@/lib/site-country';
+import { spotifyRedirectUri } from '@/lib/spotify-connect';
 
 /**
  * Spotify OAuth callback.
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
   const error = searchParams.get('error');
 
   if (error || !code) {
-    return NextResponse.redirect(`${origin}/profile?spotify_error=denied`);
+    return NextResponse.redirect(`${origin}/artists?spotify_error=denied`);
   }
 
   try {
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
     // Verify user is logged in
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      return NextResponse.redirect(`${origin}/auth/login`);
+      return NextResponse.redirect(`${origin}/auth/login?redirect=/artists`);
     }
 
     // Service role client -- for spotify_tokens (no authenticated RLS)
@@ -57,8 +58,8 @@ export async function GET(request: Request) {
     // the same here. Fallback to `origin` (the host Spotify sent the user
     // back to) is kept for safety in dev / preview deployments where the
     // env var might not be set.
-    const canonicalOrigin = process.env.NEXT_PUBLIC_SITE_URL || origin;
-    const redirectUri = `${canonicalOrigin}/auth/spotify/callback`;
+    const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
+    const redirectUri = spotifyRedirectUri(host, origin);
 
     // 1. Exchange code for tokens
     const tokens = await exchangeSpotifyCode(code, redirectUri);
@@ -213,6 +214,6 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}/artists?spotify=connected`);
   } catch (err) {
     console.error('Spotify callback error:', err);
-    return NextResponse.redirect(`${origin}/profile?spotify_error=failed`);
+    return NextResponse.redirect(`${origin}/artists?spotify_error=failed`);
   }
 }
