@@ -11,6 +11,8 @@ import { isProfileComplete } from '@/lib/supabase/auth-context';
 import { createClient } from '@/lib/supabase/client';
 import { trackEvent } from '@/lib/analytics';
 import { isOldEnough } from '@/lib/utils/min-age';
+import { SITE_COUNTRY } from '@/lib/site-country';
+import { hasFeature } from '@/lib/site/features';
 
 function CompleteProfilePage() {
   const t = useTranslations('Auth');
@@ -108,6 +110,10 @@ function CompleteProfilePage() {
       newsletter_opt_in: newsletterOptIn,
       updated_at: new Date().toISOString(),
     };
+    // Anmeldung über Google gibt kein Land mit, der Profil-Trigger setzt dann
+    // 'AT'. Wer sein Profil auf einer anderen Seite vervollständigt, gehört
+    // zu ihr (Mails der Seite, siehe lifecycle-emails).
+    if (SITE_COUNTRY !== 'AT') updateData.country = SITE_COUNTRY;
     // Only set agb_accepted_at if not already set
     if (!hasExistingAgb && agbAccepted) {
       updateData.agb_accepted_at = new Date().toISOString();
@@ -263,6 +269,7 @@ function CompleteProfilePage() {
               </span>
             </label>
 
+            {hasFeature('newsletter') && (
             <label className="flex items-start gap-3 cursor-pointer group">
               <input
                 type="checkbox"
@@ -274,6 +281,7 @@ function CompleteProfilePage() {
                 {t('newsletterConsent')}
               </span>
             </label>
+            )}
           </div>
         )}
 

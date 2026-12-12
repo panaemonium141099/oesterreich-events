@@ -11,6 +11,10 @@ import { toast } from 'sonner';
 import { EVENT_TZ } from '@/lib/utils/event-time';
 import { DE_LOCALE } from '@/lib/site/intl';
 import { isOldEnough, MIN_AGE_YEARS } from '@/lib/utils/min-age';
+import { getSite } from '@/lib/site';
+import { hasFeature } from '@/lib/site/features';
+
+const SITE = getSite();
 
 /**
  * Profile editor UI as a named-export client component. Mounted by the
@@ -287,7 +291,7 @@ export function ProfilePageClient() {
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="+43 ..."
+                placeholder={`${SITE.phone.prefix} ...`}
                 className="w-full px-4 py-3 rounded-xl bg-white/[0.06] border border-white/[0.10] text-white/90 placeholder-white/30 focus:outline-none focus:border-white/[0.15] transition-colors"
               />
             ) : (
@@ -354,6 +358,7 @@ export function ProfilePageClient() {
           <h2 className="text-sm uppercase tracking-[0.15em] text-white/40 font-medium pt-4">Verknüpfte Apps</h2>
 
           <div className="space-y-3">
+            {SITE.spotifyConnect && (
             <button
               onClick={() => {
                 if (!profile?.spotify_connected) {
@@ -392,6 +397,7 @@ export function ProfilePageClient() {
                 {profile?.spotify_connected ? '\u2713' : 'Verbinden'}
               </span>
             </button>
+            )}
 
             <Link
               href="/artists"
@@ -466,7 +472,10 @@ export function ProfilePageClient() {
           )}
         </div>
 
-        {/* Notification Settings */}
+        {/* Notification Settings: Stadt-Digest, Venue- und Studenten-Alerts
+            gibt es nur mit den Rundmails der Seite (Säule newsletter).
+            Erinnerungen und Künstler-Alerts stehen unter /settings/notifications. */}
+        {hasFeature('newsletter') && (
         <div className="mt-8 p-6 rounded-2xl bg-white/[0.04] border border-white/[0.08]">
           <NotificationSettings
             preferredCitySlug={(profile as unknown as Record<string, unknown>)?.preferred_city_slug as string | null ?? null}
@@ -481,6 +490,7 @@ export function ProfilePageClient() {
             }}
           />
         </div>
+        )}
       </main>
     </div>
   );

@@ -17,7 +17,8 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from '@/i18n/navigation';
-import { routing, type AppLocale } from '@/i18n/routing';
+import { type AppLocale } from '@/i18n/routing';
+import { getSite } from '@/lib/site';
 
 const LOCALE_SHORT: Record<AppLocale, string> = {
   de: 'DE',
@@ -29,12 +30,16 @@ export function V4LocaleSwitcher() {
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
+  // Nur die Sprachen dieser Seite; bei einer einzigen gibt es nichts zu wählen.
+  const locales = getSite().locales;
 
   function onChange(next: string) {
     if (next === locale) return;
     const search = typeof window !== 'undefined' ? window.location.search : '';
     router.replace(`${pathname}${search}`, { locale: next as AppLocale });
   }
+
+  if (locales.length < 2) return null;
 
   return (
     <label
@@ -74,7 +79,7 @@ export function V4LocaleSwitcher() {
         aria-label={t('label')}
         className="absolute inset-0 w-full opacity-0 cursor-pointer bg-[var(--v4-surface-elevated)] text-[var(--v4-ink)] [color-scheme:dark]"
       >
-        {routing.locales.map(l => (
+        {locales.map(l => (
           <option
             key={l}
             value={l}

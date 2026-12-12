@@ -82,5 +82,15 @@
     "pageMetaDescription": "{name} live in Deutschland: {count} Termine, zuerst am {first}. Alle Termine mit Tickets.",
     "pageMetaDescriptionOne": "{name} live in Deutschland am {first}. Termin mit Tickets.",
     "pageDates": "Termine in Deutschland"
+  },
+  "Auth": {
+    "emailPlaceholder": "name@beispiel.de",
+    "phonePlaceholder": "+49 151 1234567",
+    "postalCodePlaceholder": "10115",
+    "cityPlaceholder": "Berlin",
+    "countryPlaceholder": "Deutschland"
+  },
+  "EventDetail": {
+    "anonEmailPlaceholder": "deine@email.de"
   }
 }

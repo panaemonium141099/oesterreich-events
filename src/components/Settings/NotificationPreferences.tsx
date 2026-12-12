@@ -17,6 +17,9 @@
  */
 
 import { useEffect, useState, useCallback } from 'react';
+import { getSite } from '@/lib/site';
+
+const PHONE = getSite().phone;
 
 interface Preferences {
   artist_alerts_enabled: boolean;
@@ -123,7 +126,7 @@ export default function NotificationPreferences() {
         return;
       }
       if (!E164_REGEX.test(prefs.phone_number.trim())) {
-        setPhoneError('Ungueltige Telefonnummer. Bitte im Format +43... angeben (z.B. +436641234567).');
+        setPhoneError(`Ungueltige Telefonnummer. Bitte im Format ${PHONE.prefix}... angeben (z.B. ${PHONE.example}).`);
         setSaving(false);
         return;
       }
@@ -186,10 +189,10 @@ export default function NotificationPreferences() {
 
   const handlePhoneChange = (value: string) => {
     setPhoneError(null);
-    // Auto-prepend +43 if user starts typing a number without +
+    // Vorwahl des Landes voranstellen, wenn die Nummer ohne + beginnt
     let phone = value;
     if (phone && !phone.startsWith('+')) {
-      phone = '+43' + phone.replace(/^0+/, '');
+      phone = PHONE.prefix + phone.replace(/^0+/, '');
     }
     setPrefs((prev) => ({ ...prev, phone_number: phone }));
   };
@@ -269,13 +272,13 @@ export default function NotificationPreferences() {
             <div className="space-y-2 border-t border-white/[0.06] pt-4">
               <h3 className="text-sm font-medium text-white/60">Telefonnummer</h3>
               <p className="text-xs text-white/40">
-                Fuer SMS-Benachrichtigungen. Format: +43 gefolgt von deiner Nummer (z.B. +436641234567).
+                Fuer SMS-Benachrichtigungen. Format: {PHONE.prefix} gefolgt von deiner Nummer (z.B. {PHONE.example}).
               </p>
               <input
                 type="tel"
                 value={prefs.phone_number}
                 onChange={(e) => handlePhoneChange(e.target.value)}
-                placeholder="+436641234567"
+                placeholder={PHONE.example}
                 className={`w-full rounded-lg border bg-white/[0.06] px-3 py-2 text-sm text-white/90 placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
                   phoneError ? 'border-red-500' : 'border-white/[0.10]'
                 }`}

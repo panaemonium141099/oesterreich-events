@@ -14,6 +14,10 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { hasFeature } from '@/lib/site/features';
+
+// Erinnerung per E-Mail ohne Konto: Säule newsletter (/api/event-reminder).
+const CAN_REMIND = hasFeature('newsletter');
 
 interface V4AnonSaveDialogProps {
   eventId: string;
@@ -96,17 +100,18 @@ export function V4AnonSaveDialog({ eventId, nextPath, onClose }: V4AnonSaveDialo
         ) : (
           <>
             <p className="text-[13.5px] text-white/50 leading-relaxed mb-5">
-              {t('anonIntro')}
+              {CAN_REMIND ? t('anonIntro') : t('anonIntroAccount')}
             </p>
 
             <a
-              href={`/auth/login?next=${encodeURIComponent(nextPath)}`}
+              href={`/auth/login?redirect=${encodeURIComponent(nextPath)}`}
               data-track="anon_save_login"
               className="block w-full text-center py-3 rounded-xl bg-white text-black font-semibold text-sm hover:bg-white/90 transition-colors"
             >
               {t('anonLogin')}
             </a>
 
+            {CAN_REMIND && (<>
             <div className="flex items-center gap-3 my-5">
               <span className="flex-1 h-px bg-white/10" />
               <span className="text-[11px] uppercase tracking-[0.18em] text-white/35">{t('anonOr')}</span>
@@ -144,6 +149,7 @@ export function V4AnonSaveDialog({ eventId, nextPath, onClose }: V4AnonSaveDialo
                 <a href="/datenschutz" className="underline underline-offset-2 text-white/50">{t('anonPrivacyLink')}</a>.
               </p>
             </form>
+            </>)}
           </>
         )}
       </div>

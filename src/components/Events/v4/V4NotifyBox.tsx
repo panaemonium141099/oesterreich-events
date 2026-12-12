@@ -20,6 +20,8 @@
  */
 
 import { useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { hasFeature } from '@/lib/site/features';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { V4SaveButton } from './V4SaveButton';
 import { trackEvent } from '@/lib/analytics';
@@ -30,6 +32,11 @@ const WINDOWS = [
   { key: '2d', label: 'Zwei Tage vorher' },
   { key: 'day', label: 'Am Tag des Events' },
 ] as const;
+
+// Erinnerung per E-Mail ohne Konto: Säule newsletter (/api/event-reminder).
+// Ohne sie führt der Weg für Anonyme über das Konto.
+const CAN_REMIND = hasFeature('newsletter');
+const HAS_ACCOUNT = hasFeature('account');
 
 interface V4NotifyBoxProps {
   eventId: string;
@@ -44,6 +51,7 @@ interface V4NotifyBoxProps {
 
 export function V4NotifyBox({ eventId, startDate, endDate }: V4NotifyBoxProps) {
   const { user, loading: authLoading } = useAuth();
+  const pathname = usePathname();
   const [email, setEmail] = useState('');
   const [picked, setPicked] = useState<string[]>(['2d', 'day']);
   const [busy, setBusy] = useState(false);
@@ -123,6 +131,8 @@ export function V4NotifyBox({ eventId, startDate, endDate }: V4NotifyBoxProps) {
   }
 
   if (authLoading) return null;
+  // Weder E-Mail-Erinnerung noch Konto: nichts anzubieten.
+  if (!user && !CAN_REMIND && !HAS_ACCOUNT) return null;
 
   return (
     <div
@@ -153,6 +163,20 @@ export function V4NotifyBox({ eventId, startDate, endDate }: V4NotifyBoxProps) {
               className="mt-3 inline-block text-[11px] text-[var(--v4-ink-50)] underline underline-offset-2 hover:text-[var(--v4-ink-70)]"
             >
               Erinnerungen anpassen
+            </a>
+          </>
+        ) : !CAN_REMIND ? (
+          <>
+            <p className="mt-2 text-[13px] text-[var(--v4-ink-70)] leading-snug">
+              Melde dich an und merk dir das Event. Wir erinnern dich eine Woche und einen Tag vorher.
+            </p>
+            <a
+              href={`/auth/login?redirect=${encodeURIComponent(pathname ?? '/')}`}
+              data-track="notify_login"
+              data-track-id={eventId}
+              className="press-haptic mt-3.5 block w-full rounded-full px-4 py-2.5 text-center text-[13px] font-semibold bg-[var(--v4-ink)] text-[#0a0a0c]"
+            >
+              Anmelden oder registrieren
             </a>
           </>
         ) : done ? (

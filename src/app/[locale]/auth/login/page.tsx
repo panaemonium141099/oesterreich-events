@@ -23,7 +23,9 @@ function LoginPage() {
 
   // Safe same-origin redirect target (prevents open-redirect).
   const redirectTarget = useMemo(() => {
-    const raw = searchParams.get('redirect');
+    // `redirect` ist der Name dieser Seite; `returnTo` schickt requireUser,
+    // `next` schickten ältere Links.
+    const raw = searchParams.get('redirect') ?? searchParams.get('returnTo') ?? searchParams.get('next');
     return raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : '/map';
   }, [searchParams]);
 

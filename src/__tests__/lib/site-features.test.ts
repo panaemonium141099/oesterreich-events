@@ -84,6 +84,34 @@ describe('lasstreffen.de startet mit dem Kern', () => {
     expect(isPathEnabled('/widget/bayern', DE)).toBe(false);
   });
 
+  it('Konten ohne Pläne, Gruppen und Newsletter', () => {
+    for (const p of ['/auth/login', '/auth/callback', '/profile', '/gemerkt', '/notifications',
+      '/settings/notifications', '/api/saved-events', '/api/me/landing', '/api/artists/follow']) {
+      expect([p, isPathEnabled(p, DE)]).toEqual([p, true]);
+    }
+    // /saved ist der Arbeitsbereich der Pläne, /calendar teilt mit Freunden,
+    // /join lädt in eine Gruppe ein: Social, nicht Konto.
+    for (const p of ['/saved', '/calendar', '/join/abc', '/plans', '/api/plans', '/groups', '/feed',
+      '/api/event-reminder/subscribe', '/api/newsletter', '/admin']) {
+      expect([p, isPathEnabled(p, DE)]).toEqual([p, false]);
+    }
+  });
+
+  it('Konto-Oberflächen fragen die Matrix, bevor sie in eine andere Säule führen', () => {
+    const erwartet: [string, RegExp][] = [
+      ['src/components/Layout/v4/V4TopNavAuth.tsx', /isPathEnabled\(/],
+      ['src/components/Events/v4/V4AnonSaveDialog.tsx', /hasFeature\('newsletter'\)/],
+      ['src/components/Events/v4/V4NotifyBox.tsx', /hasFeature\('newsletter'\)/],
+      ['src/lib/v4/derive-event-state.ts', /hasFeature\('social'\)/],
+      ['src/components/Events/v4/V4FreeBox.tsx', /hasFeature\('social'\)/],
+      ['src/components/Events/v4/V4UnknownBox.tsx', /hasFeature\('social'\)/],
+      ['src/components/Events/v4/V4DoorsaleBox.tsx', /hasFeature\('social'\)/],
+      ['src/components/Events/v4/V4TicketBox.tsx', /hasFeature\('social'\)/],
+      ['src/components/Events/v4/V4MobileStickyBar.tsx', /hasFeature\('social'\)/],
+    ];
+    for (const [file, re] of erwartet) expect([file, re.test(readFileSync(file, 'utf8'))]).toEqual([file, true]);
+  });
+
   it('kein /en', () => {
     expect(isPathEnabled('/en', DE)).toBe(false);
     expect(isPathEnabled('/en/entdecken', DE)).toBe(false);
@@ -120,7 +148,8 @@ describe('Navigation und Sitemap fragen die Matrix', () => {
     const hrefs = [...src.matchAll(/href: '([^']+)'/g)].map(m => m[1]);
     expect(hrefs.length).toBeGreaterThan(5);
     const sichtbarAufDe = [...new Set(hrefs.filter(h => isPathEnabled(h, DE)))].sort();
-    // Künstler seit fn-31.17 (Termine in Deutschland aus event_artists).
-    expect(sichtbarAufDe).toEqual(['/artists', '/entdecken', '/map']);
+    // Künstler seit fn-31.17 (Termine in Deutschland aus event_artists),
+    // Profil seit fn-32 (Konten). Pläne bleiben aus.
+    expect(sichtbarAufDe).toEqual(['/artists', '/entdecken', '/map', '/profile']);
   });
 });

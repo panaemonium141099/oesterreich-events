@@ -1,5 +1,12 @@
 import type { Event } from '@/types/events';
 import { isSoldOut } from '@/lib/events/sold-out';
+import { hasFeature } from '@/lib/site/features';
+
+/**
+ * „In deinem Plan“ gibt es nur mit Plänen (Säule social). Ohne sie bleibt ein
+ * gemerktes Event in seinem normalen Zustand, der Merken-Knopf zeigt „Gemerkt“.
+ */
+const HAS_PLANS = hasFeature('social');
 
 /**
  * V4 card-state slug. Drives V4Badge.kind and which side-box / sticky-bar
@@ -57,7 +64,7 @@ export function deriveEventState(event: Event, ctx: DeriveCtx): V4EventState {
   //    allem anderen vor: weder Kauf-Button noch „Kein Ticket nötig" stimmen.
   if (isSoldOut(event)) return 'soldout';
 
-  if (ctx.savedEventIds.has(event.id))         return 'inplan';
+  if (HAS_PLANS && ctx.savedEventIds.has(event.id)) return 'inplan';
   if (ctx.artistMatchEventIds.has(event.id))   return 'match';
   if (ctx.lineupMatchEventIds.has(event.id))   return 'lineup';
 

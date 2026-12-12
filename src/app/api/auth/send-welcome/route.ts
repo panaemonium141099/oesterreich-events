@@ -13,6 +13,8 @@ import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { sendGenericEmail } from '@/lib/email';
 import { renderWelcomeEmail } from '@/emails/welcome';
+import { getSite } from '@/lib/site';
+import { hasFeature } from '@/lib/site/features';
 
 export async function POST(request: Request) {
   // Website: Sitzung aus den Cookies. Native App: Authorization: Bearer
@@ -45,6 +47,7 @@ export async function POST(request: Request) {
   }
 
   // Build & send
+  const site = getSite();
   const url = new URL(request.url);
   const baseUrl =
     process.env.NEXT_PUBLIC_SITE_URL ||
@@ -56,6 +59,13 @@ export async function POST(request: Request) {
     mapUrl: `${baseUrl}/map`,
     preferencesUrl: `${baseUrl}/settings/notifications`,
     unsubscribeUrl: `${baseUrl}/api/notifications/unsubscribe?user=${user.id}`,
+    // lasstreffen.at behält den bisherigen Wortlaut (ohne `site`).
+    site: site.country === 'AT' ? undefined : {
+      countryName: site.countryName.de,
+      domain: site.domain,
+      social: hasFeature('social'),
+      spotify: site.spotifyConnect,
+    },
   });
 
   const result = await sendGenericEmail(

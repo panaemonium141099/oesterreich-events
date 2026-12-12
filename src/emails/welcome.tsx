@@ -14,6 +14,12 @@ export interface WelcomeEmailData {
   preferencesUrl: string;
   /** Optional unsubscribe link. */
   unsubscribeUrl?: string;
+  /**
+   * Seite, von der die Mail kommt. Ohne Angabe lasstreffen.at mit dem
+   * bisherigen Wortlaut. `social`: Gruppen und Pläne gibt es dort,
+   * `spotify`: Spotify lässt sich im Profil verbinden.
+   */
+  site?: { countryName: string; domain: string; social: boolean; spotify: boolean };
 }
 
 function escapeHtml(s: string): string {
@@ -26,7 +32,28 @@ function escapeHtml(s: string): string {
 }
 
 export function renderWelcomeEmail(data: WelcomeEmailData): string {
-  const { displayName, mapUrl, preferencesUrl, unsubscribeUrl } = data;
+  const { displayName, mapUrl, preferencesUrl, unsubscribeUrl, site } = data;
+  const land = site?.countryName ?? 'Österreich';
+  const domain = site?.domain ?? 'lasstreffen.at';
+  const social = site?.social ?? true;
+  const spotify = site?.spotify ?? true;
+  const intro = social
+    ? `LassTreffen ist ${land === 'Österreich' ? 'Österreichs Plattform' : `die Plattform für ${land},`} um Events zu entdecken, mit Freunden hinzugehen
+                und neue Leute zu treffen. Drei Dinge die wir dir besonders empfehlen:`
+    : `LassTreffen ist die Plattform für ${land}, um Events zu entdecken und keinen Termin zu verpassen. Drei Dinge, die wir dir besonders empfehlen:`;
+  const eventsText = land === 'Österreich'
+    ? 'Über 200.000 Veranstaltungen quer durch Österreich — Festivals, Konzerte, Ausstellungen, Sport, Kultur.'
+    : `Konzerte, Feste, Märkte und Kultur aus ganz ${land} auf einer Karte.`;
+  const artistsText = spotify
+    ? 'Verbinde Spotify und wir sagen dir Bescheid, sobald deine Lieblingsartists in der Nähe spielen.'
+    : 'Folge deinen Lieblingskünstlern, und wir sagen dir Bescheid, sobald sie in der Nähe spielen.';
+  const third = social
+    ? { icon: '&#128101;', title: 'Mit Freunden hingehen', text: 'Lade Freunde zu Events ein, schreib in Gruppenchats, plant gemeinsam.' }
+    : { icon: '&#128278;', title: 'Events merken', text: 'Merk dir Events, und wir erinnern dich eine Woche und einen Tag vorher.' };
+  const policy = social
+    ? 'Wir bündeln Aktivität (Freunde, Empfehlungen, Künstler-News) in einer einzigen Zusammenfassung. <b>Sofortige Mails</b> bekommst du nur bei Wichtigem: direkte Event-Einladungen von Freunden und Erinnerungen an Events kurz davor.'
+    : 'Du hörst von uns nur, wenn es um dich geht: Erinnerungen an gemerkte Events und neue Termine deiner Künstler.';
+  const footer = land === 'Österreich' ? `Österreichs Event-Plattform` : `Events in ganz ${land}`;
   const unsubFooter = unsubscribeUrl
     ? `<a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b7280;text-decoration:underline;">Abmelden</a> &nbsp;·&nbsp; `
     : '';
@@ -52,7 +79,7 @@ export function renderWelcomeEmail(data: WelcomeEmailData): string {
                 Willkommen, ${escapeHtml(displayName)} &#128075;
               </h1>
               <p style="margin:8px 0 0;font-size:15px;line-height:1.5;opacity:0.95;">
-                Schön dass du dabei bist. Hier findest du Veranstaltungen aus ganz Österreich.
+                Schön dass du dabei bist. Hier findest du Veranstaltungen aus ganz ${land}.
               </p>
             </td>
           </tr>
@@ -61,8 +88,7 @@ export function renderWelcomeEmail(data: WelcomeEmailData): string {
           <tr>
             <td style="padding:28px 32px 8px;">
               <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#374151;">
-                LassTreffen ist Österreichs Plattform um Events zu entdecken, mit Freunden hinzugehen
-                und neue Leute zu treffen. Drei Dinge die wir dir besonders empfehlen:
+                ${intro}
               </p>
 
               <!-- Feature 1 -->
@@ -73,7 +99,7 @@ export function renderWelcomeEmail(data: WelcomeEmailData): string {
                   </td>
                   <td style="vertical-align:top;">
                     <div style="font-size:15px;font-weight:600;color:#111827;margin:0 0 2px;">Events auf der Karte erkunden</div>
-                    <div style="font-size:14px;color:#6b7280;line-height:1.5;">Über 200.000 Veranstaltungen quer durch Österreich — Festivals, Konzerte, Ausstellungen, Sport, Kultur.</div>
+                    <div style="font-size:14px;color:#6b7280;line-height:1.5;">${eventsText}</div>
                   </td>
                 </tr>
               </table>
@@ -86,7 +112,7 @@ export function renderWelcomeEmail(data: WelcomeEmailData): string {
                   </td>
                   <td style="vertical-align:top;">
                     <div style="font-size:15px;font-weight:600;color:#111827;margin:0 0 2px;">Künstler folgen</div>
-                    <div style="font-size:14px;color:#6b7280;line-height:1.5;">Verbinde Spotify und wir sagen dir Bescheid, sobald deine Lieblingsartists in der Nähe spielen.</div>
+                    <div style="font-size:14px;color:#6b7280;line-height:1.5;">${artistsText}</div>
                   </td>
                 </tr>
               </table>
@@ -95,11 +121,11 @@ export function renderWelcomeEmail(data: WelcomeEmailData): string {
               <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 24px;">
                 <tr>
                   <td style="vertical-align:top;width:40px;padding:6px 12px 0 0;">
-                    <div style="width:32px;height:32px;border-radius:8px;background:#ecfdf5;color:#059669;font-size:18px;text-align:center;line-height:32px;">&#128101;</div>
+                    <div style="width:32px;height:32px;border-radius:8px;background:#ecfdf5;color:#059669;font-size:18px;text-align:center;line-height:32px;">${third.icon}</div>
                   </td>
                   <td style="vertical-align:top;">
-                    <div style="font-size:15px;font-weight:600;color:#111827;margin:0 0 2px;">Mit Freunden hingehen</div>
-                    <div style="font-size:14px;color:#6b7280;line-height:1.5;">Lade Freunde zu Events ein, schreib in Gruppenchats, plant gemeinsam.</div>
+                    <div style="font-size:15px;font-weight:600;color:#111827;margin:0 0 2px;">${third.title}</div>
+                    <div style="font-size:14px;color:#6b7280;line-height:1.5;">${third.text}</div>
                   </td>
                 </tr>
               </table>
@@ -121,7 +147,7 @@ export function renderWelcomeEmail(data: WelcomeEmailData): string {
               <div style="background:#f9fafb;border-radius:10px;padding:16px 18px;margin:0 0 8px;">
                 <div style="font-size:14px;font-weight:600;color:#111827;margin:0 0 6px;">&#128276; Wie oft hörst du von uns?</div>
                 <div style="font-size:13px;color:#4b5563;line-height:1.6;">
-                  Maximal <b>1 E-Mail pro Tag</b>. Wir bündeln Aktivität (Freunde, Empfehlungen, Künstler-News) in einer einzigen Zusammenfassung. <b>Sofortige Mails</b> bekommst du nur bei Wichtigem: direkte Event-Einladungen von Freunden und Erinnerungen an Events kurz davor. Du kannst alles
+                  Maximal <b>1 E-Mail pro Tag</b>. ${policy} Du kannst alles
                   <a href="${escapeHtml(preferencesUrl)}" style="color:#dc2626;text-decoration:underline;">in deinen Einstellungen</a> anpassen.
                 </div>
               </div>
@@ -132,7 +158,7 @@ export function renderWelcomeEmail(data: WelcomeEmailData): string {
           <tr>
             <td style="padding:18px 32px 28px;border-top:1px solid #f3f4f6;text-align:center;font-size:12px;color:#9ca3af;line-height:1.6;">
               ${unsubFooter}<a href="${escapeHtml(preferencesUrl)}" style="color:#6b7280;text-decoration:underline;">Einstellungen</a>
-              <div style="margin-top:6px;">LassTreffen &middot; Österreichs Event-Plattform &middot; lasstreffen.at</div>
+              <div style="margin-top:6px;">LassTreffen &middot; ${footer} &middot; ${domain}</div>
             </td>
           </tr>
         </table>
