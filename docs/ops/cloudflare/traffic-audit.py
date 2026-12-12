@@ -181,6 +181,34 @@ order by pv desc;
     return rows
 
 
+def load_countries(hours):
+    """Pageviews je Kennung und Land: {ua: {land: pv}}.
+
+    visitor_country (Kürzel aus CF-IPCountry) wird seit 2026-12-12 erfasst;
+    ältere Zeilen und Anfragen ohne Header stehen unter "?". Nur für den
+    Bericht: kein Urteil hängt am Land.
+    """
+    sql = f"""
+select coalesce(user_agent, ''), coalesce(visitor_country, '?'), count(*)
+from analytics_events
+where created_at >= now() - interval '{int(hours)} hours' and event_type = 'page_view'
+group by 1, 2;
+"""
+    out = {}
+    for r in psql(sql):
+        if len(r) != 3:
+            continue
+        ua, country, pv = r
+        out.setdefault(ua, {})[country] = int(pv)
+    return out
+
+
+def top_countries(by_country, n=6):
+    total = sum(by_country.values())
+    top = sorted(by_country.items(), key=lambda kv: (-kv[1], kv[0]))[:n]
+    return " · ".join(f"{c} {v} ({pct(v, total)})" for c, v in top)
+
+
 def classify(r):
     """Gibt 'R', 'F' oder None zurück."""
     if r["pv"] < MIN_PV or not r["ua"] or DECLARED_BOT.search(r["ua"]):
@@ -385,6 +413,19 @@ def main():
 
     blocks, block_top = caddy_blocks(args.hours)
 
+    # Herkunft: gesamt über das Berichtsfenster, je auffälliger Kennung über
+    # das längere Fenster der Stufe S. Ein Fehler hier hält den Lauf nicht auf.
+    try:
+        totals = {}
+        for by_country in load_countries(args.hours).values():
+            for country, pv in by_country.items():
+                totals[country] = totals.get(country, 0) + pv
+        country_line = "Herkunft (Land laut Cloudflare, ? = nicht erfasst): " + (top_countries(totals, 8) or "keine Pageviews")
+        flagged_countries = load_countries(max(args.hours, SLOW_HOURS)) if flagged else {}
+    except Exception as e:
+        country_line = f"Herkunft: nicht verfügbar ({str(e)[:120]})"
+        flagged_countries = {}
+
     # Verdächtige Anzeigen-Anforderungen: jede von einer anderen IP, ohne Referrer
     ad_susp = [r for r in rows if r["adreq"] >= 10 and r["adips"] >= 0.9 * r["adreq"]
                and r["pv"] and r["noref"] / r["pv"] >= NOREF_SHARE and r["gref"] / r["pv"] < HUMAN_GOOGLE_SHARE]
@@ -395,6 +436,7 @@ def main():
              f"Anzeigen-Anforderungen {total_adreq} von ~{total_adips} IPs"
              f" ({(total_adreq / total_adips):.2f} je IP)" if total_adips else f"Anzeigen-Anforderungen {total_adreq}",
              f"Caddy-Sperren (403) {blocks}" + (": " + ", ".join(f"{n}× {ua[:40]}" for ua, n in block_top) if block_top else ""),
+             country_line,
              ""]
     if flagged:
         lines.append(f"AUFFÄLLIG ({len(flagged)} Kennungen) — Cloudflare: {action}")
@@ -406,6 +448,8 @@ def main():
                          f" · Google {pct(r['gref'], r['pv'])} · nachts {pct(r['night'], r['pv'])}"
                          f" · /en {pct(r['en'], r['pv'])} · ad_request {r['adreq']}")
             lines.append(f"      {r['ua']}")
+            if flagged_countries.get(r["ua"]):
+                lines.append(f"      Länder ({max(args.hours, SLOW_HOURS)} h): {top_countries(flagged_countries[r['ua']])}")
     else:
         lines.append(f"Keine Kennung über den Schwellen — Cloudflare: {action}")
     lines.append("")

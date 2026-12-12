@@ -21,6 +21,7 @@ import { createHash } from 'node:crypto';
 import { writeFeedback } from '@/lib/app-api/feedback';
 import { parseSignals } from '@/lib/app-api/signals';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { visitorCountry } from '@/lib/analytics/visitor-country';
 import { SITE_COUNTRY } from '@/lib/site-country';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
@@ -60,6 +61,7 @@ export async function POST(request: NextRequest) {
 
   const ipHash = createHash('sha256').update(ip + '_analytics_salt').digest('hex').slice(0, 16);
   const userAgent = request.headers.get('user-agent');
+  const country = visitorCountry(request.headers);
   const { error } = await supabase.from('analytics_events').insert(
     parsed.rows.map(row => ({
       user_id: user?.id ?? null,
@@ -71,6 +73,7 @@ export async function POST(request: NextRequest) {
       page: 'app',
       user_agent: userAgent,
       ip_hash: ipHash,
+      visitor_country: country,
     })),
   );
   if (error) {

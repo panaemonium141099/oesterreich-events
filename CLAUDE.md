@@ -56,7 +56,11 @@ node / next.js
   für Smart-Suche-Intent + Concierge; OpenAI für Outreach-Drafts
 - **E-Mail:** Brevo (primär) + Resend (Fallback); SMS: Twilio
 - **Analytics:** eigene `analytics_events`-Tabelle (PageviewTracker +
-  ClickTracker sammeln alle `data-track`-Attribute ein, u. a. `ticket_click`)
+  ClickTracker sammeln alle `data-track`-Attribute ein, u. a. `ticket_click`).
+  Seit 2026-12-12 führt jede Zeile `visitor_country`: das Länderkürzel der
+  Client-IP aus Cloudflares `CF-IPCountry` (`src/lib/analytics/visitor-country.ts`,
+  nur zum Zählen, nie als Berechtigung; `site` ist das Land der Seite).
+  Ältere Zeilen sind NULL. Das Traffic-Audit nennt die Länder im Bericht.
 - **Testing:** Vitest (~2 660 Tests), seit 2026-09-24 komplett grün und
   Pflicht: `.github/workflows/tests.yml` läuft bei jedem PR und vor jedem
   Deploy (deploy.yml wartet darauf). Ein roter Test heißt Fehler beheben
