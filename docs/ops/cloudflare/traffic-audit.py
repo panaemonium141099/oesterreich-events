@@ -35,6 +35,20 @@ hier als "ohne Referrer" und zusätzlich als bestandene Challenge. Bis
 2026-12-10 galten sie als "hat Referrer": die Welle lag damit bei 53 % statt
 100 % ohne Referrer und blieb vier Wochen unter der Schwelle.
 
+Zweite Stufe S (seit 2026-12-12), für Wellen unter MIN_PV: einen Tag nach
+der Sperre von Chrome/154 kam dasselbe Muster über Chrome/150 bis 153
+Windows wieder, je Version 12 bis 34 Pageviews am Tag. Stufe S urteilt
+deshalb schon ab SLOW_MIN_PV Pageviews in SLOW_HOURS Stunden und verlangt
+dafür mehr: fast jede Pageview eine neue IP UND eine neue Sitzung, kein
+einziger Google-Referrer, Referrer leer. Die Sitzung schützt den einen
+Menschen hinter wechselnden Adressen (VPN, Firmen-Proxy): er hat viele
+Pageviews in einer Sitzung. Rückrechnung über 30 Audit-Läufe (13.11. bis
+12.12.2026): 12 Kennungen, jede mit genau einer Sitzung je Pageview und
+höchstens 5 Anzeigen-Abrufen je Fenster; neben der Welle ein Dauer-Muster
+über Chrome/148 bis 150 (Windows, Mac), das seit Wochen die Challenge auf
+/en löst. Gesperrt wird in Stufe S ab SLOW_BLOCK_CHL_MIN gelösten
+Challenges, sonst Challenge.
+
 Kennungen verfallen nach EXPIRE_DAYS ohne Treffer; gesperrte erst nach
 EXPIRE_DAYS_BLOCK, weil eine gesperrte Welle im Tracker nicht mehr auftaucht.
 
@@ -79,6 +93,13 @@ HUMAN_GOOGLE_SHARE = 0.10
 # die Challenge (Anteil und Mindestzahl der Pageviews mit Challenge-Rückkehr).
 BLOCK_CHL_SHARE = 0.05
 BLOCK_CHL_MIN = 30
+# Stufe S: kleine Wellen, auf mehrere Kennungen verteilt (längeres Fenster,
+# niedrigere Schwelle, strengere Verhältnisse; Google: kein einziger)
+SLOW_HOURS = 72
+SLOW_MIN_PV = 20
+SLOW_IPS_PER_PV = 0.90
+SLOW_SESS_PER_PV = 0.90
+SLOW_BLOCK_CHL_MIN = 5
 EXPIRE_DAYS = 7
 EXPIRE_DAYS_BLOCK = 30
 MAX_UAS = 20          # Ausdruck bleibt unter Cloudflares 4-KB-Grenze
@@ -127,7 +148,7 @@ def psql(sql):
 def load_rows(hours):
     sql = f"""
 with e as (
-  select user_agent, event_type, ip_hash, referrer, page,
+  select user_agent, event_type, ip_hash, session_id, referrer, page,
          (created_at at time zone 'Europe/Vienna') lt,
          -- Rückkehr aus einer Cloudflare-Challenge: Referrer ist die eigene Seite
          (coalesce(referrer, '') <> '' and (referrer like '%__cf_chl_tk=%'
@@ -145,7 +166,8 @@ select coalesce(user_agent, ''),
   count(*) filter (where event_type = 'page_view' and page like '/en/%') en,
   count(*) filter (where event_type = 'page_view' and extract(hour from lt) < 6) night,
   count(*) filter (where event_type = 'ad_request') adreq,
-  count(distinct ip_hash) filter (where event_type = 'ad_request') adips
+  count(distinct ip_hash) filter (where event_type = 'ad_request') adips,
+  count(distinct session_id) filter (where event_type = 'page_view') sess
 from e
 group by 1
 order by pv desc;
@@ -153,9 +175,9 @@ order by pv desc;
     rows = []
     for r in psql(sql):
         ua, *nums = r
-        pv, ips, noref, chl, gref, en, night, adreq, adips = (int(x) for x in nums)
+        pv, ips, noref, chl, gref, en, night, adreq, adips, sess = (int(x) for x in nums)
         rows.append(dict(ua=ua, pv=pv, ips=ips, noref=noref, chl=chl, gref=gref, en=en,
-                         night=night, adreq=adreq, adips=adips))
+                         night=night, adreq=adreq, adips=adips, sess=sess, hours=int(hours)))
     return rows
 
 
@@ -175,9 +197,22 @@ def classify(r):
     return None
 
 
+def classify_slow(r):
+    """Stufe S über SLOW_HOURS: gibt 'S' oder None zurück."""
+    pv = r["pv"]
+    if pv < SLOW_MIN_PV or not r["ua"] or DECLARED_BOT.search(r["ua"]):
+        return None
+    if r["gref"] > 0 or r["noref"] / pv < NOREF_SHARE:
+        return None
+    if r["ips"] / pv >= SLOW_IPS_PER_PV and r["sess"] / pv >= SLOW_SESS_PER_PV:
+        return "S"
+    return None
+
+
 def solves_challenge(r):
     """True, wenn die Kennung nachweislich durch die Challenge kommt."""
-    return r["chl"] >= BLOCK_CHL_MIN and r["chl"] / r["pv"] >= BLOCK_CHL_SHARE
+    need = SLOW_BLOCK_CHL_MIN if r.get("sig") == "S" else BLOCK_CHL_MIN
+    return r["chl"] >= need and r["chl"] / r["pv"] >= BLOCK_CHL_SHARE
 
 
 def caddy_blocks(hours):
@@ -305,9 +340,14 @@ def main():
     except (OSError, ValueError):
         state = {}
 
+    # Stufe S liest ein eigenes, längeres Fenster; wen die erste Stufe schon
+    # führt, den beurteilt sie nicht noch einmal.
+    candidates = [(r, classify(r)) for r in rows]
+    first_stage = {r["ua"] for r, sig in candidates if sig}
+    candidates += [(r, classify_slow(r)) for r in load_rows(SLOW_HOURS) if r["ua"] not in first_stage]
+
     flagged = []
-    for r in rows:
-        sig = classify(r)
+    for r, sig in candidates:
         if not sig:
             continue
         r["sig"] = sig
@@ -315,7 +355,7 @@ def main():
         s = state.get(r["ua"], {"first": today, "pv_max": 0})
         s.update(last=today, pv_max=max(s.get("pv_max", 0), r["pv"]), sig=sig)
         # Einmal gesperrt bleibt gesperrt, bis die Kennung verfällt.
-        if sig == "R" and solves_challenge(r):
+        if sig in ("R", "S") and solves_challenge(r):
             s["action"] = "block"
         r["action"] = s.get("action", "challenge")
         state[r["ua"]] = s
@@ -359,7 +399,9 @@ def main():
     if flagged:
         lines.append(f"AUFFÄLLIG ({len(flagged)} Kennungen) — Cloudflare: {action}")
         for r in flagged:
-            lines.append(f"  [{r['sig']} → {'Sperre' if r['action'] == 'block' else 'Challenge'}] pv {r['pv']} · IPs {r['ips']}"
+            lines.append(f"  [{r['sig']} → {'Sperre' if r['action'] == 'block' else 'Challenge'}] pv {r['pv']}"
+                         + (f" in {r['hours']} h" if r["hours"] != args.hours else "")
+                         + f" · IPs {r['ips']} · Sitzungen {r['sess']}"
                          f" · ohne Referrer {pct(r['noref'], r['pv'])} · Challenge gelöst {r['chl']}"
                          f" · Google {pct(r['gref'], r['pv'])} · nachts {pct(r['night'], r['pv'])}"
                          f" · /en {pct(r['en'], r['pv'])} · ad_request {r['adreq']}")
@@ -382,8 +424,10 @@ def main():
     lines.append("")
     lines.append("Schwellen: pv>=%d; R: IPs/pv>=%.2f & nachts>=%.0f %%; F: pv/IP>=%.0f; beide: ohne Referrer>=%.0f %%, Google<%.0f %%"
                  % (MIN_PV, ROT_IPS_PER_PV, NIGHT_SHARE * 100, FARM_PV_PER_IP, NOREF_SHARE * 100, HUMAN_GOOGLE_SHARE * 100))
-    lines.append("Sperre statt Challenge: R und Challenge gelöst >= %d Pageviews und >= %.0f %% (Rückkehr aus der Challenge zählt als ohne Referrer)"
-                 % (BLOCK_CHL_MIN, BLOCK_CHL_SHARE * 100))
+    lines.append("Stufe S über %d h: pv>=%d; IPs/pv>=%.2f & Sitzungen/pv>=%.2f; kein Google-Referrer; ohne Referrer>=%.0f %%"
+                 % (SLOW_HOURS, SLOW_MIN_PV, SLOW_IPS_PER_PV, SLOW_SESS_PER_PV, NOREF_SHARE * 100))
+    lines.append("Sperre statt Challenge: R oder S und Challenge gelöst >= %d Pageviews (S: >= %d) und >= %.0f %% (Rückkehr aus der Challenge zählt als ohne Referrer)"
+                 % (BLOCK_CHL_MIN, SLOW_BLOCK_CHL_MIN, BLOCK_CHL_SHARE * 100))
     lines.append("Skript: /opt/app/traffic-audit.py · Log: /var/log/lt-traffic-audit.log · Doku: docs/ops/cloudflare-proxy-2026-10.md")
     report = "\n".join(lines)
     print(report)
