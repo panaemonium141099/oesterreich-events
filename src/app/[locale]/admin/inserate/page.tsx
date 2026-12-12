@@ -6,6 +6,7 @@ import { EVENT_TZ } from '@/lib/utils/event-time';
 import type { Event } from '@/types/events';
 import { InseratVorschau } from '@/components/Admin/InseratVorschau';
 import { DE_LOCALE } from '@/lib/site/intl';
+import { SITES } from '@/lib/site/sites';
 
 /**
  * /admin/inserate — Freigabe der öffentlich eingereichten Event-Inserate.
@@ -47,6 +48,8 @@ interface Submission {
   postal_code: string | null;
   city: string | null;
   bundesland: string | null;
+  /** Land der Seite, auf der eingereicht wurde (AT oder DE). */
+  country?: string | null;
   price_text: string | null;
   ticket_url: string | null;
   image_url: string | null;
@@ -354,7 +357,7 @@ export default function AdminInseratePage() {
                         {s.location_name ? ` · ${s.location_name}` : ''}
                       </p>
                       <p className="text-xs text-white/30 mt-0.5">
-                        {s.company ?? s.contact_name} · {s.email}
+                        {s.country === 'DE' ? `${SITES.DE.domain} · ` : ''}{s.company ?? s.contact_name} · {s.email}
                       </p>
                     </div>
                     <span className="text-[11px] text-white/25 shrink-0">

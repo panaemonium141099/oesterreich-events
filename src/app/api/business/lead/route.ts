@@ -10,6 +10,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { notifyOperator } from '@/lib/notify-operator';
+import { getSite } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -102,6 +103,7 @@ export async function POST(request: NextRequest) {
   try {
     const html = `
       <h2>Neue Firmen-Anfrage</h2>
+      <p><strong>Seite:</strong> ${escapeHtml(getSite().domain)}</p>
       <p><strong>Paket:</strong> ${PLAN_LABEL[plan]}</p>
       <p><strong>Firma:</strong> ${escapeHtml(company)}</p>
       <p><strong>Ansprechpartner:</strong> ${escapeHtml(contactName)}</p>

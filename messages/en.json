@@ -168,6 +168,7 @@
     "Organizer": {
       "title": "Organising an event yourself?",
       "text": "List your event for free. With the tip of the day you reach even more people.",
+      "textSubmitOnly": "List your event for free. We review every submission by hand.",
       "submit": "List your event for free",
       "boost": "Book the tip of the day"
     }

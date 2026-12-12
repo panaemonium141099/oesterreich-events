@@ -168,6 +168,7 @@
     "Organizer": {
       "title": "Du veranstaltest selbst?",
       "text": "Trag dein Event kostenlos ein. Mit dem Tipp des Tages erreichst du noch mehr Leute.",
+      "textSubmitOnly": "Trag dein Event kostenlos ein. Wir prüfen jedes Inserat von Hand.",
       "submit": "Event kostenlos eintragen",
       "boost": "Tipp des Tages buchen"
     }

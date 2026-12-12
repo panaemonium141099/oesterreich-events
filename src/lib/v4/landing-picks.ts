@@ -379,6 +379,38 @@ export interface LandingArtistLive {
   event: Event;
 }
 
+/** Eine Zeile aus `event_artists` mit ihrem eingebetteten Event. */
+export type ArtistJoinRow = ArtistRow & {
+  event: (Event & { duplicate_of?: string | null }) | Array<Event & { duplicate_of?: string | null }> | null;
+};
+
+/**
+ * Fasst Künstler-Zeilen je Event zusammen, in der Reihenfolge der Abfrage
+ * (Score absteigend), höchstens `maxEvents` Events. Die Abfrage läuft von
+ * `event_artists` aus: von `events` aus lief sie für Deutschland in die
+ * Zeitgrenze von 3 s (12.12.2026), die Kachel blieb dort leer.
+ */
+export function groupArtistRows(joined: ArtistJoinRow[], maxEvents: number): ArtistEventRow[] {
+  const byEvent = new Map<string, ArtistEventRow>();
+  for (const row of joined) {
+    const event = Array.isArray(row.event) ? row.event[0] : row.event;
+    if (!event) continue;
+    let entry = byEvent.get(event.id);
+    if (!entry) {
+      if (byEvent.size >= maxEvents) continue;
+      entry = { event, artists: [] };
+      byEvent.set(event.id, entry);
+    }
+    entry.artists.push({
+      artist_id: row.artist_id,
+      artist_name: row.artist_name,
+      artist_image: row.artist_image,
+      evo_link: row.evo_link,
+    });
+  }
+  return [...byEvent.values()];
+}
+
 /** IDs der Primaries, die für unterdrückte Zeilen nachgeladen werden müssen. */
 export function unresolvedPrimaryIds(rows: ArtistEventRow[]): string[] {
   const ids = new Set<string>();

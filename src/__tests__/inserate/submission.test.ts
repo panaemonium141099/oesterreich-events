@@ -285,3 +285,41 @@ describe('Beschreibungslänge', () => {
     if (result.ok) expect(result.value.description).toBe(eingereicht);
   });
 });
+
+describe('validateSubmission je Land der Seite', () => {
+  const de = (overrides: Record<string, unknown> = {}) =>
+    validateSubmission(base({ city: 'Köln', postalCode: '50667', bundesland: 'nordrhein-westfalen', ...overrides }), NOW, 'DE');
+
+  it('nimmt auf lasstreffen.de fünfstellige Postleitzahlen und die 16 Länder', () => {
+    const result = de();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.postal_code).toBe('50667');
+    expect(result.value.bundesland).toBe('nordrhein-westfalen');
+    expect(result.value.country).toBe('DE');
+  });
+
+  it('liest das deutsche Land auch aus dem Namen', () => {
+    const result = de({ bundesland: 'Baden-Württemberg' });
+    expect(result.ok && result.value.bundesland).toBe('baden-wuerttemberg');
+  });
+
+  it('verwirft auf lasstreffen.de vierstellige Postleitzahlen und österreichische Bundesländer', () => {
+    const result = de({ postalCode: '7000', bundesland: 'burgenland' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.postal_code).toBeNull();
+    expect(result.value.bundesland).toBeNull();
+  });
+
+  it('bleibt ohne Angabe österreichisch: vierstellige PLZ, Land AT', () => {
+    const result = validateSubmission(base({ postalCode: '7000', bundesland: 'burgenland' }), NOW);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.postal_code).toBe('7000');
+    expect(result.value.bundesland).toBe('burgenland');
+    expect(result.value.country).toBe('AT');
+    const fuenf = validateSubmission(base({ postalCode: '50667' }), NOW);
+    expect(fuenf.ok && fuenf.value.postal_code).toBeNull();
+  });
+});

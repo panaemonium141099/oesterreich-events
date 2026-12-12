@@ -90,7 +90,9 @@ export async function resolveSubmissionCoordinates(
   const tried = buildGeocodeCandidates(merged);
   for (const candidate of tried) {
     try {
-      const geo = await geocodeLocation(candidate);
+      // Im Land des Inserats suchen, nicht im Land der Seite: die Freigabe
+      // läuft im Admin von lasstreffen.at, auch für Inserate von lasstreffen.de.
+      const geo = await geocodeLocation(candidate, undefined, merged.country === 'DE' ? 'DE' : 'AT');
       if (geo) {
         return {
           latitude: geo.latitude,

@@ -22,8 +22,9 @@ import {
   PROGRAM_GRACE_MS,
   readCountryTotal,
   unresolvedPrimaryIds,
+  groupArtistRows,
   weekendWindow,
-  type ArtistEventRow,
+  type ArtistJoinRow,
   type LandingArtistLive,
   type LandingPin,
   type LandingPost,
@@ -254,6 +255,8 @@ const PINS_POOL = 60;
 const WEEKEND_POOL = 40;
 const DORFFESTE_POOL = 60;
 const ARTISTS_POOL = 120;
+/** Künstler-Zeilen der Abfrage; ein Event trägt selten mehr als drei. */
+const ARTISTS_ROWS = 400;
 const FESTIVALS_POOL = 48;
 const ACTIVITIES_POOL = 40;
 
@@ -373,19 +376,21 @@ async function getLandingDataInner(now: Date): Promise<{ data: LandingData; fail
     // Dorffeste: 30 Tage voraus, scharfe Bilder zuerst wie beim Wochenende.
     withRetry('dorffesteSharp', () => byScore(sharp(dorffesteBase())).limit(DORFFESTE_POOL), failed),
     withRetry('dorffeste', () => byScore(dorffesteBase()).limit(DORFFESTE_POOL), failed),
-    // Diese Woche live: Events der nächsten 7 Tage mit Feed-Künstlern
-    // (event_artists!inner), Pool nach Score. Die Eventim-Zeile kann durch
-    // den Dedup unterdrückt sein (duplicate_of): dann zählt der sichtbare
-    // Primary, der unten nachgeladen wird.
+    // Diese Woche live: Künstler-Zeilen des Feeds mit ihrem Event der
+    // nächsten 7 Tage, nach Score. Die Abfrage geht von `event_artists` aus
+    // (rund 17.000 Zeilen): von `events` aus lief sie für Deutschland in die
+    // Zeitgrenze (3,2 s gegen 0,7 s, 12.12.2026). Die Eventim-Zeile kann
+    // durch den Dedup unterdrückt sein (duplicate_of): dann zählt der
+    // sichtbare Primary, der unten nachgeladen wird.
     withRetry('artists', () => supabase
-      .from('events')
-      .select(`${eventCols},duplicate_of,artists:event_artists!inner(artist_id, artist_name, artist_image, evo_link)`)
-      .eq('country', SITE_COUNTRY)
-      .or('publish_status.eq.published,duplicate_of.not.is.null')
-      .gte('start_date', nowIso)
-      .lt('start_date', next7Start.toISOString())
-      .order('event_score', { ascending: false })
-      .limit(ARTISTS_POOL), failed),
+      .from('event_artists')
+      .select(`artist_id, artist_name, artist_image, evo_link, event:events!inner(${eventCols},duplicate_of)`)
+      .eq('event.country', SITE_COUNTRY)
+      .or('publish_status.eq.published,duplicate_of.not.is.null', { referencedTable: 'event' })
+      .gte('event.start_date', nowIso)
+      .lt('event.start_date', next7Start.toISOString())
+      .order('event(event_score)', { ascending: false })
+      .limit(ARTISTS_ROWS), failed),
     // Festivals: noch nicht vorbei, bestätigter Termin. Elternevent für Bild
     // und URL; der Länderfilter auf der (nicht inner) Einbettung setzt ein
     // ausländisches Elternevent auf null, pickFestivals prüft dann `state`.
@@ -462,8 +467,7 @@ async function getLandingDataInner(now: Date): Promise<{ data: LandingData; fail
   const festivalRows = pickFestivals(rows<FestivalRow>(festivalsRes), today);
 
   // ── Nachlade-Phase: Acts der gewählten Festivals, Primaries der Künstler ──
-  const artistRows = rows<Event & { duplicate_of?: string | null; artists?: ArtistEventRow['artists'] | null }>(artistsRes)
-    .map((e): ArtistEventRow => ({ event: e, artists: e.artists ?? [] }));
+  const artistRows = groupArtistRows(rows<ArtistJoinRow>(artistsRes), ARTISTS_POOL);
   const primaryIds = unresolvedPrimaryIds(artistRows).slice(0, 200);
   const festivalIds = festivalRows.map(f => f.id);
 

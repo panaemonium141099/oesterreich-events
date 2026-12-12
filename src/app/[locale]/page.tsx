@@ -116,7 +116,7 @@ export default async function LandingPage({
           {(hasFeature('blog') || hasFeature('festivals')) && <FestivalsBlog festivals={data.festivals} posts={data.posts}/>}
           {hasFeature('activities') && <ActivitiesShelf activities={data.activities}/>}
           {hasFeature('newsletter') && <NewsletterRow/>}
-          {hasFeature('business') && <OrganizerRow/>}
+          {hasFeature('inserat') && <OrganizerRow/>}
         </div>
       </main>
 

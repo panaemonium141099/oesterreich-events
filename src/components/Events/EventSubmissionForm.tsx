@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { getSite } from '@/lib/site';
+import { DE_LAENDER } from '@/lib/gemeinden/laender-de';
 
 /**
  * Öffentliches Inserat-Formular ("Event inserieren").
@@ -38,7 +40,7 @@ const CATEGORIES = [
   'Sonstiges',
 ] as const;
 
-const BUNDESLAENDER: Array<[id: string, label: string]> = [
+const BUNDESLAENDER_AT: Array<[id: string, label: string]> = [
   ['wien', 'Wien'],
   ['niederoesterreich', 'Niederösterreich'],
   ['oberoesterreich', 'Oberösterreich'],
@@ -49,6 +51,20 @@ const BUNDESLAENDER: Array<[id: string, label: string]> = [
   ['vorarlberg', 'Vorarlberg'],
   ['burgenland', 'Burgenland'],
 ];
+
+/**
+ * Was am Formular vom Land der Seite abhängt: Länge der Postleitzahl, Liste
+ * der Bundesländer und die Beispiele in den Feldern. Die Prüfung am Server
+ * (validateSubmission) liest dasselbe Land.
+ */
+const IS_AT = getSite().country === 'AT';
+const BUNDESLAENDER: Array<[id: string, label: string]> = IS_AT
+  ? BUNDESLAENDER_AT
+  : DE_LAENDER.map(l => [l.id, l.name]);
+const PLZ_DIGITS = IS_AT ? 4 : 5;
+const EXAMPLES = IS_AT
+  ? { venue: 'Schlosspark Esterházy', plz: '7000', city: 'Eisenstadt', email: 'kontakt@beispiel.at', phone: '+43 …' }
+  : { venue: 'Stadthalle', plz: '50667', city: 'Köln', email: 'kontakt@beispiel.de', phone: '+49 …' };
 
 const FIELD =
   'w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/20 focus:outline-none focus:border-white/30 transition-colors';
@@ -283,7 +299,7 @@ export function EventSubmissionForm() {
             type="text"
             value={locationName}
             onChange={(e) => setLocationName(e.target.value)}
-            placeholder="z.B. Schlosspark Esterházy"
+            placeholder={`z.B. ${EXAMPLES.venue}`}
             maxLength={200}
             className={FIELD}
           />
@@ -309,11 +325,11 @@ export function EventSubmissionForm() {
               id="ins-plz"
               type="text"
               inputMode="numeric"
-              pattern="\d{4}"
+              pattern={`\\d{${PLZ_DIGITS}}`}
               value={postalCode}
               onChange={(e) => setPostalCode(e.target.value)}
-              placeholder="7000"
-              maxLength={4}
+              placeholder={EXAMPLES.plz}
+              maxLength={PLZ_DIGITS}
               className={FIELD}
             />
           </div>
@@ -324,7 +340,7 @@ export function EventSubmissionForm() {
               type="text"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              placeholder="Eisenstadt"
+              placeholder={EXAMPLES.city}
               required
               maxLength={200}
               className={FIELD}
@@ -478,7 +494,7 @@ export function EventSubmissionForm() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="kontakt@beispiel.at"
+              placeholder={EXAMPLES.email}
               required
               maxLength={320}
               className={FIELD}
@@ -494,7 +510,7 @@ export function EventSubmissionForm() {
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+43 …"
+              placeholder={EXAMPLES.phone}
               maxLength={50}
               className={FIELD}
             />

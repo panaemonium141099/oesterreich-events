@@ -25,6 +25,7 @@
 
 import { PRIMARY_CATEGORIES } from '@/lib/category-classifier/enrichment-taxonomy';
 import { BUNDESLAND_NAMES } from '@/lib/districtsAT';
+import { deLandToId } from '@/lib/gemeinden/laender-de';
 import { normalizeDate } from '@/lib/pipeline/normalize-date';
 
 export const SUBMITTER_TYPES = ['company', 'person'] as const;
@@ -32,6 +33,23 @@ export type SubmitterType = (typeof SUBMITTER_TYPES)[number];
 
 const CATEGORY_SET = new Set<string>(PRIMARY_CATEGORIES);
 const BUNDESLAND_SET = new Set<string>(Object.keys(BUNDESLAND_NAMES));
+
+/** Länder, aus denen ein Inserat kommen kann: das Land der Seite, auf der es eingereicht wurde. */
+export type SubmissionCountry = 'AT' | 'DE';
+
+/** Stellen der Postleitzahl je Land. */
+const PLZ_PATTERN: Record<SubmissionCountry, RegExp> = { AT: /^\d{4}$/, DE: /^\d{5}$/ };
+
+/**
+ * Bundesland als ID des Landes: die neun österreichischen IDs bzw. die 16
+ * deutschen (`laender-de.ts`). Alles andere ist `null`, nie Freitext.
+ */
+export function submissionRegion(raw: string | null, country: SubmissionCountry): string | null {
+  if (!raw) return null;
+  if (country === 'DE') return deLandToId(raw);
+  const id = raw.toLowerCase();
+  return BUNDESLAND_SET.has(id) ? id : null;
+}
 
 /** Bewusst lockere Prüfung — wir wollen keine Einreichung an einem
  *  Edge-Case der Adress-Syntax verlieren. */
@@ -63,6 +81,8 @@ export interface NormalizedSubmission {
   postal_code: string | null;
   city: string | null;
   bundesland: string | null;
+  /** Land der Seite, auf der das Inserat eingereicht wurde. */
+  country: SubmissionCountry;
   price_text: string | null;
   ticket_url: string | null;
   image_url: string | null;
@@ -183,10 +203,13 @@ export function toInstant(date: string, time: string | null): string | null {
  *
  * @param input Rohe Formulardaten.
  * @param now   Referenzzeitpunkt — im Test injizierbar.
+ * @param country Land der Seite, auf der eingereicht wird: bestimmt die
+ *   Form der PLZ und die Liste der Bundesländer.
  */
 export function validateSubmission(
   input: SubmissionInput,
   now: Date = new Date(),
+  country: SubmissionCountry = 'AT',
 ): ValidationResult {
   // ── Veranstaltung ───────────────────────────────────────────────
   const title = clean(input.title, 200);
@@ -244,10 +267,9 @@ export function validateSubmission(
   }
 
   const postalCodeRaw = clean(input.postalCode, 10);
-  const postalCode = postalCodeRaw && /^\d{4}$/.test(postalCodeRaw) ? postalCodeRaw : null;
+  const postalCode = postalCodeRaw && PLZ_PATTERN[country].test(postalCodeRaw) ? postalCodeRaw : null;
 
-  const bundeslandRaw = clean(input.bundesland, 40)?.toLowerCase() ?? null;
-  const bundesland = bundeslandRaw && BUNDESLAND_SET.has(bundeslandRaw) ? bundeslandRaw : null;
+  const bundesland = submissionRegion(clean(input.bundesland, 40), country);
 
   // ── Inserent ────────────────────────────────────────────────────
   const submitterTypeRaw = clean(input.submitterType, 20);
@@ -291,6 +313,7 @@ export function validateSubmission(
       postal_code: postalCode,
       city,
       bundesland,
+      country,
       price_text: clean(input.priceText, 200),
       ticket_url: cleanUrl(input.ticketUrl),
       image_url: cleanUrl(input.imageUrl),

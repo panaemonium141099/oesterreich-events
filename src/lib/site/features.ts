@@ -23,10 +23,11 @@ export const FEATURE_PATHS: Record<SiteFeature, readonly string[]> = {
   themes: ['/thema'],
   venues: ['/venues', '/api/venues'],
   heatmap: ['/wo-ist-was-los'],
-  business: [
-    '/fuer-firmen', '/event-inserieren', '/widget', '/api/business', '/api/checkout', '/api/widget',
-    '/api/events/inserat',
-  ],
+  // Bezahlte Veranstalter-Pakete, Boost-Kauf und das Einbett-Widget.
+  business: ['/fuer-firmen', '/widget', '/api/business', '/api/checkout', '/api/widget'],
+  // Kostenloses Inserat: eigene Säule, weil es ohne Pakete auskommt
+  // (lasstreffen.de nimmt Inserate an, verkauft aber noch nichts).
+  inserat: ['/event-inserieren', '/api/events/inserat'],
   account: [
     '/auth', '/profile', '/settings', '/saved', '/gemerkt', '/notifications', '/calendar', '/join',
     '/api/auth', '/api/me', '/api/saved-events', '/api/notifications', '/api/push',

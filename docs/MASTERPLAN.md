@@ -784,6 +784,12 @@ auf den Server zeigt (Nameserver beim Registrar, Zone in Cloudflare).
 - **Für .at wertgleich:** jede Änderung mit dem Vergleichsskript belegt
   (Canonical, hreflang, OG, Robots, Sitemaps gleich; JSON-LD weicht nur in
   Eventzahlen und Listen ab). Wortlaut der Rechtsseiten von .at unverändert.
+- **Seit 12.12.2026:** kostenloses Inserat auf .de (Säule `inserat`,
+  Freigabe im Admin von .at, Land des Inserats in
+  `event_submissions.country`). Die Kachel „Diese Woche live“ war auf .de
+  leer, weil ihre Abfrage in die Zeitgrenze lief (3,2 s); sie geht jetzt von
+  `event_artists` aus (0,7 s). Bezahlte Pakete bleiben auf .de aus, bis
+  Preise und Umsatzsteuer für Deutschland entschieden sind.
 - **Offen:** Domain umziehen und Search Console (braucht den Betreiber);
   rechtliche Prüfung der Rechtsseiten für Deutschland; Login auf .de (bis
   dahin kein Folgen von Künstlern); Eventim-Vergütung für eventim.de klären.

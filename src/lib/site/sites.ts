@@ -11,11 +11,11 @@ export type SiteCountry = 'AT' | 'DE';
 /** Säulen neben dem Kern (Events, Karte, Suche, Hubs, Rechtsseiten). */
 export type SiteFeature =
   | 'blog' | 'festivals' | 'activities' | 'artists' | 'students' | 'themes' | 'venues'
-  | 'heatmap' | 'business' | 'account' | 'social' | 'newsletter' | 'admin' | 'llms';
+  | 'heatmap' | 'business' | 'inserat' | 'account' | 'social' | 'newsletter' | 'admin' | 'llms';
 
 const ALL_ON: Record<SiteFeature, boolean> = {
   blog: true, festivals: true, activities: true, artists: true, students: true, themes: true,
-  venues: true, heatmap: true, business: true, account: true, social: true, newsletter: true,
+  venues: true, heatmap: true, business: true, inserat: true, account: true, social: true, newsletter: true,
   admin: true, llms: true,
 };
 
@@ -120,12 +120,13 @@ export const SITES: Record<SiteCountry, SiteConfig> = {
     // 30 Tage wie in Österreich liefen in die Zeitgrenze (3,07 s über
     // 177.613 kommende Events, 14.11.2026).
     landingDorffesteDays: 10,
-    // Start mit dem Kern. Die übrigen Säulen führen nur österreichische
-    // Inhalte (Blog, Festivals, Aktivitäten, Studenten, Themen, Venues) oder
-    // warten auf eine Entscheidung (Login, Veranstalter-Pakete, Künstler).
+    // Start mit dem Kern, dazu Künstler und das kostenlose Inserat (seit
+    // 12.12.2026). Die übrigen Säulen führen nur österreichische Inhalte
+    // (Blog, Festivals, Aktivitäten, Studenten, Themen, Venues) oder warten
+    // auf eine Entscheidung (Login, bezahlte Veranstalter-Pakete).
     features: {
       blog: false, festivals: false, activities: false, artists: true, students: false,
-      themes: false, venues: false, heatmap: false, business: false, account: false,
+      themes: false, venues: false, heatmap: false, business: false, inserat: true, account: false,
       social: false, newsletter: false, admin: false, llms: false,
     },
   },
