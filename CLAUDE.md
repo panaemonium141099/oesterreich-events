@@ -444,7 +444,14 @@ node / next.js
   Slug aus dem Namen über `artistSlug`, mehrere Feed-IDs eines Namens
   vereint `artistBySlug`, JSON-LD Person/MusicGroup mit Terminen, in der
   Core-Sitemap). Alle Leser teilen `getArtistsDirectoryCached`
-  (unstable_cache, 1 h, rund 1,2 MB).
+  (unstable_cache, 1 h, rund 1,2 MB). Spotify verbinden (seit 12.12.2026 wieder
+  auf der Seite, Karte `SpotifyConnect`, auf beiden Seiten; vorher nur im
+  Profil): Absprung und `/auth/spotify/callback` rechnen die
+  Rücksprung-Adresse an einer Stelle (`src/lib/spotify-connect.ts`); jede
+  Adresse (lasstreffen.at, lasstreffen.de, Vorschau) muss in der Spotify-App
+  eingetragen sein, und im Entwicklungsmodus lässt Spotify nur dort
+  eingetragene Konten zu. Der Callback importiert die 50 meistgehörten
+  Künstler, folgt den ersten zehn (Land der Seite) und gleicht Termine ab.
 - `src/app/api/events/route.ts` — Events-API (Cursor-Pagination, bbox, Filter)
 - `src/app/api/events/map-points/route.ts` — columnar Karten-Snapshot aus MV (fn-16)
 - `src/app/api/search/semantic/route.ts` — Smart-Suche (Gemini-Intent →

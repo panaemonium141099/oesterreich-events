@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { searchSpotifyArtists, type SpotifySearchArtist, SpotifyRateLimitError } from '@/lib/spotify';
 import { getTopArtistsByCountry } from '@/lib/lastfm';
 import { POPULAR_ARTISTS as FALLBACK_NAMES } from '@/lib/popular-artists';
+import { getSite } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 // Last.fm's geo chart shifts slowly — 24 h edge cache is plenty. The
@@ -31,7 +32,7 @@ export const revalidate = 86_400;
 export async function GET() {
   try {
     // 1. Try Last.fm AT chart first — real listening data.
-    const atTop = await getTopArtistsByCountry('Austria', 50);
+    const atTop = await getTopArtistsByCountry(getSite().countryName.en, 50);
 
     // 2. Fallback to curated list when Last.fm returns little/nothing.
     const names = atTop.length >= 10
