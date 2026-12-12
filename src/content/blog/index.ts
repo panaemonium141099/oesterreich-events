@@ -313,6 +313,8 @@ import { post as lafee20JahreVirusTour2027 } from './posts/lafee-20-jahre-virus-
 import { post as dasBesteVonJohnWilliamsLiveKonzert2027 } from './posts/das-beste-von-john-williams-live-konzert-2027';
 import { post as eferdingerGauklerfest2027 } from './posts/eferdinger-gauklerfest-2027';
 import { post as eferdingerGauklerfestGauklerCowboysUndBanditen2027 } from './posts/eferdinger-gauklerfest-gaukler-cowboys-und-banditen-2027';
+import { post as impulsoTenorsTourPassioneTotale2027 } from './posts/impulso-tenors-tour-passione-totale-2027';
+import { post as planetFestivalTourPlayoff12027 } from './posts/planet-festival-tour-playoff-1-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -640,6 +642,8 @@ export const ALL_POSTS: FestivalPost[] = [
   dasBesteVonJohnWilliamsLiveKonzert2027,
   eferdingerGauklerfest2027,
   eferdingerGauklerfestGauklerCowboysUndBanditen2027,
+  impulsoTenorsTourPassioneTotale2027,
+  planetFestivalTourPlayoff12027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
