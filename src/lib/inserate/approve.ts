@@ -33,6 +33,7 @@ import { districtForLocation } from '@/lib/plz-district';
 import { resolveEventLocation } from '@/lib/location/resolver';
 import { composeEventAddress } from './geocode-query';
 import { regionKeys } from '@/lib/location/region-keys';
+import { writesAustrianRegionColumns } from '@/lib/location/ortsdaten';
 
 /** Die Felder einer `event_submissions`-Zeile, die für die Freigabe zählen. */
 export interface ApprovableSubmission {
@@ -48,6 +49,8 @@ export interface ApprovableSubmission {
   postal_code: string | null;
   city: string | null;
   bundesland: string | null;
+  /** Land der Seite, auf der eingereicht wurde. Zeilen vor 12/2026 haben keins: Österreich. */
+  country?: string | null;
   price_text: string | null;
   ticket_url: string | null;
   image_url: string | null;
@@ -88,9 +91,17 @@ export function buildEventRow(
 
   // Bundesland: Angabe des Inserenten schlägt die PLZ-Ableitung, weil er
   // seinen Veranstaltungsort kennt. Fehlt sie, springt die PLZ ein.
+  // Das Land kommt vom Inserat, nicht von der Seite: freigegeben wird im
+  // Admin von lasstreffen.at, auch für Inserate von lasstreffen.de. Bis
+  // 12.12.2026 stand hier fest 'AT', ein deutsches Inserat wäre als
+  // österreichisches Event entstanden und auf keiner Seite erschienen.
+  const country = submission.country === 'DE' ? 'DE' : 'AT';
   const bundesland =
     submission.bundesland ??
-    (submission.postal_code ? getBundeslandFromPLZ(submission.postal_code) : null);
+    (country === 'AT' && submission.postal_code ? getBundeslandFromPLZ(submission.postal_code) : null);
+  // `events.bundesland` und `events.district` führen nur österreichische
+  // Werte; das deutsche Land steht in der Ortsentscheidung und in region_id.
+  const atColumns = writesAustrianRegionColumns(country);
 
   const latitude = options.latitude ?? null;
   const longitude = options.longitude ?? null;
@@ -111,7 +122,7 @@ export function buildEventRow(
     address,
     postal_code: submission.postal_code,
     bundesland,
-    country: 'AT',
+    country,
     category: submission.category,
     latitude,
     longitude,
@@ -134,7 +145,7 @@ export function buildEventRow(
     postal_code: submission.postal_code,
     city: submission.city ?? null,
     bundesland,
-    country: 'AT',
+    country,
     latitude,
     longitude,
     coords_precision: latitude != null ? (options.coords_precision ?? 'unknown') : null,
@@ -154,9 +165,9 @@ export function buildEventRow(
     location_name: submission.location_name,
     address,
     postal_code: submission.postal_code,
-    district: districtForLocation(decision.gemeinde, submission.postal_code, bundesland),
-    bundesland,
-    country: 'AT',
+    district: atColumns ? districtForLocation(decision.gemeinde, submission.postal_code, bundesland) : null,
+    bundesland: atColumns ? bundesland : null,
+    country,
     latitude: decision.latitude,
     longitude: decision.longitude,
     geocoding_confidence: decision.geocoding_confidence,
@@ -165,7 +176,7 @@ export function buildEventRow(
     address_raw: address,
     postal_code_raw: submission.postal_code,
     city_raw: submission.city ?? null,
-    country_raw: 'AT',
+    country_raw: country,
     latitude_raw: latitude,
     longitude_raw: longitude,
     coords_precision_raw: latitude != null ? (options.coords_precision ?? 'unknown') : null,

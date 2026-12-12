@@ -138,3 +138,41 @@ describe('buildEventRow', () => {
     expect(row.category).toBe('Sonstiges');
   });
 });
+
+describe('buildEventRow für ein Inserat von lasstreffen.de', () => {
+  const koeln = () => submission({
+    country: 'DE',
+    location_name: 'Stadthalle Köln',
+    address: 'Jan-Wellem-Straße 2',
+    postal_code: '51065',
+    city: 'Köln',
+    bundesland: 'nordrhein-westfalen',
+  });
+
+  it('legt ein deutsches Event an, kein österreichisches', () => {
+    const row = buildEventRow(koeln(), { latitude: 50.9628, longitude: 7.0064, coords_precision: 'address', now: NOW });
+    expect(row.country).toBe('DE');
+    expect(row.country_raw).toBe('DE');
+    expect(row.region_id).toBe('nordrhein-westfalen');
+    expect(row.latitude).toBeCloseTo(50.9628, 3);
+  });
+
+  it('lässt bundesland und district leer: die Spalten führen nur österreichische Werte', () => {
+    const row = buildEventRow(koeln(), { latitude: 50.9628, longitude: 7.0064, coords_precision: 'address', now: NOW });
+    expect(row.bundesland).toBeNull();
+    expect(row.district).toBeNull();
+  });
+
+  it('leitet aus einer deutschen PLZ kein österreichisches Bundesland ab', () => {
+    // getBundeslandFromPLZ liest die erste Ziffer: 1xxxx wäre "wien".
+    const row = buildEventRow(submission({ country: 'DE', postal_code: '10178', city: 'Berlin', bundesland: null }), { now: NOW });
+    expect(row.bundesland).toBeNull();
+    expect(row.country).toBe('DE');
+  });
+
+  it('bleibt ohne Land österreichisch (Zeilen vor der Spalte)', () => {
+    const row = buildEventRow(submission(), { now: NOW });
+    expect(row.country).toBe('AT');
+    expect(row.bundesland).toBe('burgenland');
+  });
+});

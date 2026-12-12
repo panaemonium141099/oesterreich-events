@@ -76,6 +76,14 @@ describe('lasstreffen.de startet mit dem Kern', () => {
     for (const f of aus) for (const p of FEATURE_PATHS[f]) expect([p, isPathEnabled(p, DE)]).toEqual([p, false]);
   });
 
+  it('lasstreffen.de nimmt das kostenlose Inserat an, verkauft aber keine Pakete', () => {
+    expect(isPathEnabled('/event-inserieren', DE)).toBe(true);
+    expect(isPathEnabled('/api/events/inserat', DE)).toBe(true);
+    expect(isPathEnabled('/fuer-firmen', DE)).toBe(false);
+    expect(isPathEnabled('/api/checkout/boost', DE)).toBe(false);
+    expect(isPathEnabled('/widget/bayern', DE)).toBe(false);
+  });
+
   it('kein /en', () => {
     expect(isPathEnabled('/en', DE)).toBe(false);
     expect(isPathEnabled('/en/entdecken', DE)).toBe(false);

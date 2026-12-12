@@ -25,6 +25,9 @@ import { notifyOperator } from '@/lib/notify-operator';
 import { validateSubmission } from '@/lib/inserate/submission';
 import { escapeHtml } from '@/lib/utils/escape-html';
 import { DE_LOCALE } from '@/lib/site/intl';
+import { getSite } from '@/lib/site';
+import { SITE_COUNTRY } from '@/lib/site-country';
+import { SITES } from '@/lib/site/sites';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,7 +65,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const validated = validateSubmission(body);
+  const validated = validateSubmission(body, new Date(), SITE_COUNTRY);
   if (!validated.ok) {
     return NextResponse.json(
       { error: validated.error, field: validated.field },
@@ -99,6 +102,7 @@ export async function POST(request: NextRequest) {
       timeStyle: submission.is_all_day ? undefined : 'short',
     });
     const rows: Array<[string, string | null]> = [
+      ['Seite', getSite().domain],
       ['Titel', submission.title],
       ['Beginn', startLocal],
       ['Ort', submission.location_name],
@@ -120,7 +124,7 @@ export async function POST(request: NextRequest) {
           )
           .join('')}
       </table>
-      <p><a href="https://lasstreffen.at/admin/inserate">Im Admin prüfen und freigeben →</a></p>
+      <p><a href="${SITES.AT.url}/admin/inserate">Im Admin prüfen und freigeben →</a></p>
       <hr>
       <p style="color:#888;font-size:12px">Inserat ${data.id}</p>
     `;

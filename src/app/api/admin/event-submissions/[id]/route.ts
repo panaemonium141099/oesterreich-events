@@ -34,10 +34,23 @@ import { extractEdits, resolveSubmissionCoordinates } from '@/lib/inserate/revie
 import { buildEventUrlV2 } from '@/lib/utils/slugify';
 import { sendGenericEmail } from '@/lib/email';
 import { escapeHtml } from '@/lib/utils/escape-html';
+import { getSite } from '@/lib/site';
+import { SITES } from '@/lib/site/sites';
 
 export const dynamic = 'force-dynamic';
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://lasstreffen.at';
+/**
+ * Seite des Inserats: freigegeben wird im Admin von lasstreffen.at, das
+ * Event eines Inserats von lasstreffen.de steht aber dort. Link und Gruß der
+ * Mail an den Inserenten nennen deshalb die Seite des Inserats; nur für die
+ * eigene Seite gilt eine gesetzte Adresse (lokal etwa http://localhost:3000).
+ */
+function siteOfSubmission(country: string | null | undefined): { url: string; brand: string; own: boolean } {
+  const site = country === 'DE' ? SITES.DE : SITES.AT;
+  const own = site.country === getSite().country;
+  const configured = own ? process.env.NEXT_PUBLIC_SITE_URL : null;
+  return { url: (configured || site.url).replace(/\/+$/, ''), brand: site.brand, own };
+}
 
 function getServiceClient() {
   return createClient(
@@ -143,7 +156,7 @@ export async function PATCH(
         nicht veröffentlichen.</p>
         ${note ? `<p><strong>Grund:</strong> ${escapeHtml(note)}</p>` : ''}
         <p>Wenn du meinst, dass das ein Irrtum ist, antworte einfach auf diese Nachricht.</p>
-        <p>Viele Grüße<br>LassTreffen.at</p>
+        <p>Viele Grüße<br>${escapeHtml(siteOfSubmission(submission.country).brand)}</p>
       `,
     });
 
@@ -230,17 +243,21 @@ export async function PATCH(
     );
   }
 
-  const eventUrl = `${SITE_URL}${buildEventUrlV2(createdEvent)}`;
+  // Die sprechende Adresse baut jede Seite mit ihren eigenen Ortsdaten (PLZ
+  // mit vier oder fünf Stellen): für ein Event der anderen Seite gilt die
+  // Adresse über die ID, die dort auf die sprechende weiterleitet.
+  const site = siteOfSubmission(merged.country);
+  const eventUrl = site.own ? `${site.url}${buildEventUrlV2(createdEvent)}` : `${site.url}/events/${createdEvent.id}`;
 
   await notifySubmitter(submission.email, {
     subject: `Dein Event "${submission.title}" ist online`,
     html: `
       <p>Hallo ${escapeHtml(submission.contact_name)},</p>
       <p>dein Event <strong>${escapeHtml(submission.title)}</strong> ist ab sofort
-      auf LassTreffen.at zu finden:</p>
+      auf ${escapeHtml(site.brand)} zu finden:</p>
       <p><a href="${escapeHtml(eventUrl)}">${escapeHtml(eventUrl)}</a></p>
       ${note ? `<p><strong>Anmerkung:</strong> ${escapeHtml(note)}</p>` : ''}
-      <p>Viele Grüße<br>LassTreffen.at</p>
+      <p>Viele Grüße<br>${escapeHtml(site.brand)}</p>
     `,
   });
 

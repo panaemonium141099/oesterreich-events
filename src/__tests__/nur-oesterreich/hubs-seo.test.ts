@@ -166,11 +166,15 @@ describe('Startseite: alle Sektionen nur AT', () => {
     expect(data.weekend).toEqual([]);
     expect(data.artistsLive).toEqual([]);
 
-    // tipSharp, tip, season, program, pins, weekendSharp, weekend, dorffesteSharp, dorffeste, artists
-    expect(eventChains()).toHaveLength(10);
+    // tipSharp, tip, season, program, pins, weekendSharp, weekend, dorffesteSharp, dorffeste
+    expect(eventChains()).toHaveLength(9);
     for (const chain of eventChains()) {
       expect(eqArgs(chain)).toContainEqual(['country', SITE_COUNTRY]);
     }
+    // Künstler: die Abfrage geht von event_artists aus (von events aus lief
+    // sie für Deutschland in die Zeitgrenze), das Land filtert sie am Event.
+    const artists = state.chains.find((c) => c.table === 'event_artists')!;
+    expect(eqArgs(artists)).toContainEqual(['event.country', SITE_COUNTRY]);
     // Erster Import der Datenschicht lädt die 64 Blogposts mit; unter Suite-Last > 5 s.
   }, 20_000);
 

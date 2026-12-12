@@ -7,7 +7,22 @@
     },
     "Season": {
       "herbst": {
-        "kicker": "Herbst in Deutschland"
+        "kicker": "Herbst in Deutschland",
+        "title": "Federweißer, Kirmes & Weinfest"
+      },
+      "advent": {
+        "title": "Glühwein, Lichter & Weihnachtsmarkt",
+        "more": "Alle Weihnachtsmärkte"
+      },
+      "winter": {
+        "title": "Piste, Bälle & Winterfeste"
+      },
+      "fasching": {
+        "kicker": "Karneval und Fasching",
+        "title": "Karneval, Fasching & Bälle"
+      },
+      "sommer": {
+        "title": "Sommerfest, Kirmes & Open Air"
       },
       "weatherVienna": "in Berlin"
     },

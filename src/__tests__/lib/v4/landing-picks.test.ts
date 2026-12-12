@@ -3,6 +3,7 @@ import type { Event } from '@/types/events';
 import type { FestivalPost } from '@/content/blog/types';
 import {
   festivalActs,
+  groupArtistRows,
   pickActivities,
   pickArtistsLive,
   pickDorffeste,
@@ -206,6 +207,29 @@ describe('pickDorffeste', () => {
     });
     expect(sel.tip?.event.id).toBe('T');
     expect(sel.season).toEqual([]);
+  });
+});
+
+describe('groupArtistRows', () => {
+  const row = (artistId: string, eventId: string) => ({
+    artist_id: artistId, artist_name: `Act ${artistId}`, artist_image: null, evo_link: null, event: ev(eventId),
+  });
+
+  it('fasst die Künstler eines Events zusammen und behält die Reihenfolge der Abfrage', () => {
+    const out = groupArtistRows([row('a', 'e1'), row('b', 'e2'), row('c', 'e1')], 10);
+    expect(out.map(r => r.event.id)).toEqual(['e1', 'e2']);
+    expect(out[0].artists.map(a => a.artist_id)).toEqual(['a', 'c']);
+  });
+
+  it('nimmt höchstens maxEvents Events, weitere Künstler der gewählten bleiben', () => {
+    const out = groupArtistRows([row('a', 'e1'), row('b', 'e2'), row('c', 'e3'), row('d', 'e1')], 2);
+    expect(out.map(r => r.event.id)).toEqual(['e1', 'e2']);
+    expect(out[0].artists.map(a => a.artist_id)).toEqual(['a', 'd']);
+  });
+
+  it('liest das Event auch als Liste und überspringt Zeilen ohne Event', () => {
+    const out = groupArtistRows([{ ...row('a', 'e1'), event: [ev('e1')] }, { ...row('b', 'e2'), event: null }], 10);
+    expect(out.map(r => r.event.id)).toEqual(['e1']);
   });
 });
 

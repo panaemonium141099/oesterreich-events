@@ -1,13 +1,19 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { EventSubmissionForm } from '@/components/Events/EventSubmissionForm';
+import { getSite } from '@/lib/site';
+import { hasFeature } from '@/lib/site/features';
+
+// Themenseiten führt nicht jede Seite (lasstreffen.de hat keine).
+const HAS_THEMES = hasFeature('themes');
 
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: 'Event inserieren und kostenlos eintragen | LassTreffen.at',
+  // `absolute`: die Vorlage des Layouts hängt die Marke sonst ein zweites Mal an.
+  title: { absolute: `Event inserieren und kostenlos eintragen | ${getSite().brand}` },
   description:
-    'Trag deine Veranstaltung kostenlos auf LassTreffen.at ein. Ob Konzert, Fest, Markt oder Vereinsabend: Wir prüfen jedes Inserat von Hand und veröffentlichen es auf der Karte, den Themenseiten und in der Suche.',
+    `Trag deine Veranstaltung kostenlos auf ${getSite().brand} ein. Ob Konzert, Fest, Markt oder Vereinsabend: Wir prüfen jedes Inserat von Hand und veröffentlichen es auf der Karte, ${HAS_THEMES ? 'den Themenseiten' : 'den Ortsseiten'} und in der Suche.`,
   alternates: { canonical: '/event-inserieren' },
 };
 
@@ -34,13 +40,17 @@ export default function EventInserierenPage() {
         </p>
         <p className="text-white/35 text-sm leading-relaxed mb-10">
           Nach dem Absenden prüfen wir die Angaben von Hand. Passt alles, erscheint
-          dein Event auf der Karte, auf den Themenseiten und Ortsseiten sowie in der
-          Suche. Den Link dazu schicken wir dir zu. Für laufend synchronisierte
-          Events und hervorgehobene Platzierungen gibt es{' '}
-          <Link href="/fuer-firmen" className="underline hover:text-white/60 transition-colors">
-            Pakete für Veranstalter
-          </Link>
-          .
+          dein Event auf der Karte, {HAS_THEMES ? 'auf den Themenseiten und Ortsseiten' : 'auf den Ortsseiten'} sowie in der
+          Suche. Den Link dazu schicken wir dir zu.
+          {hasFeature('business') && (
+            <>
+              {' '}Für laufend synchronisierte Events und hervorgehobene Platzierungen gibt es{' '}
+              <Link href="/fuer-firmen" className="underline hover:text-white/60 transition-colors">
+                Pakete für Veranstalter
+              </Link>
+              .
+            </>
+          )}
         </p>
 
         <EventSubmissionForm />

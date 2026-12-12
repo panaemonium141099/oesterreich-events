@@ -21,6 +21,7 @@ import { priceBadge } from '@/lib/v4/price-badge';
 import type { LandingTip } from '@/lib/v4/landing-picks';
 import type { Event } from '@/types/events';
 import { DE_LOCALE } from '@/lib/site/intl';
+import { hasFeature } from '@/lib/site/features';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -44,7 +45,9 @@ export function TipOfDay({ tip, className }: { tip: LandingTip; className?: stri
   const sponsored = tip.kind === 'sponsored';
   const when = formatEventDate(ev, intl, { weekday: 'short', day: 'numeric', month: 'short' }).label;
   const place = (sponsored ? tip.sponsorName : null) ?? ev.location_name ?? null;
-  const showBook = !sponsored;
+  // Der Buchungsplatz gehört zu den Veranstalter-Paketen: ohne die Säule
+  // führte der Link ins Leere (lasstreffen.de bis 12.12.2026).
+  const showBook = !sponsored && hasFeature('business');
 
   return (
     <article
