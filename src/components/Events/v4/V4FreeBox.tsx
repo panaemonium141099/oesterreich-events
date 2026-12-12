@@ -11,6 +11,10 @@ import { useTranslations } from 'next-intl';
 import { V4Badge } from './V4Badge';
 import { V4PriceBlock } from './V4PriceBlock';
 import { V4SaveButton } from './V4SaveButton';
+import { hasFeature } from '@/lib/site/features';
+
+// „Abend planen“ gehört zu den Plänen (Säule social); ohne sie bleibt Merken.
+const CAN_PLAN = hasFeature('social');
 
 interface V4FreeBoxProps {
   /** Required for the Merken-toggle to write into saved_events. */
@@ -50,7 +54,7 @@ export function V4FreeBox({ eventId, onPlanClick, mapsUrl, locationApprox, price
 
         <V4PriceBlock priceText={priceText} priceMin={priceMin} priceMax={priceMax} priceTier="gratis"/>
 
-        {onPlanClick ? (
+        {!CAN_PLAN ? null : onPlanClick ? (
           <button
             type="button"
             onClick={onPlanClick}

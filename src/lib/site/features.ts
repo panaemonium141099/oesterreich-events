@@ -29,11 +29,15 @@ export const FEATURE_PATHS: Record<SiteFeature, readonly string[]> = {
   // (lasstreffen.de nimmt Inserate an, verkauft aber noch nichts).
   inserat: ['/event-inserieren', '/api/events/inserat'],
   account: [
-    '/auth', '/profile', '/settings', '/saved', '/gemerkt', '/notifications', '/calendar', '/join',
+    '/auth', '/profile', '/settings', '/gemerkt', '/notifications',
     '/api/auth', '/api/me', '/api/saved-events', '/api/notifications', '/api/push',
   ],
+  // /saved ist der Arbeitsbereich der Pläne (liest /api/plans), /calendar der
+  // Kalender mit den Freigaben von Freunden, /join der Einladungslink einer
+  // Gruppe: alle drei gehören zu den Social-Funktionen,
+  // nicht zum Konto (lasstreffen.de hat Konten ohne Pläne und Gruppen).
   social: [
-    '/feed', '/friends', '/groups', '/messages', '/memories', '/plan', '/plans',
+    '/feed', '/friends', '/groups', '/messages', '/memories', '/plan', '/plans', '/saved', '/join', '/calendar',
     '/api/comments', '/api/plans',
   ],
   newsletter: ['/api/newsletter', '/api/event-reminder'],

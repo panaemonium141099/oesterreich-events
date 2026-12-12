@@ -17,6 +17,7 @@ import path from 'node:path';
 import { NextRequest } from 'next/server';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { SITE_COUNTRY } from '@/lib/site-country';
+import { SITES } from '@/lib/site';
 
 vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://test.supabase.co');
 vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
@@ -32,7 +33,7 @@ const state = vi.hoisted(() => ({
   inserts: [] as { table: string; row: Record<string, unknown> }[],
   digestEvents: [] as { title: string }[][],
   genericMails: [] as { to: string; subject: string }[],
-  artistMails: [] as { to: string; eventTitle: string }[],
+  artistMails: [] as { to: string; eventTitle: string; eventPageUrl: string; unsubscribeUrl: string }[],
 }));
 
 // ── In-Memory-PostgREST ─────────────────────────────────────────────
@@ -208,7 +209,7 @@ vi.mock('@/lib/email', () => ({
     return { success: true };
   }),
   sendArtistReminderEmail: vi.fn(async (to: string, data: { eventTitle: string }) => {
-    state.artistMails.push({ to, eventTitle: data.eventTitle });
+    state.artistMails.push({ to, eventTitle: data.eventTitle, eventPageUrl: data.eventPageUrl, unsubscribeUrl: data.unsubscribeUrl });
     return 'sent';
   }),
   generateUnsubscribeToken: vi.fn(async () => 'tok'),
@@ -332,7 +333,7 @@ describe('Cron newsletter-weekly', () => {
 // ── Erinnerungen ────────────────────────────────────────────────────
 
 describe('Cron send-reminders', () => {
-  it('erinnert an gemerkte, gematchte und anonym abonnierte Events nur in Österreich', async () => {
+  it('erinnert an gemerkte Events jeder Seite mit Konten, an gematchte und anonym abonnierte nur in Österreich', async () => {
     const twoDays = new Date();
     twoDays.setUTCHours(0, 0, 0, 0);
     twoDays.setUTCDate(twoDays.getUTCDate() + 2);
@@ -344,10 +345,12 @@ describe('Cron send-reminders', () => {
       ev({ id: 'de-7', country: 'DE', title: 'Konzert München', start_date: inSeven }),
       ev({ id: 'at-2', country: 'AT', title: 'Markt Graz', start_date: twoDays.toISOString() }),
       ev({ id: 'de-2', country: 'DE', title: 'Markt Passau', start_date: twoDays.toISOString() }),
+      ev({ id: 'ch-7', country: 'CH', title: 'Konzert Zürich', start_date: inSeven }),
     ];
     state.tables.saved_events = [
       { user_id: 'u1', event_id: 'at-7' },
       { user_id: 'u1', event_id: 'de-7' },
+      { user_id: 'u1', event_id: 'ch-7' },
     ];
     state.tables.artist_event_notifications = [
       { user_id: 'u2', event_id: 'at-7', artist_name: 'Hans Zimmer' },
@@ -373,9 +376,15 @@ describe('Cron send-reminders', () => {
 
     const notified = state.inserts.filter((i) => i.table === 'notifications').map((i) => i.row.event_id);
     expect(notified.length).toBeGreaterThan(0);
-    expect(new Set(notified)).toEqual(new Set(['at-7']));
+    // Gemerkt: AT und DE (lasstreffen.de hat Konten), CH nie. Gematcht (u2): nur AT.
+    expect(new Set(notified)).toEqual(new Set(['at-7', 'de-7']));
+    expect(notified.filter((id) => id === 'de-7')).toHaveLength(1);
 
-    expect(state.artistMails.map((m) => m.eventTitle)).toEqual(['Konzert Wien', 'Konzert Wien']);
+    expect(state.artistMails.map((m) => m.eventTitle).sort()).toEqual(['Konzert München', 'Konzert Wien', 'Konzert Wien']);
+    // Das deutsche Event verlinkt auf lasstreffen.de, über die ID.
+    const deMail = state.artistMails.find((m) => m.eventTitle === 'Konzert München')!;
+    expect(deMail.eventPageUrl).toBe(`${SITES.DE.url}/events/de-7`);
+    expect(deMail.unsubscribeUrl.startsWith(`${SITES.DE.url}/`)).toBe(true);
 
     expect(state.genericMails.map((m) => m.subject)).toEqual(['In 2 Tagen: Markt Graz']);
   });
@@ -548,7 +557,12 @@ describe.each([
   it("filtert jede eingebettete events-Abfrage mit .eq('events.country', SITE_COUNTRY)", () => {
     for (const table of EMBED_TABLES) {
       for (const chain of embedded(src, table)) {
-        expect(chain).toContain(".eq('events.country', SITE_COUNTRY)");
+        // Einzige Ausnahme: Erinnerungen an gemerkte Events gehen an jede
+        // Seite mit Konten (Liste aus SITES, nie CH).
+        const ok = chain.includes(".eq('events.country', SITE_COUNTRY)") ||
+          (file.endsWith('send-reminders/route.ts') && table === 'saved_events' &&
+            chain.includes(".in('events.country', SAVED_REMINDER_COUNTRIES)"));
+        expect([chain.slice(0, 60), ok]).toEqual([chain.slice(0, 60), true]);
       }
     }
   });

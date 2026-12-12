@@ -287,7 +287,20 @@ node / next.js
   (`event_submissions.country`); freigegeben wird im Admin von .at, der
   deshalb nach dem Land des Inserats rechnet, nie nach `SITE_COUNTRY`
   (`src/lib/inserate/approve.ts`: Event-Land, PLZ-Länge, Koordinatensuche,
-  Link und Gruß der Mail). Jede Änderung muss für .at wertgleich
+  Link und Gruß der Mail). Seit 12.12.2026 hat .de auch Konten (fn-32: Anmelden, Merken,
+  Künstlern folgen, Erinnerungen), ohne Pläne, Gruppen, Kalender und
+  Newsletter: `/saved`, `/calendar`, `/join` zählen zur Säule `social`.
+  Oberflächen fragen die Matrix, bevor sie in eine andere Säule führen
+  (`hasFeature('social')` an jedem „Abend planen“, `hasFeature('newsletter')`
+  am E-Mail-Formular; Wächter in `site-features.test.ts`). Ein Auth-Server
+  für beide Seiten: `ADDITIONAL_REDIRECT_URLS` in `/opt/supabase/.env` führt
+  beide Domains und die Vorschau; auf der Vorschau kehrt die Anmeldung
+  dorthin zurück (`previewHosts`). `profiles.country` trägt die Seite des
+  Kontos (Registrierung gibt es mit), `lifecycle-emails` lässt Konten der
+  anderen Seite aus, `send-reminders` (läuft nur im AT-Container) erinnert
+  an gemerkte Events beider Länder und verlinkt je Land. Fotos der 16
+  Länder in `public/images/regions/`, Nachweis in
+  `src/content/image-credits.json` (`country: 'DE'`). Jede Änderung muss für .at wertgleich
   bleiben: `npx tsx src/scripts/seo-vergleich.ts --base https://lasstreffen.at
   --save/--compare` vor und nach dem Deploy. `tests.yml` lässt die
   Site-Wächter zusätzlich mit `SITE_COUNTRY=DE` laufen. Regionen: AT filtert

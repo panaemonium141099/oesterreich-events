@@ -35,6 +35,7 @@ export interface Profile {
 
 // Import from shared utility and re-export for backwards compatibility
 import { isProfileComplete } from '@/lib/utils/profile';
+import { getSite } from '@/lib/site';
 export { isProfileComplete };
 
 /**
@@ -73,6 +74,7 @@ interface AuthContextType {
     phone?: string;
     agb_accepted_at?: string;
     newsletter_opt_in?: boolean;
+    country?: string;
   }) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -84,7 +86,14 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 /** Canonical site origin — avoids www/non-www cookie mismatch in OAuth PKCE flow */
-const SITE_ORIGIN = process.env.NEXT_PUBLIC_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : '');
+const CONFIGURED_ORIGIN = process.env.NEXT_PUBLIC_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : '');
+// Auf einer Vorschau-Adresse der Seite (lasstreffen.de vor dem Umzug der
+// Domain) kehrt die Anmeldung dorthin zurück: Sitzung und PKCE-Cookie gelten
+// je Adresse, ein Rücksprung auf die Hauptdomain käme ohne beides an.
+const SITE_ORIGIN =
+  typeof window !== 'undefined' && getSite().previewHosts.includes(window.location.hostname)
+    ? window.location.origin
+    : CONFIGURED_ORIGIN;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -250,7 +259,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUpWithEmail = async (
     email: string,
     password: string,
-    metadata: { first_name: string; last_name: string; birth_date: string; phone?: string; agb_accepted_at?: string; newsletter_opt_in?: boolean }
+    metadata: { first_name: string; last_name: string; birth_date: string; phone?: string; agb_accepted_at?: string; newsletter_opt_in?: boolean; country?: string }
   ) => {
     const { error } = await supabase.auth.signUp({
       email,

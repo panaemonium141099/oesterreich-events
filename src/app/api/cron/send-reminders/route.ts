@@ -25,6 +25,20 @@ import { reminderToken, reminderMailHtml } from '@/lib/event-reminder';
 import { EVENT_TZ } from '@/lib/utils/event-time';
 import { SITE_COUNTRY } from '@/lib/site-country';
 import { DE_LOCALE } from '@/lib/site/intl';
+import { SITES } from '@/lib/site';
+
+/**
+ * Länder, deren gemerkte Events eine Erinnerung bekommen: jede Seite mit
+ * Konten. Der Cron läuft nur im Container von lasstreffen.at und versorgt
+ * die Konten beider Seiten (eine Datenbank, ein Auth-Server); der eindeutige
+ * Index auf `notifications` verhindert doppelte Erinnerungen.
+ */
+const SAVED_REMINDER_COUNTRIES = Object.values(SITES).filter(s => s.features.account).map(s => s.country);
+
+/** Die Seite eines Events aus einem anderen Land; null für das eigene. */
+function foreignSite(country: string | null | undefined) {
+  return country && country !== SITE_COUNTRY && country in SITES ? SITES[country as keyof typeof SITES] : null;
+}
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -75,6 +89,8 @@ interface ReminderTarget {
   postal_code: string | null;
   address: string | null;
   bundesland: string | null;
+  /** `events.country`: entscheidet, auf welche Seite Link und Mail zeigen. */
+  country: string | null;
 }
 
 interface WindowStats {
@@ -116,18 +132,19 @@ async function processWindow(
   //    the parent; publish_status is added as an AND predicate below.
   // publish_status ist seit 2026-04-29 NOT NULL DEFAULT 'published' →
   // kein OR IS NULL nötig; .in() statt .or() für bessere Index-Nutzung.
-  // Nur Events der Seite: gemerkte oder gematchte DE/CH-Events (Eventim)
-  // bleiben in der Tabelle, bekommen aber keine Erinnerung mehr.
+  // Gemerkte Events: jedes Land mit einer Seite, auf der man merken kann
+  // (lasstreffen.de seit 12.12.2026). Gematchte Events weiter nur die der
+  // eigenen Seite; CH-Events (Eventim) bekommen keine Erinnerung.
   const { data: savedRows } = await supabase
     .from('saved_events')
     .select(`
       user_id, event_id,
-      events!inner (id, title, start_date, location_name, ticket_url, image_url, publish_status, slug, postal_code, address, bundesland)
+      events!inner (id, title, start_date, location_name, ticket_url, image_url, publish_status, slug, postal_code, address, bundesland, country)
     `)
     .gte('events.start_date', windowStart)
     .lt('events.start_date', windowEnd)
     .in('events.publish_status', ['published', 'published_low_confidence'])
-    .eq('events.country', SITE_COUNTRY);
+    .in('events.country', SAVED_REMINDER_COUNTRIES);
 
   // 2. Find artist-matched events in the window (same filter).
   const { data: matchedRows } = await supabase
@@ -163,6 +180,7 @@ async function processWindow(
         postal_code: event.postal_code ?? null,
         address: event.address ?? null,
         bundesland: event.bundesland ?? null,
+        country: event.country ?? null,
       });
     }
   }
@@ -190,6 +208,7 @@ async function processWindow(
         postal_code: event.postal_code ?? null,
         address: event.address ?? null,
         bundesland: event.bundesland ?? null,
+        country: SITE_COUNTRY,
       });
     }
   }
@@ -230,7 +249,12 @@ async function processWindow(
     // Canonical event URL — uses slug + plz-ort + date so the notification
     // click does a clean client-side navigation instead of triggering a
     // 308 in the RSC fetch. See ReminderTarget interface for context.
-    const eventCanonicalPath = buildEventUrlV2({
+    // Event einer anderen Seite: deren Adresse, Pfad über die ID. Den
+    // kanonischen Pfad kennt nur die Seite selbst (Ortsdaten je Land); sie
+    // leitet von /events/<id> dorthin weiter.
+    const other = foreignSite(target.country);
+    const siteUrl = other ? other.url : baseUrl;
+    const eventCanonicalPath = other ? `/events/${target.event_id}` : buildEventUrlV2({
       id: target.event_id,
       slug: target.slug,
       start_date: target.event_date,
@@ -281,11 +305,11 @@ async function processWindow(
             eventTitle: target.event_title,
             eventDate: formatDateDE(target.event_date),
             venueName: null,
-            location: target.location_name || 'Österreich',
+            location: target.location_name || (other ? other.countryName.de : 'Österreich'),
             ticketUrl: target.ticket_url,
-            eventPageUrl: `${baseUrl}${eventCanonicalPath}`,
-            unsubscribeUrl: `${baseUrl}/api/notifications/unsubscribe?user_id=${target.user_id}&token=${token}`,
-            preferencesUrl: `${baseUrl}/settings`,
+            eventPageUrl: `${siteUrl}${eventCanonicalPath}`,
+            unsubscribeUrl: `${siteUrl}/api/notifications/unsubscribe?user_id=${target.user_id}&token=${token}`,
+            preferencesUrl: `${siteUrl}/settings`,
             daysUntil: daysAhead,
           };
 

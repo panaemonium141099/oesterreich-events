@@ -63,6 +63,19 @@ export interface SiteConfig {
    * aus dem Hub-Verzeichnis (lasstreffen.at: Wien und die fünf Stadt-Hubs).
    */
   cityChips: readonly { name: string; href: string }[] | null;
+  /**
+   * Weitere Adressen, unter denen diese Seite erreichbar ist (Vorschau vor dem
+   * Umzug der Domain). Anmeldung und Bestätigungslinks kehren dorthin zurück,
+   * wenn der Besucher von dort kommt, statt auf die Hauptdomain.
+   */
+  previewHosts: readonly string[];
+  /**
+   * Spotify verbinden im Profil. Die Spotify-App vergleicht die Rücksprung-
+   * Adresse buchstabengenau; an, sobald die Adresse der Seite dort eingetragen ist.
+   */
+  spotifyConnect: boolean;
+  /** Vorwahl des Landes und eine Beispielnummer für Telefonfelder (E.164). */
+  phone: { prefix: string; example: string };
   /** Welche Säulen die Seite ausspielt (Pfade in features.ts). */
   features: Record<SiteFeature, boolean>;
 }
@@ -84,6 +97,9 @@ export const SITES: Record<SiteCountry, SiteConfig> = {
     cityChips: null,
     weatherPlace: { name: 'Wien', lat: 48.21, lng: 16.37 },
     landingDorffesteDays: 30,
+    previewHosts: [],
+    spotifyConnect: true,
+    phone: { prefix: '+43', example: '+436641234567' },
     features: ALL_ON,
   },
   DE: {
@@ -120,13 +136,18 @@ export const SITES: Record<SiteCountry, SiteConfig> = {
     // 30 Tage wie in Österreich liefen in die Zeitgrenze (3,07 s über
     // 177.613 kommende Events, 14.11.2026).
     landingDorffesteDays: 10,
-    // Start mit dem Kern, dazu Künstler und das kostenlose Inserat (seit
-    // 12.12.2026). Die übrigen Säulen führen nur österreichische Inhalte
-    // (Blog, Festivals, Aktivitäten, Studenten, Themen, Venues) oder warten
-    // auf eine Entscheidung (Login, bezahlte Veranstalter-Pakete).
+    previewHosts: ['deutschland.lasstreffen.at'],
+    spotifyConnect: false,
+    phone: { prefix: '+49', example: '+4915112345678' },
+    // Start mit dem Kern, dazu Künstler, das kostenlose Inserat und Konten
+    // (Anmelden, Merken, Künstlern folgen; seit 12.12.2026). Die übrigen
+    // Säulen führen nur österreichische Inhalte (Blog, Festivals,
+    // Aktivitäten, Studenten, Themen, Venues), sind eingefroren (Pläne,
+    // Gruppen, Feed) oder warten auf eine Entscheidung (bezahlte Pakete,
+    // Newsletter).
     features: {
       blog: false, festivals: false, activities: false, artists: true, students: false,
-      themes: false, venues: false, heatmap: false, business: false, inserat: true, account: false,
+      themes: false, venues: false, heatmap: false, business: false, inserat: true, account: true,
       social: false, newsletter: false, admin: false, llms: false,
     },
   },

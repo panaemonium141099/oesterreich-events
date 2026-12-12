@@ -14,6 +14,10 @@ import { useTranslations } from 'next-intl';
 import type { V4EventState } from '@/lib/v4/derive-event-state';
 import { V4Badge } from './V4Badge';
 import { V4SaveButton } from './V4SaveButton';
+import { hasFeature } from '@/lib/site/features';
+
+// „Abend planen“ gehört zu den Plänen (Säule social); ohne sie bleibt Merken.
+const CAN_PLAN = hasFeature('social');
 
 interface V4MobileStickyBarProps {
   state: V4EventState;
@@ -78,7 +82,7 @@ export function V4MobileStickyBar({ state, eventId, provider, priceFrom, ticketU
         <>
           <V4Badge kind="free">{t('badgeFree')}</V4Badge>
           <div className="flex-1"/>
-          {onPlanClick ? (
+          {!CAN_PLAN ? (eventId ? <V4SaveButton eventId={eventId}/> : null) : onPlanClick ? (
             <button type="button" onClick={onPlanClick} data-track="plan_started_mobile" className="press-haptic px-5 py-3 rounded-full bg-[var(--v4-go)] text-[#062417] text-sm font-semibold">{t('planEvening')}</button>
           ) : (
             <a href="/saved" data-track="plan_started_mobile" className="press-haptic px-5 py-3 rounded-full bg-[var(--v4-go)] text-[#062417] text-sm font-semibold">{t('planEvening')}</a>
@@ -88,7 +92,7 @@ export function V4MobileStickyBar({ state, eventId, provider, priceFrom, ticketU
         <>
           <V4Badge kind="doorsale">{priceAtDoor ? t('badgeDoorsaleWithPrice', { price: priceAtDoor }) : t('badgeDoorsale')}</V4Badge>
           <div className="flex-1"/>
-          {onPlanClick ? (
+          {!CAN_PLAN ? (eventId ? <V4SaveButton eventId={eventId}/> : null) : onPlanClick ? (
             <button type="button" onClick={onPlanClick} data-track="plan_started_mobile" className="press-haptic px-5 py-3 rounded-full bg-[var(--v4-ink)] text-[#0a0a0c] text-sm font-semibold">{t('planEvening')}</button>
           ) : (
             <a href="/saved" data-track="plan_started_mobile" className="press-haptic px-5 py-3 rounded-full bg-[var(--v4-ink)] text-[#0a0a0c] text-sm font-semibold">{t('planEvening')}</a>

@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { AuthProvider } from '@/lib/supabase/auth-context';
+import { getSite } from '@/lib/site';
 
 /**
  * fn-15.5 round-5 (codex): the root layout no longer mounts
@@ -55,7 +56,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         style={{ animationDelay: '0.05s', animationFillMode: 'forwards' }}
       >
         <p className="text-xs tracking-[0.3em] uppercase text-white/40 font-medium">
-          LassTreffen.at
+          {getSite().brand}
         </p>
         <div className="w-8 h-px bg-white/20 mx-auto mt-3" />
       </div>

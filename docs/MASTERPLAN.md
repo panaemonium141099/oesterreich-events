@@ -790,9 +790,16 @@ auf den Server zeigt (Nameserver beim Registrar, Zone in Cloudflare).
   leer, weil ihre Abfrage in die Zeitgrenze lief (3,2 s); sie geht jetzt von
   `event_artists` aus (0,7 s). Bezahlte Pakete bleiben auf .de aus, bis
   Preise und Umsatzsteuer für Deutschland entschieden sind.
+- **Konten auf .de (fn-32, 12.12.2026):** Anmelden, Merken, Künstlern
+  folgen, Erinnerungen an gemerkte Events. Ohne Pläne, Gruppen, Kalender
+  und Newsletter (Social ist eingefroren, §8.6). Ein Konto gilt auf beiden
+  Seiten; der Auth-Server kennt beide Domains und die Vorschau als
+  Rücksprungziel. Fotos der 16 Länder aus Wikimedia Commons mit
+  Bildnachweis.
 - **Offen:** Domain umziehen und Search Console (braucht den Betreiber);
-  rechtliche Prüfung der Rechtsseiten für Deutschland; Login auf .de (bis
-  dahin kein Folgen von Künstlern); Eventim-Vergütung für eventim.de klären.
+  rechtliche Prüfung der Rechtsseiten für Deutschland; Eventim-Vergütung
+  für eventim.de klären. Bis zum Umzug führen Links in Mails zu deutschen
+  Events ins Leere.
 - **Platte:** 88 % nach dem zweiten Image. Am 16.11. erreichte sie 90 % und
   der ISR-Wächter erzeugte den AT-Container neu. Der Build-Cache (13,7 GB aus
   der Zeit, als der Server selbst baute) lässt sich nicht leeren. Vor

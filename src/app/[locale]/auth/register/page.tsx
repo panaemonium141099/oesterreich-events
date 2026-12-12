@@ -9,6 +9,8 @@ import { Link, useRouter } from '@/i18n/navigation';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { trackEvent } from '@/lib/analytics';
 import { isOldEnough } from '@/lib/utils/min-age';
+import { SITE_COUNTRY } from '@/lib/site-country';
+import { hasFeature } from '@/lib/site/features';
 
 type Step = 1 | 2;
 
@@ -95,6 +97,8 @@ function RegisterPage() {
       phone: phone || undefined,
       agb_accepted_at: new Date().toISOString(),
       newsletter_opt_in: newsletterOptIn,
+      // Der Profil-Trigger übernimmt das Land (ohne Angabe 'AT').
+      country: SITE_COUNTRY,
     });
 
     if (authError) {
@@ -334,6 +338,7 @@ function RegisterPage() {
               </span>
             </label>
 
+            {hasFeature('newsletter') && (
             <label className="flex items-start gap-3 cursor-pointer group">
               <input
                 type="checkbox"
@@ -345,6 +350,7 @@ function RegisterPage() {
                 {t('newsletterConsent')}
               </span>
             </label>
+            )}
           </div>
 
           {error && (

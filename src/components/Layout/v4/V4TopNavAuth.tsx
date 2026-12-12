@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
 import type { Session } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
-import { hasFeature } from '@/lib/site/features';
+import { hasFeature, isPathEnabled } from '@/lib/site/features';
 
 /**
  * V4TopNavAuth — auth-aware right-hand cluster of the v4 top nav.
@@ -195,7 +195,7 @@ export function V4TopNavAuth() {
               { href: '/gemerkt', label: 'Gespeichert' },
               { href: '/feed', label: 'Feed' },
               { href: '/groups', label: 'Meine Gruppen' },
-            ].map((it) => (
+            ].filter((it) => isPathEnabled(it.href)).map((it) => (
               <Link
                 key={it.href}
                 href={it.href}
@@ -206,7 +206,7 @@ export function V4TopNavAuth() {
                 {it.label}
               </Link>
             ))}
-            {isAdmin && (
+            {isAdmin && isPathEnabled('/admin') && (
               <Link
                 href="/admin"
                 role="menuitem"

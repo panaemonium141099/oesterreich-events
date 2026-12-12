@@ -349,6 +349,7 @@
     "eventFallback": "Event",
     "anonTitle": "Event merken",
     "anonIntro": "Mit Konto landet das Event in deinen Plänen — oder lass dich einfach per E-Mail erinnern, ganz ohne Anmeldung.",
+    "anonIntroAccount": "Mit einem Konto merkst du dir Events, und wir erinnern dich rechtzeitig.",
     "anonLogin": "Einloggen oder registrieren",
     "anonOr": "oder ohne Konto",
     "anonEmailLabel": "Per E-Mail erinnert werden",

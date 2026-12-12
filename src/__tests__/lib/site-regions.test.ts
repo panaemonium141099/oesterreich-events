@@ -92,12 +92,32 @@ describe('Regionen dieser Seite', () => {
       expect(REGION_COLUMN).toBe('region_id');
       expect(isSiteRegion('bayern')).toBe(true);
       expect(isSiteRegion('wien')).toBe(false);
-      expect(siteRegionImage('bayern')).toBe(null);
+      expect(siteRegionImage('bayern')).toBe('/images/regions/bayern.jpg');
     }
   });
 
   it('die Gesamtansicht ist nie eine Regionsseite', () => {
     expect(isSiteRegion('all')).toBe(false);
     expect(SITE_OVERVIEW.id).toBe('all');
+  });
+});
+
+describe('Regionsbilder', () => {
+  it('jedes Bundesland beider Seiten hat ein Foto und einen Bildnachweis', () => {
+    const credits = JSON.parse(readFileSync('src/content/image-credits.json', 'utf8')) as
+      { slug: string; country?: string; creator: string; license_url: string; source: string }[];
+    const need = [
+      ...BUNDESLAENDER.filter(b => bundeslandToId(b.id) === b.id).map(b => ({ id: b.id, country: 'AT' })),
+      ...DE_LAENDER.map(l => ({ id: l.id, country: 'DE' })),
+    ];
+    expect(need).toHaveLength(25);
+    for (const { id, country } of need) {
+      expect(existsSync(`public/images/regions/${id}.jpg`), id).toBe(true);
+      const c = credits.find(x => x.slug === id && (x.country ?? 'AT') === country);
+      expect(c, id).toBeDefined();
+      expect(c!.creator, id).not.toBe('');
+      expect(c!.license_url, id).toMatch(/^https:\/\/creativecommons\.org\//);
+      expect(c!.source, id).toMatch(/^https:\/\/commons\.wikimedia\.org\//);
+    }
   });
 });

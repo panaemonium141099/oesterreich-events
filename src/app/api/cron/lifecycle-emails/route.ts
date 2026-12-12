@@ -29,6 +29,17 @@ import { detectCohort, type LifecycleCohort } from '@/lib/lifecycle/cohort-detec
 import { resolveUserLocation } from '@/lib/lifecycle/location-resolver';
 import { pickLifecycleEvents } from '@/lib/lifecycle/event-picker';
 import { sendLifecycleEmail, generateUnsubscribeToken } from '@/lib/email';
+import { SITES } from '@/lib/site';
+import { SITE_COUNTRY } from '@/lib/site-country';
+
+/**
+ * PostgREST-Filter: Profile, die nicht zu einer anderen Seite gehören.
+ * `profiles.country` trägt das Land der Seite, auf der das Konto entstand
+ * (die Registrierung gibt es mit); ältere Zeilen führen Freitext oder nichts
+ * und zählen zu lasstreffen.at.
+ */
+const OTHER_SITES = Object.keys(SITES).filter(c => c !== SITE_COUNTRY);
+const OWN_PROFILES = `country.is.null,country.not.in.(${OTHER_SITES.join(',')})`;
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -100,6 +111,9 @@ export async function GET(request: NextRequest) {
             lifecycle_cohort_last
           )
         `)
+        // Nur Konten dieser Seite: die Mails führen Events und Texte aus
+        // SITE_COUNTRY. Konten ohne Land sind älter als die zweite Seite.
+        .or(OWN_PROFILES)
         .order('created_at', { ascending: true })
         .range(offset, offset + PAGE - 1);
 

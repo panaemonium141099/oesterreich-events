@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import credits from '@/content/image-credits.json';
 import { getSite } from '@/lib/site';
+import { SITE_COUNTRY } from '@/lib/site-country';
 
 export const metadata: Metadata = {
   title: 'Bildnachweis',
@@ -11,6 +12,8 @@ export const metadata: Metadata = {
 
 interface Credit {
   slug: string;
+  /** Seite, die das Bild zeigt; ohne Angabe Österreich. */
+  country?: string;
   bl: string | null;
   name: string | null;
   title: string;
@@ -21,7 +24,7 @@ interface Credit {
 }
 
 export default function BildnachweisPage() {
-  const items = credits as Credit[];
+  const items = (credits as Credit[]).filter((c) => (c.country ?? 'AT') === SITE_COUNTRY);
   return (
     <main className="min-h-screen bg-[var(--v4-surface)] text-[var(--v4-ink)]">
       <div className="mx-auto max-w-3xl px-4 py-12">

@@ -17,7 +17,11 @@
 import { useTranslations } from 'next-intl';
 import { V4Badge } from './V4Badge';
 import { V4SaveButton } from './V4SaveButton';
+import { hasFeature } from '@/lib/site/features';
 import { V4PriceBlock } from './V4PriceBlock';
+
+// „Abend planen“ gehört zu den Plänen (Säule social); ohne sie bleibt Merken.
+const CAN_PLAN = hasFeature('social');
 
 export type V4TicketBoxVariant = 'ticket' | 'match' | 'lineup';
 
@@ -113,7 +117,7 @@ export function V4TicketBox({
         </a>
 
         <div className="mt-2.5 flex gap-2">
-          {onPlanClick ? (
+          {!CAN_PLAN ? null : onPlanClick ? (
             <button
               type="button"
               onClick={onPlanClick}
@@ -128,7 +132,7 @@ export function V4TicketBox({
               {t('toPlan')}
             </a>
           )}
-          <V4SaveButton eventId={eventId} withLabel={false} />
+          <V4SaveButton eventId={eventId} withLabel={!CAN_PLAN} fillRow={!CAN_PLAN} />
           <a href="#share" className="press-haptic inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full border border-[var(--v4-hairline-3)] text-[12.5px] font-semibold text-[var(--v4-ink)]" aria-label={t('share')}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
           </a>

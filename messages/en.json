@@ -349,6 +349,7 @@
     "eventFallback": "Event",
     "anonTitle": "Save event",
     "anonIntro": "With an account the event lands in your plans — or simply get an email reminder, no sign-up needed.",
+    "anonIntroAccount": "With an account you can save events and we will remind you in time.",
     "anonLogin": "Log in or sign up",
     "anonOr": "or without an account",
     "anonEmailLabel": "Get reminded by email",

@@ -108,4 +108,16 @@ export const SOURCE_CATEGORIES_DE: SourceCategory[] = [
       },
     ],
   },
+  {
+    title: 'Bilder',
+    icon: '🖼️',
+    sources: [
+      {
+        name: 'Fotos der Bundesländer aus Wikimedia Commons',
+        url: '/bildnachweis',
+        license: 'Creative Commons',
+        description: 'Urheber, Lizenz und Quelle jedes Fotos stehen im Bildnachweis.',
+      },
+    ],
+  },
 ];
