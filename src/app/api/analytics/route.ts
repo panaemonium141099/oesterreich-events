@@ -3,6 +3,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createHash } from 'crypto';
 import { SITE_COUNTRY } from '@/lib/site-country';
 import { analyticsConsent } from '@/lib/analytics/consent';
+import { visitorCountry } from '@/lib/analytics/visitor-country';
 
 /** Antwort, wenn ohne Zustimmung nichts gespeichert wird (kein Fehler für die App). */
 const NOT_STORED = { ok: true, stored: false } as const;
@@ -87,6 +88,8 @@ export async function POST(request: NextRequest) {
       referrer: referrer || null,
       user_agent: userAgent || null,
       ip_hash: ipHash,
+      // Land der Client-IP laut Cloudflare, nur das Kürzel.
+      visitor_country: visitorCountry(request.headers),
     });
 
     if (error) {
