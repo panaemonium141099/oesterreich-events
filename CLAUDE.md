@@ -281,7 +281,13 @@ node / next.js
   `region-filter.ts`, Texte als Überlagerung `messages/de.DE.json`). Eine
   abgeschaltete Säule antwortet 404 (`src/middleware.ts`). .de spielt Events,
   Karte, Suche, Länder- und Gemeinde-Seiten und Künstler aus, ohne Konten,
-  ohne Englisch, ohne Werbung. Jede Änderung muss für .at wertgleich
+  ohne Englisch, ohne Werbung. Seit 12.12.2026 nimmt .de das kostenlose
+  Inserat an (Säule `inserat`; bezahlte Pakete und Widget, Säule `business`,
+  bleiben aus). Ein Inserat trägt das Land seiner Seite
+  (`event_submissions.country`); freigegeben wird im Admin von .at, der
+  deshalb nach dem Land des Inserats rechnet, nie nach `SITE_COUNTRY`
+  (`src/lib/inserate/approve.ts`: Event-Land, PLZ-Länge, Koordinatensuche,
+  Link und Gruß der Mail). Jede Änderung muss für .at wertgleich
   bleiben: `npx tsx src/scripts/seo-vergleich.ts --base https://lasstreffen.at
   --save/--compare` vor und nach dem Deploy. `tests.yml` lässt die
   Site-Wächter zusätzlich mit `SITE_COUNTRY=DE` laufen. Regionen: AT filtert
