@@ -36,12 +36,12 @@ export function siteRegionById(id: string): Bundesland | undefined {
 }
 
 /**
- * Bild der Regionskachel. Für die österreichischen Bundesländer liegen Fotos
- * mit Bildnachweis vor (/bildnachweis); für die deutschen Länder gibt es noch
- * keine, die Kachel zeigt dann nur den Namen.
+ * Bild der Regionskachel. Für jedes Bundesland beider Seiten liegt ein Foto
+ * aus Wikimedia Commons mit Bildnachweis vor (/bildnachweis,
+ * `src/content/image-credits.json`).
  */
 export function siteRegionImage(id: string): string | null {
-  return IS_AT ? `/images/regions/${id}.jpg` : null;
+  return REAL_IDS.has(id) ? `/images/regions/${id}.jpg` : null;
 }
 
 /** Gesamtansicht des Landes: Mittelpunkt, Zoom und Ausschnitt für die Karte. */
