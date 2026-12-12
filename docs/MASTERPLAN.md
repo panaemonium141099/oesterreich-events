@@ -657,6 +657,15 @@ und leitet jetzt nur noch weiter. Mehr Captcha ist keine Antwort: diese Welle
 besteht es, Menschen stört es. Belege und Rückwege:
 `docs/ops/cloudflare-proxy-2026-10.md` Abschnitt 6.
 
+**Nachtrag 2026-12-12, die Welle verteilt sich:** Einen Tag nach der Sperre
+kam dasselbe Muster über Chrome/150 bis 153 Windows wieder, je Version 12 bis
+34 Pageviews am Tag und damit weit unter der Audit-Schwelle von 300. Das Audit
+hat seither eine zweite Stufe S: 72 Stunden, ab 20 Pageviews, fast jede
+Pageview eine neue IP und eine neue Sitzung, kein Google-Referrer. Anzeigen
+rief die neue Welle nicht ab (0 `ad_request` bei 91 Pageviews), Schicht 1
+hielt. Eine Routine in der Desktop-App prüft den Traffic zusätzlich täglich
+(nur lesend). Belege im selben Dokument, Nachtrag 2026-12-12.
+
 ### 3.15 Deploy bremst die Datenbank: Nachtlauf rot (2026-11-05)
 
 Der AT-Nachtlauf vom 05.11. (Run 42003360765) endete rot: Schritt `report`

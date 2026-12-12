@@ -247,6 +247,10 @@ node / next.js
   `docs/ops/cloudflare/`) und pflegt zwei WAF-Regeln: Challenge, und Sperre
   für Kennungen, die die Challenge lösen (seit 2026-12-10: Chrome/154 über
   Residential-Proxys, 43 % aller Pageviews, 10.463 gelöste Challenges).
+  Seit 2026-12-12 zweite Stufe S für Wellen, die sich auf mehrere Kennungen
+  verteilen (72 h, ab 20 Pageviews, je Pageview eine neue IP und Sitzung,
+  kein Google-Referrer): einen Tag nach der Sperre kam das Muster über
+  Chrome/150 bis 153 wieder, je Version unter 35 Pageviews am Tag.
   Gegen AdSense-Schaden zählt die Schicht im Code: `adsbygoogle.js` und jede
   Anzeige laden erst nach echter Nutzergeste (`src/lib/ads/human-gesture.ts`);
   nie wieder ohne diese Bedingung einbinden. Jede Adresse, die an Next.js

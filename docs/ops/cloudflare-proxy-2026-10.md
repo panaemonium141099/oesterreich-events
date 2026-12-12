@@ -317,3 +317,35 @@ zurück, indem man die Kennung aus `state.json` löscht und das Audit laufen lä
 **Offen:** Der API-Token hat kein Analytics-Recht; wie oft die Sperre greift,
 zeigt nur das Dashboard (Security → Events). Die Sperre hängt am leeren
 Referer: setzt die Welle künftig einen, hält nur noch Schicht 1.
+
+### Nachtrag 2026-12-12: dieselbe Welle, auf vier Versionen verteilt
+
+Die letzte Pageview von Chrome/154 Windows kam am 10.12. um 13:03 UTC. Am
+11.12. um 09:31 UTC begann dasselbe Muster über Chrome/150 bis 153 Windows:
+91 Pageviews von 91 IPs in 91 Sitzungen bis 12.12. vormittags, kein
+Google-Referrer, kein `ad_request`, nur `/events` und `/en/events`, alle 30
+Aufrufe von /en mit gelöster Challenge. 75 % der Event-Seiten hatten einen
+Termin, der 1 bis 4 Tage vorbei war (Chrome/154: 79 %, Chrome ab 155: 16 %).
+Je Version waren das 12 bis 34 Pageviews in 24 Stunden, die Schwelle des
+Audits lag bei 300. Ob derselbe Betreiber dahintersteht, zeigen die Daten
+nicht.
+
+**Umgesetzt:** zweite Stufe S in `traffic-audit.py`. Fenster 72 Stunden, ab
+20 Pageviews je Kennung, mindestens 0,9 IPs und 0,9 Sitzungen je Pageview,
+kein einziger Google-Referrer, mindestens 85 % ohne Referrer. Die Sitzung
+schützt einen Menschen hinter wechselnden Adressen: er hat viele Pageviews in
+einer Sitzung. Sperre ab 5 gelösten Challenges und 5 %, sonst Challenge.
+Rückrechnung über die 30 Audit-Läufe vom 13.11. bis 12.12.: 12 Kennungen,
+jede mit genau einer Sitzung je Pageview und höchstens 5 `ad_request` je
+Fenster. Darunter ein zweites Muster, das seit Wochen läuft: Chrome/148 bis
+150 (Windows und Mac), je rund 200 Pageviews in 30 Tagen, die meisten auf
+/en mit gelöster Challenge.
+
+**Belege 12.12., 10:19 UTC:** Der scharfe Lauf sperrt Chrome/150, 152 und 153
+Windows (31, 37 und 29 Pageviews in 72 h). Chrome/151 lag mit 14 noch unter
+der Schwelle. Von außen: Chrome/152 ohne Referer 403 auf `/entdecken`, mit
+Google-Referer 200, Chrome/158 ohne Referer 200.
+
+**Rückweg:** `/opt/app/traffic-audit.py.bak-2026-12-12`; eine einzelne Sperre
+nimmt man zurück wie oben. Die Sperre trifft auch Menschen mit genau dieser
+Kennung, wenn sie ohne Referer kommen.
