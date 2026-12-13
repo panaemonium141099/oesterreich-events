@@ -317,6 +317,7 @@ import { post as impulsoTenorsTourPassioneTotale2027 } from './posts/impulso-ten
 import { post as planetFestivalTourPlayoff12027 } from './posts/planet-festival-tour-playoff-1-2027';
 import { post as holzaLifelovingTour20272027 } from './posts/holza-lifeloving-tour-2027-2027';
 import { post as kabarettGregorSebergSchatzkiste2027 } from './posts/kabarett-gregor-seberg-schatzkiste-2027';
+import { post as salzburgerFestspielePfingsten2027 } from './posts/salzburger-festspiele-pfingsten-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -648,6 +649,7 @@ export const ALL_POSTS: FestivalPost[] = [
   planetFestivalTourPlayoff12027,
   holzaLifelovingTour20272027,
   kabarettGregorSebergSchatzkiste2027,
+  salzburgerFestspielePfingsten2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
