@@ -315,6 +315,8 @@ import { post as eferdingerGauklerfest2027 } from './posts/eferdinger-gauklerfes
 import { post as eferdingerGauklerfestGauklerCowboysUndBanditen2027 } from './posts/eferdinger-gauklerfest-gaukler-cowboys-und-banditen-2027';
 import { post as impulsoTenorsTourPassioneTotale2027 } from './posts/impulso-tenors-tour-passione-totale-2027';
 import { post as planetFestivalTourPlayoff12027 } from './posts/planet-festival-tour-playoff-1-2027';
+import { post as holzaLifelovingTour20272027 } from './posts/holza-lifeloving-tour-2027-2027';
+import { post as kabarettGregorSebergSchatzkiste2027 } from './posts/kabarett-gregor-seberg-schatzkiste-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -644,6 +646,8 @@ export const ALL_POSTS: FestivalPost[] = [
   eferdingerGauklerfestGauklerCowboysUndBanditen2027,
   impulsoTenorsTourPassioneTotale2027,
   planetFestivalTourPlayoff12027,
+  holzaLifelovingTour20272027,
+  kabarettGregorSebergSchatzkiste2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
