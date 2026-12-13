@@ -74,6 +74,14 @@ export interface SiteConfig {
    * Adresse buchstabengenau; an, sobald die Adresse der Seite dort eingetragen ist.
    */
   spotifyConnect: boolean;
+  /**
+   * Spotify verbinden für alle sichtbar. Aus, solange die Spotify-App im
+   * Personal Tier läuft: dort dürfen nur der Inhaber und fünf im Dashboard
+   * eingetragene Konten die API nutzen, alle anderen endeten in einem Fehler.
+   * Bis dahin sehen den Einstieg nur Admins und schon verbundene Konten.
+   * An, sobald Spotify das Business Tier freigegeben hat.
+   */
+  spotifyPublic: boolean;
   /** Vorwahl des Landes und eine Beispielnummer für Telefonfelder (E.164). */
   phone: { prefix: string; example: string };
   /** Welche Säulen die Seite ausspielt (Pfade in features.ts). */
@@ -99,6 +107,7 @@ export const SITES: Record<SiteCountry, SiteConfig> = {
     landingDorffesteDays: 30,
     previewHosts: [],
     spotifyConnect: true,
+    spotifyPublic: false,
     phone: { prefix: '+43', example: '+436641234567' },
     features: ALL_ON,
   },
@@ -138,6 +147,7 @@ export const SITES: Record<SiteCountry, SiteConfig> = {
     landingDorffesteDays: 10,
     previewHosts: ['deutschland.lasstreffen.at'],
     spotifyConnect: true,
+    spotifyPublic: false,
     phone: { prefix: '+49', example: '+4915112345678' },
     // Start mit dem Kern, dazu Künstler, das kostenlose Inserat und Konten
     // (Anmelden, Merken, Künstlern folgen; seit 12.12.2026). Die übrigen

@@ -64,7 +64,7 @@ export async function POST(request: Request) {
       countryName: site.countryName.de,
       domain: site.domain,
       social: hasFeature('social'),
-      spotify: site.spotifyConnect,
+      spotify: site.spotifyConnect && site.spotifyPublic,
     },
   });
 

@@ -34,6 +34,14 @@ describe('Spotify verbinden auf beiden Seiten', () => {
     expect(SITES.DE.spotifyConnect).toBe(true);
   });
 
+  it('sichtbar für alle erst nach der Freigabe durch Spotify (Business Tier)', () => {
+    expect(SITES.AT.spotifyPublic).toBe(false);
+    expect(SITES.DE.spotifyPublic).toBe(false);
+    const card = readFileSync('src/components/Artists/v4/SpotifyConnect.tsx', 'utf8');
+    expect(card).toMatch(/useState\(SITE\.spotifyPublic\)/);
+    expect(card).toMatch(/!allowed\) return null/);
+  });
+
   it('Absprung (Profil, Künstler-Seite) und Callback rechnen über spotify-connect.ts', () => {
     for (const [file, re] of [
       ['src/app/auth/spotify/callback/route.ts', /spotifyRedirectUri\(/],

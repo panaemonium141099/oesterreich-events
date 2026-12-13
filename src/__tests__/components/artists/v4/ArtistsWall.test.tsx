@@ -49,6 +49,7 @@ const ARTISTS = [
   artist('h', 'Wiener Blond', ['2026-11-20T19:00:00Z'], { kind: 'klassik', genre: 'jazz' }),
 ];
 
+let spotifyAllowed = true;
 const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: async () => body });
 const fail = (status: number) => Promise.resolve({ ok: false, status, json: async () => ({ error: 'x' }) });
 
@@ -56,7 +57,7 @@ function arm(following: unknown, follow: (init: RequestInit) => Promise<unknown>
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
     if (url.startsWith('/api/artists/following')) return ok(following);
     if (url === '/api/artists/follow') return follow(init ?? {});
-    if (url === '/api/spotify/status') return ok({ connected: false });
+    if (url === '/api/spotify/status') return ok({ connected: false, allowed: spotifyAllowed });
     throw new Error(`unexpected fetch ${url}`);
   });
 }
@@ -169,12 +170,23 @@ describe('ArtistsWall', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('Spotify verbinden: anonym ein Login-Link ohne Request, eingeloggt ein Knopf nach der Statusabfrage', async () => {
+  it('Spotify verbinden: für Gäste und nicht freigegebene Konten unsichtbar, für freigegebene ein Knopf', async () => {
     const { unmount } = render(<ArtistsWall artists={ARTISTS} today={TODAY} />);
-    const anon = screen.getByTestId('artists-spotify');
-    expect(within(anon).getByRole('link', { name: 'Mit Spotify verbinden' }).getAttribute('href')).toContain('/auth/login?redirect=/artists');
+    // Gäste sehen die Karte nicht, solange Spotify nur eingetragene Konten zulässt.
+    expect(screen.queryByTestId('artists-spotify')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     unmount();
+
+    // Eingeloggt ohne Freigabe: Statusabfrage, aber keine Karte.
+    setCookie();
+    spotifyAllowed = false;
+    arm({ artists: [] });
+    const second = render(<ArtistsWall artists={ARTISTS} today={TODAY} />);
+    await waitFor(() => expect(fetchMock.mock.calls.map(c => c[0])).toContain('/api/spotify/status'));
+    expect(screen.queryByTestId('artists-spotify')).toBeNull();
+    second.unmount();
+    fetchMock.mockReset();
+    spotifyAllowed = true;
 
     setCookie();
     arm({ artists: [] });

@@ -451,7 +451,12 @@ node / next.js
   Adresse (lasstreffen.at, lasstreffen.de, Vorschau) muss in der Spotify-App
   eingetragen sein, und im Entwicklungsmodus lässt Spotify nur dort
   eingetragene Konten zu. Der Callback importiert die 50 meistgehörten
-  Künstler, folgt den ersten zehn (Land der Seite) und gleicht Termine ab.
+  Künstler, folgt den ersten zehn (Land der Seite) und gleicht Termine ab. Seit
+  13.12.2026 sehen den Einstieg (Karte und Profil) nur Admins und schon
+  verbundene Konten (`spotifyPublic: false` in `sites.ts`): Spotifys
+  Personal Tier lässt nur den Inhaber und fünf eingetragene Konten zu. Auf
+  `true` stellen, sobald das Business Tier freigegeben ist (seit 08.12.2026
+  ohne die Hürde von 250.000 Nutzern, mit Unternehmensprüfung).
 - `src/app/api/events/route.ts` — Events-API (Cursor-Pagination, bbox, Filter)
 - `src/app/api/events/map-points/route.ts` — columnar Karten-Snapshot aus MV (fn-16)
 - `src/app/api/search/semantic/route.ts` — Smart-Suche (Gemini-Intent →
