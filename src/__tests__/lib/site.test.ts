@@ -60,6 +60,7 @@ describe('SITES', () => {
       ogLocale: 'de_AT',
       previewHosts: [],
       spotifyConnect: true,
+      spotifyPublic: false,
       phone: { prefix: '+43', example: '+436641234567' },
       locales: ['de', 'en'],
       timeZone: 'Europe/Vienna',

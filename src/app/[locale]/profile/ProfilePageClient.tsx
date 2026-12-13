@@ -359,7 +359,7 @@ export function ProfilePageClient() {
           <h2 className="text-sm uppercase tracking-[0.15em] text-white/40 font-medium pt-4">Verknüpfte Apps</h2>
 
           <div className="space-y-3">
-            {SITE.spotifyConnect && (
+            {SITE.spotifyConnect && (SITE.spotifyPublic || profile?.spotify_connected || profile?.role === 'god' || profile?.role === 'admin') && (
             <button
               onClick={() => {
                 if (!profile?.spotify_connected) {

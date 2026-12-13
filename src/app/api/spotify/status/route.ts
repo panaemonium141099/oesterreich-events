@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { getSite } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,8 +39,17 @@ export async function GET() {
       return NextResponse.json({ connected: false });
     }
 
+    // Wer den Einstieg sieht: alle (spotifyPublic), sonst Admins und Konten,
+    // die schon verbunden sind (siehe sites.ts).
+    let allowed = getSite().spotifyPublic || !!data;
+    if (!allowed) {
+      const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+      allowed = profile?.role === 'god' || profile?.role === 'admin';
+    }
+
     return NextResponse.json({
       connected: !!data,
+      allowed,
       spotify_user_id: data?.spotify_user_id || null,
     });
   } catch (err) {

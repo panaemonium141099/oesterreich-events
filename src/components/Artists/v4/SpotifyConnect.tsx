@@ -8,9 +8,11 @@
  * abgleichen), der Einstieg lag seit der Plakatwand (2026-11) nur noch im
  * Profil. Hier steht er wieder dort, wo man Künstlern folgt.
  *
- * Anonym führt der Knopf zum Login und zurück auf /artists. Eingeloggt fragt
- * die Karte `/api/spotify/status` (nur dann, die Seite bleibt für Gäste ohne
- * Request) und springt zu Spotify ab.
+ * Sichtbar für alle erst mit `spotifyPublic` (sites.ts): im Personal Tier
+ * von Spotify dürfen nur sechs eingetragene Konten die API nutzen. Bis dahin
+ * zeigt sich die Karte nur, wenn `/api/spotify/status` `allowed` meldet
+ * (Admins und schon verbundene Konten). Anonym führt der Knopf dann zum
+ * Login und zurück auf /artists; die Statusabfrage läuft nur eingeloggt.
  */
 
 import { useEffect, useState } from 'react';
@@ -26,6 +28,7 @@ const BUTTON = 'press-haptic shrink-0 rounded-full bg-[#1ed760] px-4 py-2 text-[
 export function SpotifyConnect({ signedIn }: { signedIn: boolean }) {
   const t = useTranslations('Artists');
   const [connected, setConnected] = useState<boolean | null>(null);
+  const [allowed, setAllowed] = useState(SITE.spotifyPublic);
   const [result, setResult] = useState<'connected' | 'error' | null>(null);
 
   // Rückkehr von Spotify: /artists?spotify=connected bzw. spotify_error.
@@ -39,13 +42,16 @@ export function SpotifyConnect({ signedIn }: { signedIn: boolean }) {
     if (!signedIn) return;
     const controller = new AbortController();
     fetch('/api/spotify/status', { signal: controller.signal, credentials: 'same-origin' })
-      .then(r => (r.ok ? (r.json() as Promise<{ connected?: boolean }>) : null))
-      .then(d => setConnected(d ? !!d.connected : false))
+      .then(r => (r.ok ? (r.json() as Promise<{ connected?: boolean; allowed?: boolean }>) : null))
+      .then(d => {
+        setConnected(d ? !!d.connected : false);
+        if (d?.allowed) setAllowed(true);
+      })
       .catch(() => { /* ohne Antwort bleibt der Knopf beim Verbinden */ });
     return () => controller.abort();
   }, [signedIn]);
 
-  if (!SITE.spotifyConnect) return null;
+  if (!SITE.spotifyConnect || !allowed) return null;
 
   const go = () => {
     const url = spotifyAuthorizeUrl();
