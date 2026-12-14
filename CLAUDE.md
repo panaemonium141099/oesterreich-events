@@ -255,6 +255,10 @@ node / next.js
   verteilen (72 h, ab 20 Pageviews, je Pageview eine neue IP und Sitzung,
   kein Google-Referrer): einen Tag nach der Sperre kam das Muster über
   Chrome/150 bis 153 wieder, je Version unter 35 Pageviews am Tag.
+  Seit 2026-12-14 dritte Stufe L je Kennung UND Land (`visitor_country`,
+  außer AT und DE; ab 30 Pageviews von 10 IPs ohne externen Referrer und
+  ohne Anzeigen-Abruf): Chrome/158 und 159, die aktuellen Versionen, kamen
+  nur aus US und GB als Bot-Muster; gesperrt wird die Kennung nur aus dem Land.
   Gegen AdSense-Schaden zählt die Schicht im Code: `adsbygoogle.js` und jede
   Anzeige laden erst nach echter Nutzergeste (`src/lib/ads/human-gesture.ts`);
   nie wieder ohne diese Bedingung einbinden. Jede Adresse, die an Next.js

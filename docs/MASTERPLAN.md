@@ -666,6 +666,15 @@ rief die neue Welle nicht ab (0 `ad_request` bei 91 Pageviews), Schicht 1
 hielt. Eine Routine in der Desktop-App prüft den Traffic zusätzlich täglich
 (nur lesend). Belege im selben Dokument, Nachtrag 2026-12-12.
 
+**Nachtrag 2026-12-14, aktuelle Kennung aus zwei Ländern:** Das nächste
+Muster kam über Chrome/158 und 159 Windows, die aktuellen Versionen, nur aus
+den USA und Großbritannien (19 % der Pageviews am 14.12., kein Anzeigen-Abruf).
+Sichtbar wurde es erst durch `analytics_events.visitor_country` (seit 12.12.).
+Das Audit hat dafür Stufe L: je Kennung und Land außerhalb von AT und DE, ab
+30 Pageviews von 10 IPs ohne externen Referrer und ohne Anzeigen-Abruf; die
+Sperre gilt nur für diese Kennung aus diesem Land. Grenze: über
+österreichische oder deutsche Adressen fände sie dasselbe Muster nicht.
+
 ### 3.15 Deploy bremst die Datenbank: Nachtlauf rot (2026-11-05)
 
 Der AT-Nachtlauf vom 05.11. (Run 42003360765) endete rot: Schritt `report`

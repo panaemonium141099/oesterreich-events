@@ -349,3 +349,38 @@ Google-Referer 200, Chrome/158 ohne Referer 200.
 **Rückweg:** `/opt/app/traffic-audit.py.bak-2026-12-12`; eine einzelne Sperre
 nimmt man zurück wie oben. Die Sperre trifft auch Menschen mit genau dieser
 Kennung, wenn sie ohne Referer kommen.
+
+### Nachtrag 2026-12-14: aktuelle Kennung, nur aus zwei Ländern
+
+Seit 12.12. schreibt `analytics_events.visitor_country` das Land der
+Client-IP mit (Cloudflares `CF-IPCountry`, PR #529). Am 13.12. um 06:28 Uhr
+begann ein Muster über Chrome/158 und 159 Windows, also die aktuellen
+Versionen, nur aus den USA und Großbritannien: in 72 Stunden 203 Pageviews
+von 91 IPs, kein externer Referrer (leer, Challenge-Rückkehr oder eigene
+Website), kein `ad_request`, 107 gelöste Challenges. Am 14.12. bis 13:40 Uhr
+waren es 113 von 606 Pageviews des Tages (19 %). Dieselben Kennungen aus
+Österreich: 190 Pageviews, 78 mit externem Referrer.
+
+Die Stufen R und S sahen es nicht. Je Kennung gerechnet tragen die Besucher
+aus Österreich Google-Referrer bei, und jede IP kam mehrfach (Stufe S verlangt
+eine neue IP je Pageview).
+
+**Umgesetzt:** dritte Stufe L in `traffic-audit.py`, je Kennung und Land
+(außer AT und DE). Fenster 72 Stunden, ab 30 Pageviews von mindestens 10 IPs,
+höchstens 5 % der Pageviews mit externem Referrer und höchstens 5 % mit
+Anzeigen-Abruf. Sperre ab 5 gelösten Challenges und 5 %, sonst Challenge. Die
+Regel trifft nur diese Kennung aus diesem Land (`ip.src.country`), wieder nur
+ohne Referer; `state.json` führt solche Einträge unter „Kennung @Land“. Die
+IP-Mindestzahl schützt den einen Menschen, der viele Seiten direkt aufruft.
+Der Ausdruck einer Regel bleibt unter 4.000 Zeichen, die ältesten Einträge
+fallen zuerst.
+
+**Belege 14.12., 12:48 UTC:** Der scharfe Lauf sperrt Chrome/158 aus US und GB
+und Chrome/159 aus US, sonst kein Paar. Aus Österreich von außen: Chrome/158
+und 159 ohne Referer 200, Chrome/148 (überall gesperrt) 403, mit
+Google-Referer 200. Aus den USA ließ sich die Sperre nicht von außen prüfen.
+
+**Rückweg:** `/opt/app/traffic-audit.py.bak-2026-12-14` und
+`/var/lib/lt-traffic-audit/state.json.bak-2026-12-14`. Grenze der Stufe: sie
+sieht nur Länder außerhalb der beiden Seiten. Dasselbe Muster über
+österreichische oder deutsche Adressen fände sie nicht.
