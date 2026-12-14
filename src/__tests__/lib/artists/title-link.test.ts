@@ -16,6 +16,9 @@ import {
   type FeedArtistRow,
   type LinkEvent,
   type TitleLink,
+  nameKey,
+  refersToOthers,
+  withRegister,
 } from '@/lib/artists/title-link';
 
 /** Feed-Zeilen eines Künstlers: zwei Konzerte an zwei Orten, damit er kein Haus ist. */
@@ -286,6 +289,47 @@ describe('planTitleLinks', () => {
     const plan = planTitleLinks(VOCAB, [ev('Bon Jovi Tribute Show - Bounce')]);
     expect(plan.links).toEqual([]);
     expect(plan.references).toBe(1);
+  });
+});
+
+describe('withRegister', () => {
+  const vocabulary = buildVocabulary([...feed('1', 'Olaf Schubert'), { artist_id: 'h', artist_name: 'Burgtheater', artist_image: null, event: { title: 'Faust', location_name: 'Burgtheater', category: 'Kultur & Bühne', tags: ['theater'] } }]);
+  const reg = (name: string, external_id: string, tribute = false) => ({ name_key: nameKey(name), name, external_id, tribute });
+
+  it('Register-Künstler kommen mit Wikidata-ID und ohne Bild dazu', () => {
+    const all = withRegister(vocabulary, [reg('Bernd Stelter', 'Q824293'), reg('Burak Çebi', 'Q5', true)]);
+    expect(all.map(a => [a.id, a.name, a.image, a.tribute, a.verified ?? false])).toEqual([
+      ['1', 'Olaf Schubert', null, false, false],
+      ['wd:Q824293', 'Bernd Stelter', null, false, true],
+      ['wd:Q5', 'Burak Çebi', null, true, true],
+    ]);
+  });
+
+  it('der Feed gewinnt: was er selbst führt (auch als Haus), kommt nicht aus dem Register', () => {
+    const all = withRegister(vocabulary, [reg('OLAF SCHUBERT', 'Q1'), reg('Burgtheater', 'Q2'), reg('Bernd Stelter', 'Q3'), reg('Bernd Stelter', 'Q4')]);
+    expect(all.map(a => a.id)).toEqual(['1', 'wd:Q3']);
+  });
+
+  it('ein im Register bestätigter Künstler darf viele Abende am selben Ort spielen', () => {
+    const all = withRegister(vocabulary, [reg('Jürgen von der Lippe', 'Q78766')]);
+    const nights = Array.from({ length: 6 }, (_, i) => ev('Jürgen von der Lippe - Voll fett', { location_name: 'DIE WÜHLMÄUSE', start_date: `2027-04-0${i + 1}T18:00:00Z` }));
+    const house = Array.from({ length: 6 }, (_, i) => ev('Olaf Schubert', { location_name: 'Waldbühne', start_date: `2027-04-0${i + 1}T18:00:00Z` }));
+    const plan = planTitleLinks(all, [...nights, ...house]);
+    expect(plan.links.filter(l => l.artist_id === 'wd:Q78766')).toHaveLength(6);
+    expect(plan.series).toEqual([{ name: 'Olaf Schubert', venue: 'Waldbühne', days: 6 }]);
+  });
+});
+
+describe('nameKey und refersToOthers', () => {
+  it('der Schlüssel eines Namens ist seine Wortfolge', () => {
+    expect(nameKey('Jürgen von der Lippe')).toBe('jurgen von der lippe');
+    expect(nameKey('Simon & Jan')).toBe('simon und jan');
+    expect(nameKey('ONKeL fISCH')).toBe('onkel fisch');
+  });
+
+  it('Verweiswörter im Titel', () => {
+    expect(refersToOthers('Burak Çebi - Eine Hommage an Ludovico Einaudi')).toBe(true);
+    expect(refersToOthers('Bernd Stelter – Sonne im Herzen, Blödsinn im Kopp')).toBe(false);
   });
 });
 

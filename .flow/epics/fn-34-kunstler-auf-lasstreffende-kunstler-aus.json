@@ -1,0 +1,13 @@
+{
+  "branch_name": "fn-34-kunstler-auf-lasstreffende-kunstler-aus",
+  "created_at": "2026-12-14T12:55:18.478494Z",
+  "depends_on_epics": [],
+  "id": "fn-34-kunstler-auf-lasstreffende-kunstler-aus",
+  "next_task": 1,
+  "plan_review_status": "unknown",
+  "plan_reviewed_at": null,
+  "spec_path": ".flow/specs/fn-34-kunstler-auf-lasstreffende-kunstler-aus.md",
+  "status": "open",
+  "title": "K\u00fcnstler auf lasstreffen.de: K\u00fcnstler aus den Titeln entdecken (Stufe 2)",
+  "updated_at": "2026-12-14T12:55:19.186689Z"
+}

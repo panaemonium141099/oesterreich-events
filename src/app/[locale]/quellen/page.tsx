@@ -71,6 +71,14 @@ const SOURCE_CATEGORIES: SourceCategory[] = [
           'Fotos für Aktivitäten ohne Bild aus der Quellseite; Lizenz und Urheber werden pro Bild angezeigt.',
       },
       {
+        name: 'Wikidata',
+        url: 'https://www.wikidata.org/',
+        license: 'CC0 1.0',
+        licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/deed.de',
+        description:
+          'Abgleich von Künstlernamen aus Veranstaltungstiteln: ob Wikidata einen Namen als Künstler oder als Gruppe führt. Übernommen wird nur diese Bestätigung, kein Text und kein Bild.',
+      },
+      {
         name: 'OpenStreetMap',
         url: 'https://www.openstreetmap.org/',
         license: 'ODbL 1.0',

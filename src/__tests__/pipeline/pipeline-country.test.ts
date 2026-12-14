@@ -79,6 +79,9 @@ describe('Schritte je Lauf', () => {
     expect(workflow).toContain('ARTIST_LINKING_REPORT_PATH: reports/kuenstler-verknuepfung.json');
     expect(workflow).toContain('ARTIST_LINKING_MAX_NEW: ${{ github.event.inputs.artist_linking_max_new }}');
     expect(workflow).toContain('ARTIST_LINKING_MAX_REMOVED: ${{ github.event.inputs.artist_linking_max_removed }}');
+    // fn-34: Entdeckung im selben Schritt, Budget und Ventil des Registers.
+    expect(workflow).toContain('ARTIST_REGISTER_MAX_LOOKUPS: ${{ github.event.inputs.artist_register_max_lookups }}');
+    expect(workflow).toContain('ARTIST_REGISTER_MAX_ACCEPTED: ${{ github.event.inputs.artist_register_max_accepted }}');
   });
 
   it('Alarm-Mail und Bericht tragen je System einen eigenen Namen', () => {

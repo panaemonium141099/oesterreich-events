@@ -482,8 +482,29 @@ node / next.js
   (`linked` im Verzeichnis) bekommt im Blatt nie den Künstlerlink des Feeds
   als Ticketlink. Ventil 3.000 neue / 1.500 entfernte, Bericht
   `reports/kuenstler-verknuepfung.json`. Neue Fehlerfälle als Test in
-  `title-link.test.ts`, keine Namenslisten. Messung und offene Stufen 2 und
-  3: MASTERPLAN §3.19.
+  `title-link.test.ts`, keine Namenslisten. Messung: MASTERPLAN §3.19.
+- **Künstler aus den Titeln entdecken (fn-34, 2026-12-14, nur Deutschland):**
+  Der Feed ist österreichisch geprägt, wer nur in Deutschland tourt, fehlt
+  ihm. Derselbe Schritt (`link-artists.ts`) findet vor dem Verknüpfen
+  weitere Namen (`src/lib/artists/title-discovery.ts`): Titelanfang bis zum
+  ersten Trenner, zwei bis fünf Wörter, dem Feed unbekannt, mit demselben
+  Programm in mindestens zwei Gemeinden. Jeden Kandidaten prüft der Lauf
+  gegen Wikidata (`wikidata-register.ts`, Query Service, 50 Namen je
+  Abfrage): angenommen wird ein lebender Mensch mit künstlerischem Beruf
+  oder eine Musik- bzw. Comedy-Gruppe, die nicht wie ein Musikwerk heißt.
+  Ergebnis in `artist_register` (nur service_role; Migration
+  `20261214150000`, in Prod ausgeführt), Künstler daraus tragen
+  `artist_id = 'wd:<Q-ID>'`, kein Bild, und sind von der Reihen-Regel
+  ausgenommen. Der Feed gewinnt, sobald er denselben Namen führt.
+  Probelauf: 478 Kandidaten, 150 angenommen, 468 statt 319 Künstler.
+  „Dasselbe Programm“ ist der Beleg, nicht der Wikidata-Eintrag allein:
+  „St. Martin“, „Offenes Singen“ und „Tai Chi“ haben alle einen Eintrag als
+  Künstler oder Gruppe. Einen falschen Künstler entfernt `update
+  artist_register set status = 'rejected', reason = 'manual'`; die
+  Entdeckung dreht das nie zurück. Fällt das Register aus, verknüpft der
+  Lauf mit dem Bestand und endet rot. Budget 400 Namen, Ventil 300
+  Annahmen je Lauf, abgelehnte Namen frühestens nach 30 Tagen erneut.
+  Offen ist Stufe 3 (Ticketquelle für Deutschland).
 - `src/app/api/events/route.ts` — Events-API (Cursor-Pagination, bbox, Filter)
 - `src/app/api/events/map-points/route.ts` — columnar Karten-Snapshot aus MV (fn-16)
 - `src/app/api/search/semantic/route.ts` — Smart-Suche (Gemini-Intent →
@@ -725,8 +746,10 @@ npm run score | dedup        # Scoring / Cross-Source-Dedup (--dry-run --report 
 npm run dedup:audit          # sichtbare Restdubletten zählen (Exit 1 über --max, Std. 100)
 npm run admission:recheck    # Titel-/Zeitregeln des Freigabevertrags im Bestand
                              # (--dry-run --report r.json; --max-holds / --max-releases)
-npm run link:artists         # Feed-Künstler über den Titel verknüpfen (nur --country DE;
-                             # --dry-run --report r.json; --max-new / --max-removed)
+npm run link:artists         # Künstler über den Titel verknüpfen, davor aus den Titeln
+                             # entdecken (nur --country DE; --dry-run --report r.json;
+                             # --skip-discovery; --max-new / --max-removed /
+                             # --max-lookups / --max-accepted)
 npm run scrape:venues        # Venue-Feed-Ingestion
 npm run regen:taxonomy       # TAXONOMY.md §3 aus Code regenerieren (--check für CI)
 npm run import:activities    # Deskline-Infrastruktur-POIs → poi_activities

@@ -58,6 +58,14 @@ on:
         description: 'Künstler über Titel DE: Grenze entfernte Verknüpfungen (leer = 1500)'
         required: false
         default: ''
+      artist_register_max_lookups:
+        description: 'Künstlerregister DE: Namen je Lauf nachschlagen (leer = 400)'
+        required: false
+        default: ''
+      artist_register_max_accepted:
+        description: 'Künstlerregister DE: Grenze neu angenommene Künstler (leer = 300)'
+        required: false
+        default: ''
 
 # Nie zwei DE-Läufe gleichzeitig: die Sperre je Website (host-gate.ts) gilt
 # je Prozess, zwei Läufe würden dieselben Gemeinde-Server doppelt abfragen.
@@ -239,6 +247,8 @@ jobs:
           ARTIST_LINKING_REPORT_PATH: reports/kuenstler-verknuepfung.json
           ARTIST_LINKING_MAX_NEW: ${{ github.event.inputs.artist_linking_max_new }}
           ARTIST_LINKING_MAX_REMOVED: ${{ github.event.inputs.artist_linking_max_removed }}
+          ARTIST_REGISTER_MAX_LOOKUPS: ${{ github.event.inputs.artist_register_max_lookups }}
+          ARTIST_REGISTER_MAX_ACCEPTED: ${{ github.event.inputs.artist_register_max_accepted }}
 
       - name: Upload report artifacts
         if: always()

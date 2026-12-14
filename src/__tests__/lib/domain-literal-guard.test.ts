@@ -56,7 +56,7 @@ const ALLOW: Array<{ match: RegExp; reason: string }> = [
     reason: 'Bausteine der Säulen Blog, Veranstalter-Pakete, Admin, Festivals, Themen, Studenten: auf .de aus',
   },
   {
-    match: /^src\/app\/api\/img\/\[eventId\]\/route\.ts$|^src\/lib\/quality\/withdrawal\.ts$|^src\/lib\/scrapers\/|^src\/lib\/activities\/wikimedia-image\.ts$/,
+    match: /^src\/app\/api\/img\/\[eventId\]\/route\.ts$|^src\/lib\/quality\/withdrawal\.ts$|^src\/lib\/scrapers\/|^src\/lib\/activities\/wikimedia-image\.ts$|^src\/lib\/artists\/wikidata-register\.ts$/,
     reason: 'User-Agent der Abrufe nennt den Betreiber und seine Quellenseite, unabhängig von der Seite',
   },
   {
