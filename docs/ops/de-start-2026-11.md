@@ -58,18 +58,52 @@ docker exec supabase-caddy caddy validate --config /etc/caddy/Caddyfile --adapte
 docker exec supabase-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 ```
 
-## Domain umziehen (offen, braucht den Registrar)
+## Domain umziehen (offen, braucht den Betreiber)
 
-`lasstreffen.de` liegt bei den Nameservern `ns1/ns2.yoursrs.com` und zeigt auf
-185.253.212.22 (16.11.2026), nicht auf den Server. Schritte:
+**Stand 14.12.2026, gemessen:**
 
-1. Zone `lasstreffen.de` in Cloudflare anlegen (gleiches Konto wie .at).
-2. Beim Registrar die Nameserver auf die zwei von Cloudflare genannten umstellen.
-3. In der Zone: `A lasstreffen.de → 157.180.42.4` und `CNAME www → lasstreffen.de`,
-   beide über den Proxy. Regeln wie bei .at (`docs/ops/cloudflare/cf-setup.py`).
-4. Caddy holt das Zertifikat selbst, sobald die Domain auf den Server zeigt.
-5. Google Search Console: Property `lasstreffen.de` anlegen,
+- `lasstreffen.de` zeigt auf 159.89.214.161 und dort auf die Seite
+  „lasstreffen.de wurde verkauft“ des Marktplatzes ELITEDOMAINS (Sofortkauf
+  mit Treuhand). Nameserver `ns1` bis `ns4.internex.at`, bei DENIC zuletzt
+  geändert am 11.12.2026. Am 16.11. lag die Domain noch bei
+  `ns1/ns2.yoursrs.com` (185.253.212.22).
+- Der Server ist fertig: Caddy führt `lasstreffen.de` und `www` seit dem
+  16.11. und versucht laufend, ein Zertifikat zu holen (scheitert an der
+  fremden Adresse). Die App antwortet für den Host `lasstreffen.de` mit
+  `index, follow`, Canonical und Sitemap nennen `lasstreffen.de`.
+- Cloudflare: für das Token auf dem Server ist keine Zone `lasstreffen.de`
+  sichtbar (es gilt nur für die Zone `lasstreffen.at`).
+- Search Console: der Service-Account sieht nur `sc-domain:lasstreffen.at`
+  (als Inhaber). Die Site Verification API ist im GCP-Projekt nicht
+  eingeschaltet, die Bestätigung der neuen Property läuft deshalb über die
+  Oberfläche der Search Console.
+
+**Schritte:**
+
+1. Betreiber: die Domain im eigenen Konto beim Domain-Anbieter haben (Kauf
+   oder Transfer abgeschlossen), sodass sich die Nameserver ändern lassen.
+2. Betreiber: Zone `lasstreffen.de` in Cloudflare anlegen (gleiches Konto wie
+   .at, Free) und die zwei genannten Nameserver beim Domain-Anbieter
+   eintragen.
+3. Betreiber: das Token in `/root/.cloudflare-token` um die Zone erweitern
+   (Zonen-Ressourcen), sonst sieht das Skript sie nicht.
+4. `python3 cf-setup.py de` (Kopie von `docs/ops/cloudflare/cf-setup.py` auf
+   dem Server, vorher `--dry-run`): legt `A lasstreffen.de → 157.180.42.4`
+   und `CNAME www → lasstreffen.de` über den Proxy an und setzt
+   Einstellungen, Bot Fight Mode, die Freigabe des eigenen Servers, WAF- und
+   Cache-Regeln wie bei .at (ohne die /en-Regel, .de hat kein Englisch).
+5. Prüfen: Caddy holt das Zertifikat selbst (`docker logs supabase-caddy`,
+   Zeile „certificate obtained successfully“), `https://lasstreffen.de`
+   antwortet 200 ohne `X-Robots-Tag`, `www` leitet um.
+6. Search Console: Property `lasstreffen.de` als Domain anlegen, den
+   TXT-Wert mit `GOOGLE_SITE_VERIFICATION_DE=<Wert> python3 cf-setup.py de`
+   eintragen, bestätigen, den Service-Account
+   (`docs/seo/gsc-setup.md`) als Inhaber aufnehmen und
    `https://lasstreffen.de/sitemap.xml` einreichen.
+
+Ohne Cloudflare geht es auch: ein A-Eintrag auf 157.180.42.4 beim
+Domain-Anbieter reicht für Zertifikat und Betrieb. Dann fehlen Bot Fight Mode
+und WAF-Regeln; der Schutz in Caddy (`lt_site`) gilt trotzdem.
 
 Bis dahin ist die Seite unter `https://deutschland.lasstreffen.at` zu sehen.
 Diese Adresse sendet `X-Robots-Tag: noindex, nofollow`; Canonical und Sitemap

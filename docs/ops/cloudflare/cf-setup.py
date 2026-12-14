@@ -1,20 +1,38 @@
 #!/usr/bin/env python3
-"""Richtet die Cloudflare-Zone lasstreffen.at ein (idempotent).
-Plan: docs/ops/cloudflare-proxy-2026-10.md im Repo. Token: /root/.cloudflare-token
-(IP-gefiltert auf 157.180.42.4, deshalb IPv4 erzwingen)."""
-import json, socket, sys, urllib.request, urllib.error
+"""Richtet eine Cloudflare-Zone der Website ein (idempotent).
+
+    python3 cf-setup.py                 # lasstreffen.at (wie bisher)
+    python3 cf-setup.py de              # lasstreffen.de (fn-31, Umzug der Domain)
+    python3 cf-setup.py de --dry-run    # nur lesen, Schreibzugriffe anzeigen
+
+Plan: docs/ops/cloudflare-proxy-2026-10.md im Repo, fuer .de
+docs/ops/de-start-2026-11.md. Token: /root/.cloudflare-token (IP-gefiltert auf
+157.180.42.4, deshalb IPv4 erzwingen). Fuer .de muss die Zone im selben Konto
+angelegt sein und das Token sie umfassen; sonst bricht der Lauf mit einem
+Hinweis ab. GOOGLE_SITE_VERIFICATION_DE (Umgebung) legt den TXT-Eintrag der
+Search Console fuer .de mit an."""
+import json, os, socket, sys, urllib.request, urllib.error
 
 # IPv4 erzwingen (Token-IP-Filter kennt nur 157.180.42.4)
 _orig = socket.getaddrinfo
 socket.getaddrinfo = lambda *a, **k: [r for r in _orig(*a, **k) if r[0] == socket.AF_INET]
 
 TOKEN = open("/root/.cloudflare-token").read().strip()
-ZONE = "962399ba2ed7d14167caf40733fdee2d"
 API = "https://api.cloudflare.com/client/v4"
 ORIGIN = "157.180.42.4"
 
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+PROFILE = args[0] if args else "at"
+DRY_RUN = "--dry-run" in sys.argv
+if PROFILE not in ("at", "de"):
+    sys.exit(f"Unbekanntes Profil {PROFILE!r} (erlaubt: at, de)")
+DOMAIN = "lasstreffen." + PROFILE
+
 
 def cf(method, path, body=None):
+    if DRY_RUN and method != "GET":
+        print(f"  [dry-run] {method} {path} {json.dumps(body, ensure_ascii=False)[:160] if body is not None else ''}")
+        return {"success": True, "result": {}}
     req = urllib.request.Request(API + path, method=method,
         headers={"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json"},
         data=json.dumps(body).encode() if body is not None else None)
@@ -32,9 +50,27 @@ def step(title):
     print(f"\n== {title}")
 
 
+# ---------------------------------------------------------------- Zone
+if PROFILE == "at":
+    ZONE = "962399ba2ed7d14167caf40733fdee2d"
+else:
+    found = cf("GET", f"/zones?name={DOMAIN}").get("result") or []
+    if not found:
+        sys.exit(f"Zone {DOMAIN} nicht gefunden: in Cloudflare anlegen (gleiches Konto wie .at) "
+                 "und im Token unter Zonen-Ressourcen aufnehmen, dann erneut starten.")
+    ZONE = found[0]["id"]
+    print(f"Zone {DOMAIN}: {ZONE} ({found[0].get('status')}), Nameserver {found[0].get('name_servers')}")
+
 # ---------------------------------------------------------------- DNS
 step("DNS-Records")
-want = [
+want_de = [
+    dict(type="A", name="lasstreffen.de", content=ORIGIN, proxied=True, comment="Website (Caddy auf Hetzner, Container nextjs-app-de)"),
+    dict(type="CNAME", name="www", content="lasstreffen.de", proxied=True, comment="Caddy leitet auf Apex um"),
+]
+if os.environ.get("GOOGLE_SITE_VERIFICATION_DE"):
+    want_de.append(dict(type="TXT", name="lasstreffen.de",
+                        content='"google-site-verification=%s"' % os.environ["GOOGLE_SITE_VERIFICATION_DE"].replace("google-site-verification=", "").strip('"')))
+want = want_de if PROFILE == "de" else [
     dict(type="A", name="lasstreffen.at", content=ORIGIN, proxied=True, comment="Website (Caddy auf Hetzner)"),
     dict(type="CNAME", name="www", content="lasstreffen.at", proxied=True, comment="Caddy leitet auf Apex um"),
     dict(type="A", name="api", content=ORIGIN, proxied=False, comment="Supabase-API, DNS-only (apikey-Clients, Pipelines)"),
@@ -51,7 +87,7 @@ existing = cf("GET", f"/zones/{ZONE}/dns_records?per_page=100").get("result") or
 
 
 def fq(n):
-    return n if n.endswith("lasstreffen.at") else n + ".lasstreffen.at"
+    return n if n.endswith(DOMAIN) else n + "." + DOMAIN
 
 
 for w in want:
@@ -123,6 +159,9 @@ waf_rules = [
      "expression": f'(starts_with(http.request.uri.path, "/en/") and http.request.method eq "GET" and http.referer eq "" and {guard})',
      "action": "challenge", "enabled": True},
 ]
+# lasstreffen.de hat kein Englisch (fn-31): die /en-Regel entfaellt dort.
+if PROFILE == "de":
+    waf_rules = [r for r in waf_rules if '"/en/"' not in r["expression"]]
 # Zwei der fuenf Plaetze (Free-Plan-Limit) pflegt /opt/app/traffic-audit.py
 # ("auto: ..."), sie bleiben beim PUT erhalten. Die Sperre steht an erster
 # Stelle: hinter der /en-Challenge erreichte sie /en nie (die Challenge
