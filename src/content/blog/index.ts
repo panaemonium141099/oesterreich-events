@@ -318,6 +318,8 @@ import { post as planetFestivalTourPlayoff12027 } from './posts/planet-festival-
 import { post as holzaLifelovingTour20272027 } from './posts/holza-lifeloving-tour-2027-2027';
 import { post as kabarettGregorSebergSchatzkiste2027 } from './posts/kabarett-gregor-seberg-schatzkiste-2027';
 import { post as salzburgerFestspielePfingsten2027 } from './posts/salzburger-festspiele-pfingsten-2027';
+import { post as wishboneAshRoadWarriorsTour2027 } from './posts/wishbone-ash-road-warriors-tour-2027';
+import { post as wienGimmeGimmePartyKonzert2027 } from './posts/wien-gimme-gimme-party-konzert-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -650,6 +652,8 @@ export const ALL_POSTS: FestivalPost[] = [
   holzaLifelovingTour20272027,
   kabarettGregorSebergSchatzkiste2027,
   salzburgerFestspielePfingsten2027,
+  wishboneAshRoadWarriorsTour2027,
+  wienGimmeGimmePartyKonzert2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
