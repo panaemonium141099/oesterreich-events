@@ -1,0 +1,13 @@
+{
+  "branch_name": "fn-33-kunstler-auf-lasstreffende-verknupfung",
+  "created_at": "2026-12-14T12:17:26.362775Z",
+  "depends_on_epics": [],
+  "id": "fn-33-kunstler-auf-lasstreffende-verknupfung",
+  "next_task": 1,
+  "plan_review_status": "unknown",
+  "plan_reviewed_at": null,
+  "spec_path": ".flow/specs/fn-33-kunstler-auf-lasstreffende-verknupfung.md",
+  "status": "open",
+  "title": "K\u00fcnstler auf lasstreffen.de: Verkn\u00fcpfung \u00fcber den Titel (Stufe 1)",
+  "updated_at": "2026-12-14T12:17:27.034414Z"
+}

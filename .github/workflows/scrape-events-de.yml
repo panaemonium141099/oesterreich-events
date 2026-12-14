@@ -50,6 +50,14 @@ on:
         description: 'Nachprüfung DE: Grenze Freigaben (leer = 300)'
         required: false
         default: ''
+      artist_linking_max_new:
+        description: 'Künstler über Titel DE: Grenze neue Verknüpfungen (leer = 3000)'
+        required: false
+        default: ''
+      artist_linking_max_removed:
+        description: 'Künstler über Titel DE: Grenze entfernte Verknüpfungen (leer = 1500)'
+        required: false
+        default: ''
 
 # Nie zwei DE-Läufe gleichzeitig: die Sperre je Website (host-gate.ts) gilt
 # je Prozess, zwei Läufe würden dieselben Gemeinde-Server doppelt abfragen.
@@ -210,7 +218,7 @@ jobs:
           done
           echo "::warning::AT-Nachbearbeitung läuft seit 180 min, DE startet trotzdem"
 
-      - name: DE-Nachbearbeitung (score → withdrawal → admission_recheck → dedup → dedup_audit → coverage)
+      - name: DE-Nachbearbeitung (score → withdrawal → admission_recheck → dedup → dedup_audit → artist_linking → coverage)
         run: |
           TRIGGER="cron"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -228,6 +236,9 @@ jobs:
           ADMISSION_RECHECK_REPORT_PATH: reports/admission-recheck.json
           ADMISSION_RECHECK_MAX_HOLDS: ${{ github.event.inputs.admission_recheck_max_holds }}
           ADMISSION_RECHECK_MAX_RELEASES: ${{ github.event.inputs.admission_recheck_max_releases }}
+          ARTIST_LINKING_REPORT_PATH: reports/kuenstler-verknuepfung.json
+          ARTIST_LINKING_MAX_NEW: ${{ github.event.inputs.artist_linking_max_new }}
+          ARTIST_LINKING_MAX_REMOVED: ${{ github.event.inputs.artist_linking_max_removed }}
 
       - name: Upload report artifacts
         if: always()

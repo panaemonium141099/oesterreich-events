@@ -7,6 +7,11 @@
  * hat und in welchem Regal er steht; `get-artists-directory.ts` liest die
  * Zeilen, die Seite rendert das Ergebnis.
  *
+ * Neben dem Feed stehen Titel-Verknüpfungen (`source = 'title'`,
+ * title-link.ts, nur Deutschland): derselbe Künstler an einem Event einer
+ * anderen Quelle. Sie zählen als Termin wie Feed-Zeilen; `linked` merkt
+ * sich, dass der Feed den Termin nicht selbst führt.
+ *
  * Unterdrückte Eventim-Zeilen (Dedup, `duplicate_of`) zeigen den sichtbaren
  * Primary, ohne Primary fallen sie weg (gleiche Regel wie die Kachel
  * „Diese Woche live“ in followed-live.ts).
@@ -22,6 +27,9 @@
 import { normalizeArtistName } from './normalize-name';
 import { slugifyPlace } from '@/lib/utils/slugify';
 import { addViennaDays, toViennaDate } from '@/lib/utils/event-time';
+
+/** `event_artists.source` der Titel-Verknüpfungen (title-link.ts). */
+export const TITLE_LINK_SOURCE = 'title';
 
 /** Spielarten für Regale und Filter. */
 export type ArtistKind = 'konzert' | 'kabarett' | 'buehne' | 'klassik' | 'sonstiges';
@@ -42,6 +50,12 @@ export interface DirectoryEvent {
   ticket_url?: string | null;
   is_all_day?: boolean | null;
   duration_type?: string | null;
+  /**
+   * Nur über den Titel verknüpft (title-link.ts): der Feed führt diesen
+   * Termin nicht. Das Blatt zeigt dann nur den Ticketlink des Events selbst,
+   * nie den Künstlerlink des Feeds.
+   */
+  linked?: boolean;
 }
 
 export interface DirectoryArtist {
@@ -65,6 +79,8 @@ export interface DirectoryRow {
   artist_name: string | null;
   artist_image: string | null;
   evo_link: string | null;
+  /** Herkunft der Zeile; ohne Angabe der Feed. */
+  source?: string | null;
   event: DirectoryEventRow | null;
 }
 
@@ -122,7 +138,7 @@ const SERIES_MIN_EVENTS = 10;
  * trägt ein Hauswort und alle Termine liegen an höchstens drei Orten; zehn
  * und mehr Termine am selben Ort; oder kein Termin ist ein Auftritt.
  */
-export function isHouseOrSeries(name: string, events: DirectoryEventRow[]): boolean {
+export function isHouseOrSeries(name: string, events: Array<Pick<DirectoryEventRow, 'location_name' | 'category' | 'tags'>>): boolean {
   const key = compactName(name);
   if (!key) return true;
   const first = compactName(name.split(/[\s\-:,/]/)[0]);
@@ -185,9 +201,10 @@ export interface BuildOptions {
   cityOf?: (plz: string) => string | null;
 }
 
-function stripEvent(e: DirectoryEventRow, opts: BuildOptions): DirectoryEvent {
+function stripEvent(e: DirectoryEventRow, opts: BuildOptions, linked = false): DirectoryEvent {
   const plz = (e.postal_code ?? '').trim();
   return {
+    ...(linked ? { linked: true } : {}),
     id: e.id,
     slug: e.slug ?? null,
     title: e.title,
@@ -219,7 +236,7 @@ export function unresolvedPrimaryIds(rows: DirectoryRow[]): string[] {
  * den Tags, Termine nach Datum, Künstler nach nächstem Termin, dann Name.
  */
 export function buildDirectory(rows: DirectoryRow[], primaries: Map<string, DirectoryEventRow>, opts: BuildOptions = {}): DirectoryArtist[] {
-  const byArtist = new Map<string, { name: string; image: string | null; evoLink: string | null; events: Map<string, DirectoryEventRow> }>();
+  const byArtist = new Map<string, { name: string; image: string | null; evoLink: string | null; events: Map<string, DirectoryEventRow>; fromFeed: Set<string> }>();
   for (const r of rows) {
     const name = (r.artist_name ?? '').trim();
     if (!r.artist_id || !name || !r.event) continue;
@@ -229,14 +246,16 @@ export function buildDirectory(rows: DirectoryRow[], primaries: Map<string, Dire
     if (!event || event.publish_status !== 'published') continue;
 
     const image = r.artist_image?.trim() || null;
+    const fromFeed = r.source !== TITLE_LINK_SOURCE;
     const entry = byArtist.get(r.artist_id);
     if (!entry) {
-      byArtist.set(r.artist_id, { name, image, evoLink: r.evo_link ?? null, events: new Map([[event.id, event]]) });
+      byArtist.set(r.artist_id, { name, image, evoLink: r.evo_link ?? null, events: new Map([[event.id, event]]), fromFeed: new Set(fromFeed ? [event.id] : []) });
       continue;
     }
     if (!entry.image && image) entry.image = image;
     if (!entry.evoLink && r.evo_link) entry.evoLink = r.evo_link;
     if (!entry.events.has(event.id)) entry.events.set(event.id, event);
+    if (fromFeed) entry.fromFeed.add(event.id);
   }
 
   const out: DirectoryArtist[] = [];
@@ -252,7 +271,7 @@ export function buildDirectory(rows: DirectoryRow[], primaries: Map<string, Dire
       evoLink: entry.evoLink,
       kind,
       genre,
-      events: events.slice(0, MAX_EVENTS_PER_ARTIST).map(e => stripEvent(e, opts)),
+      events: events.slice(0, MAX_EVENTS_PER_ARTIST).map(e => stripEvent(e, opts, !entry.fromFeed.has(e.id))),
     });
   }
   return out.sort((a, b) => a.events[0].start_date.localeCompare(b.events[0].start_date) || a.name.localeCompare(b.name, 'de'));
@@ -350,9 +369,15 @@ export function artistBySlug(artists: DirectoryArtist[], slug: string): Director
   const hits = artists.filter(a => a.slug === slug);
   if (hits.length === 0) return null;
   if (hits.length === 1) return hits[0];
-  const seen = new Set<string>();
-  const events: DirectoryEvent[] = [];
-  for (const a of hits) for (const e of a.events) if (!seen.has(e.id)) { seen.add(e.id); events.push(e); }
+  // Führt eine der IDs den Termin aus dem Feed, gilt er nicht als nur verknüpft.
+  const byId = new Map<string, DirectoryEvent>();
+  for (const a of hits) {
+    for (const e of a.events) {
+      const prev = byId.get(e.id);
+      if (!prev || (prev.linked && !e.linked)) byId.set(e.id, e);
+    }
+  }
+  const events = [...byId.values()];
   events.sort((a, b) => a.start_date.localeCompare(b.start_date));
   const first = hits.find(a => a.image) ?? hits[0];
   return { ...first, evoLink: hits.find(a => a.evoLink)?.evoLink ?? null, events: events.slice(0, MAX_EVENTS_PER_ARTIST) };

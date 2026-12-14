@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AT_ONLY_STEPS, forCountry, inRunCountry, pipelineCountry, pipelineWorkflowName, sourceCountry, stepRunsFor } from '@/lib/pipeline/pipeline-country';
+import { AT_ONLY_STEPS, DE_ONLY_STEPS, forCountry, inRunCountry, pipelineCountry, pipelineWorkflowName, runsTitleLinking, sourceCountry, stepRunsFor } from '@/lib/pipeline/pipeline-country';
 
 describe('pipelineCountry', () => {
   it('liest --country vor PIPELINE_COUNTRY, ohne Angabe alle Länder', () => {
@@ -58,6 +58,29 @@ describe('Schritte je Lauf', () => {
     }
   });
 
+  it('die Titel-Verknüpfung der Künstler läuft nur im DE-Lauf, auch nicht im Lauf ohne Land', () => {
+    expect([...DE_ONLY_STEPS]).toEqual(['artist_linking']);
+    for (const step of DE_ONLY_STEPS) {
+      expect(stepRunsFor(step, 'DE'), step).toBe(true);
+      expect(stepRunsFor(step, 'AT'), step).toBe(false);
+      expect(stepRunsFor(step, null), step).toBe(false);
+    }
+    expect(runsTitleLinking('DE')).toBe(true);
+    expect(runsTitleLinking('AT')).toBe(false);
+    expect(runsTitleLinking(null)).toBe(false);
+  });
+
+  it('der DE-Workflow führt den Schritt und reicht Bericht und Grenzen durch', () => {
+    const pipeline = readFileSync(join(process.cwd(), 'src/scripts/scrape-pipeline.ts'), 'utf8');
+    expect(pipeline).toMatch(/runs\('artist_linking'\)[\s\S]{0,200}link-artists\.ts/);
+    // Nach dem Dedup: verknüpft wird, was sichtbar bleibt.
+    expect(pipeline.indexOf("runStep('artist_linking'")).toBeGreaterThan(pipeline.indexOf("runStep('dedup_audit'"));
+    const workflow = readFileSync(join(process.cwd(), '.github/workflows/scrape-events-de.yml'), 'utf8');
+    expect(workflow).toContain('ARTIST_LINKING_REPORT_PATH: reports/kuenstler-verknuepfung.json');
+    expect(workflow).toContain('ARTIST_LINKING_MAX_NEW: ${{ github.event.inputs.artist_linking_max_new }}');
+    expect(workflow).toContain('ARTIST_LINKING_MAX_REMOVED: ${{ github.event.inputs.artist_linking_max_removed }}');
+  });
+
   it('Alarm-Mail und Bericht tragen je System einen eigenen Namen', () => {
     expect(pipelineWorkflowName('AT')).toBe('scrape-pipeline');
     expect(pipelineWorkflowName(null)).toBe('scrape-pipeline');
@@ -67,7 +90,7 @@ describe('Schritte je Lauf', () => {
 
 describe('Wächter: jeder Landesschritt filtert sein Land', () => {
   // Ein Schritt, der im DE-Lauf ohne Filter läuft, fasst AT-Zeilen an (und umgekehrt).
-  const scripts = ['calculate-scores', 'categorize-events', 'withdraw-stale-events', 'admission-recheck', 'dedup', 'dedup-audit', 'coverage-report'];
+  const scripts = ['calculate-scores', 'categorize-events', 'withdraw-stale-events', 'admission-recheck', 'dedup', 'dedup-audit', 'coverage-report', 'link-artists'];
   it.each(scripts)('%s liest das Land des Laufs', (name) => {
     const src = readFileSync(join(process.cwd(), 'src/scripts', `${name}.ts`), 'utf8');
     expect(src).toMatch(/pipelineCountry\(/);

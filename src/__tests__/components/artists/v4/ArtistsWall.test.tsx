@@ -170,6 +170,26 @@ describe('ArtistsWall', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('Blatt: ein nur über den Titel verknüpfter Termin bekommt nie den Künstlerlink des Feeds als Ticketlink', () => {
+    const base = artist('z', 'Olaf Schubert', ['2026-11-04T19:00:00Z', '2026-11-06T19:00:00Z', '2026-11-08T19:00:00Z'], { kind: 'kabarett', genre: 'kabarett' });
+    const events = [
+      base.events[0],
+      { ...base.events[1], linked: true, ticket_url: null, location_name: 'Obereichsfeldhalle' },
+      { ...base.events[2], linked: true, ticket_url: 'https://eventfrog.de/de/p/olaf-schubert-123.html', location_name: 'Stadthalle' },
+    ];
+    render(<ArtistsWall artists={[...ARTISTS, { ...base, events }]} today={TODAY} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Olaf Schubert öffnen' })[0]);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/3 Termine/)).toBeInTheDocument();
+    const tickets = within(dialog).getAllByRole('link', { name: /^Tickets für/ });
+    expect(tickets.map(a => a.getAttribute('href'))).toEqual([
+      'https://www.oeticket.com/noapp/event/z/?affiliate=J70',
+      'https://eventfrog.de/de/p/olaf-schubert-123.html',
+    ]);
+    expect(tickets.map(a => a.getAttribute('data-track-provider'))).toEqual(['eventim', 'eventfrog.de']);
+    expect(within(dialog).getByRole('link', { name: /Obereichsfeldhalle/ })).toHaveAttribute('href', expect.stringMatching(/^\/events\//));
+  });
+
   it('Spotify verbinden: für Gäste und nicht freigegebene Konten unsichtbar, für freigegebene ein Knopf', async () => {
     const { unmount } = render(<ArtistsWall artists={ARTISTS} today={TODAY} />);
     // Gäste sehen die Karte nicht, solange Spotify nur eingetragene Konten zulässt.

@@ -1,7 +1,7 @@
 /**
  * Lader des Künstlerverzeichnisses für /artists (Plakatwand, 2026-11).
  *
- * Liest alle Feed-Künstler mit Termin in Österreich in den nächsten
+ * Liest alle Feed-Künstler mit Termin im Land der Seite in den nächsten
  * DIRECTORY_WINDOW_DAYS Tagen über den cookie-freien Anon-Client (die Seite
  * ist eine ISR-Shell wie die Startseite: kein cookies(), kein auth im
  * RSC-Pfad). PostgREST liefert höchstens 1000 Zeilen je Antwort, deshalb
@@ -69,7 +69,7 @@ async function loadDirectory(now: Date): Promise<ArtistsDirectory> {
   await forEachPage<RawRow>(
     (from, to) => supabase
       .from('event_artists')
-      .select(`artist_id, artist_name, artist_image, evo_link, event:events!inner(${EVENT_COLS})`)
+      .select(`artist_id, artist_name, artist_image, evo_link, source, event:events!inner(${EVENT_COLS})`)
       .eq('event.country', SITE_COUNTRY)
       .or('publish_status.eq.published,duplicate_of.not.is.null', { referencedTable: 'event' })
       .gte('event.start_date', nowIso)

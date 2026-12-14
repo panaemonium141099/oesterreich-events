@@ -69,8 +69,22 @@ export const AT_ONLY_STEPS = [
   'report',
 ] as const;
 
-/** Läuft der Schritt im Lauf dieses Landes? Ohne Land: jeder. */
+/**
+ * Schritte, die nur im DE-Lauf laufen. `artist_linking` (fn-33,
+ * src/scripts/link-artists.ts) verknüpft die Künstler des Eventim-Feeds über
+ * den Titel mit Events anderer Quellen: in Deutschland deckt der Feed das
+ * Land nicht ab, in Österreich schon, dort bleibt das Verzeichnis beim Feed.
+ */
+export const DE_ONLY_STEPS = ['artist_linking'] as const;
+
+/** Verknüpft die Nachbearbeitung dieses Landes Künstler über den Titel? */
+export function runsTitleLinking(country: PipelineCountry | null): country is 'DE' {
+  return country === 'DE';
+}
+
+/** Läuft der Schritt im Lauf dieses Landes? Ohne Land: jeder außer den DE-Schritten. */
 export function stepRunsFor(step: string, country: PipelineCountry | null): boolean {
+  if ((DE_ONLY_STEPS as readonly string[]).includes(step)) return country === 'DE';
   if (!country || country === 'AT') return true;
   return !(AT_ONLY_STEPS as readonly string[]).includes(step);
 }

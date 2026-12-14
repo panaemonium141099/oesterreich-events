@@ -262,6 +262,16 @@ async function main() {
       }, steps);
     }
 
+    // fn-33: Künstler des Eventim-Feeds über den Titel mit den Events der
+    // übrigen Quellen verknüpfen (event_artists, source = 'title'). Nach dem
+    // Dedup: verknüpft wird, was sichtbar bleibt. Nur im DE-Lauf, in
+    // Österreich deckt der Feed das Land ab.
+    if (runs('artist_linking')) {
+      steps.artist_linking = await runStep('artist_linking', async () => {
+        execStep('Link feed artists by event title', `npx tsx ${envFlag}src/scripts/link-artists.ts`);
+      }, steps);
+    }
+
     // Wächter: keine schreibende SECURITY-DEFINER-Funktion darf für anon
     // ausführbar sein (sonst kann jeder publish_status ändern). Prüft den
     // echten Prod-Zustand, nicht nur die Migrationsdateien.
