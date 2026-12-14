@@ -3,8 +3,9 @@
  *
  * Genannt wird nur, was die deutsche Seite ausspielt: Gemeindekalender (die
  * Adapter des DE-Nachtlaufs, `src/lib/scrapers/de/nachtlauf.ts`), der
- * Eventim-Feed, die Eventfrog-API, die Ortsdaten (`data/gemeinden-de.json`,
- * `data/plz-de.json`, `data/stammdaten-de/`) und die Karte. Namensnennungen
+ * Eventim-Feed, die Eventfrog-API, das Künstlerregister (Wikidata, fn-34),
+ * die Ortsdaten (`data/gemeinden-de.json`, `data/plz-de.json`,
+ * `data/stammdaten-de/`) und die Karte. Namensnennungen
  * wie in `src/scripts/build-stammdaten-de.ts`.
  */
 export interface SourceEntry {
@@ -57,6 +58,20 @@ export const SOURCE_CATEGORIES_DE: SourceCategory[] = [
         license: 'Public API',
         description:
           'Veranstaltungen aus der öffentlichen Schnittstelle von Eventfrog. Jede Event-Seite verlinkt auf den Eintrag bei Eventfrog.',
+      },
+    ],
+  },
+  {
+    title: 'Künstler',
+    icon: '🎤',
+    sources: [
+      {
+        name: 'Wikidata',
+        url: 'https://www.wikidata.org/',
+        license: 'CC0 1.0',
+        licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/deed.de',
+        description:
+          'Abgleich von Künstlernamen aus Veranstaltungstiteln: ob Wikidata einen Namen als Künstler oder als Gruppe führt. Übernommen wird nur diese Bestätigung, kein Text und kein Bild.',
       },
     ],
   },
