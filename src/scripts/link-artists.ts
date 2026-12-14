@@ -10,12 +10,22 @@
  * einfügen, Name und Bild nachziehen, nicht mehr gefundene löschen.
  * Feed-Zeilen (`source = 'eventim'`) fasst er nie an.
  *
+ * Davor die Entdeckung (fn-34, src/lib/artists/title-discovery.ts): der
+ * Feed ist österreichisch geprägt, wer nur in Deutschland tourt, fehlt ihm.
+ * Titelanfänge, die mit demselben Programm in mindestens zwei Gemeinden
+ * stehen, schlägt der Lauf bei Wikidata nach; als lebender Künstler oder als
+ * Gruppe bestätigte Namen stehen in `artist_register` und gehören danach
+ * zum Vokabular (`artist_id = 'wd:<Q-ID>'`). Antwortet das Register nicht,
+ * verknüpft der Lauf mit dem Bestand und endet rot.
+ *
  * Läuft in der Nachbearbeitung nach dem Dedup (sichtbar ist dann, was
  * sichtbar bleibt), nur im DE-Lauf (`DE_ONLY_STEPS`). Sicherheitsventil: zu
- * viele neue oder entfernte Verknüpfungen → nichts schreiben, Schritt rot.
+ * viele neue oder entfernte Verknüpfungen → nichts schreiben, Schritt rot;
+ * zu viele neu angenommene Künstler → Register nicht schreiben, Schritt rot.
  *
  *   npm run link:artists -- --country DE --dry-run --report r.json
  *   npm run link:artists -- --country DE --max-new 6000
+ *   npm run link:artists -- --country DE --skip-discovery
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -27,11 +37,15 @@ import {
   pairKey,
   planTitleLinks,
   TITLE_LINK_SOURCE,
+  withRegister,
   type ExistingArtistRow,
   type FeedArtistRow,
   type LinkEvent,
+  type RegisterArtist,
   type TitleLink,
 } from '../lib/artists/title-link';
+import { decide, findCandidates, toLookUp, type Candidate, type RegisterDecision, type RegisterRow } from '../lib/artists/title-discovery';
+import { lookupRegister } from '../lib/artists/wikidata-register';
 import { viennaDayBoundsUtc } from '../lib/pipeline/dedup-evidence';
 import { viennaToday } from '../lib/utils/event-time';
 import { reportStepReason } from '../lib/pipeline/step-reason';
@@ -47,6 +61,7 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes('--dry-run');
+const SKIP_DISCOVERY = args.includes('--skip-discovery');
 /** Argument, sonst Umgebungsvariable (Freigabe per workflow_dispatch), sonst Standard. */
 function numArg(name: string, fallback: number, envName: string): number {
   const i = args.indexOf(name);
@@ -63,6 +78,9 @@ const REPORT_PATH = (reportIdx >= 0 ? args[reportIdx + 1] : null) ?? process.env
 const LIMITS = {
   maxNew: numArg('--max-new', 3000, 'ARTIST_LINKING_MAX_NEW'),
   maxRemoved: numArg('--max-removed', 1500, 'ARTIST_LINKING_MAX_REMOVED'),
+  // Entdeckung: erster Lauf (Prod 14.12.2026) 349 Kandidaten, 104 angenommen.
+  maxLookups: numArg('--max-lookups', 400, 'ARTIST_REGISTER_MAX_LOOKUPS'),
+  maxAccepted: numArg('--max-accepted', 300, 'ARTIST_REGISTER_MAX_ACCEPTED'),
 };
 // PostgREST trägt .in()-Listen im Query-String: höchstens 200 je Aufruf.
 const CHUNK = 200;
@@ -74,6 +92,75 @@ const one = <T>(v: OneOrMany<T>): T | null => (Array.isArray(v) ? (v[0] ?? null)
 
 type FeedRow = Omit<FeedArtistRow, 'event'> & { event_id: string; event: OneOrMany<NonNullable<FeedArtistRow['event']>> };
 type TitleRow = ExistingArtistRow & { event: OneOrMany<{ country: string | null; start_date: string }> };
+type ScanEvent = LinkEvent & { gemeinde_key: string | null; postal_code: string | null };
+type StoredRegisterRow = RegisterRow & { name: string; external_id: string | null; tribute: boolean; country: string };
+
+interface Discovery {
+  candidates: Candidate[];
+  lookedUp: number;
+  decisions: RegisterDecision[];
+  /** Angenommene Künstler des Landes: Bestand plus die dieses Laufs. */
+  artists: RegisterArtist[];
+  /** Warum der Schritt am Ende rot wird (Register nicht erreichbar, Ventil). */
+  failure: string | null;
+  /** Entscheidungen, die geschrieben werden dürfen. */
+  write: RegisterDecision[];
+}
+
+/**
+ * Entdeckung: Kandidaten aus den Titeln, neue beim Register nachschlagen.
+ * Wirft nicht bei einem Ausfall des Registers: die Verknüpfung läuft dann
+ * mit dem Bestand, `failure` nennt den Grund.
+ */
+async function discover(events: readonly ScanEvent[], feedNames: ReadonlySet<string>, country: string, now: Date): Promise<Discovery> {
+  const rows: StoredRegisterRow[] = [];
+  await forEachPage<StoredRegisterRow>(
+    (from, to) => supabase
+      .from('artist_register')
+      .select('name_key, name, status, reason, checked_at, external_id, tribute, country')
+      .eq('country', country)
+      .order('name_key')
+      .range(from, to) as unknown as Page<StoredRegisterRow>,
+    (page) => { rows.push(...page); },
+    { label: 'link-artists: Register' },
+  );
+  const stored: RegisterArtist[] = rows
+    .filter(r => r.status === 'accepted' && r.external_id)
+    .map(r => ({ name_key: r.name_key, name: r.name, external_id: r.external_id!, tribute: r.tribute }));
+  const result: Discovery = { candidates: [], lookedUp: 0, decisions: [], artists: stored, failure: null, write: [] };
+  if (SKIP_DISCOVERY) return result;
+
+  result.candidates = findCandidates(
+    events.map(e => ({ title: e.title, place: e.gemeinde_key || e.postal_code })),
+    feedNames,
+  );
+  const todo = toLookUp(result.candidates, rows, now, LIMITS.maxLookups);
+  result.lookedUp = todo.length;
+  if (todo.length === 0) return result;
+
+  try {
+    const matches = await lookupRegister(todo, {
+      userAgent: process.env.ARTIST_REGISTER_USER_AGENT || undefined,
+      log: (msg) => console.warn(`[link-artists] ${msg}`),
+    });
+    result.decisions = todo.map(c => decide(c, matches));
+  } catch (err) {
+    result.failure = `Register nicht erreichbar, mit dem Bestand verknüpft: ${err instanceof Error ? err.message : String(err)}`;
+    return result;
+  }
+
+  const accepted = result.decisions.filter(d => d.status === 'accepted');
+  if (accepted.length > LIMITS.maxAccepted) {
+    result.failure = `Sicherheitsventil, Register nicht geschrieben: ${accepted.length} neu angenommene Künstler > ${LIMITS.maxAccepted}`;
+    return result;
+  }
+  result.write = result.decisions;
+  result.artists = [
+    ...stored,
+    ...accepted.map(d => ({ name_key: d.name_key, name: d.name, external_id: d.external_id!, tribute: d.tribute })),
+  ];
+  return result;
+}
 
 async function main() {
   const country = pipelineCountry();
@@ -108,17 +195,21 @@ async function main() {
   const vocabulary = buildVocabulary(feedRows);
 
   // 2. Kommende sichtbare Events des Landes, nach id geblättert.
-  const events: LinkEvent[] = [];
-  await forEachPageById<LinkEvent>((afterId) => {
+  const events: ScanEvent[] = [];
+  await forEachPageById<ScanEvent>((afterId) => {
     const page = forCountry(supabase
       .from('events')
-      .select('id, title, location_name, start_date')
+      .select('id, title, location_name, start_date, gemeinde_key, postal_code')
       .eq('publish_status', 'published')
       .gte('start_date', fromIso), country)
       .order('id')
       .limit(POSTGREST_MAX_ROWS);
-    return (afterId ? page.gt('id', afterId) : page) as unknown as Page<LinkEvent>;
+    return (afterId ? page.gt('id', afterId) : page) as unknown as Page<ScanEvent>;
   }, (page) => { events.push(...page); }, { label: 'link-artists: Events' });
+
+  // 2b. Entdeckung: weitere Künstler aus den Titeln, gegen das Register geprüft.
+  const discovery = await discover(events, vocabulary.feedNames, country, now);
+  const artists = withRegister(vocabulary, discovery.artists);
 
   // 3. Bestand: Titel-Zeilen an kommenden Events des Landes (auch an
   //    inzwischen unterdrückten: die sollen weg).
@@ -141,7 +232,7 @@ async function main() {
     { label: 'link-artists: Bestand' },
   );
 
-  const plan = planTitleLinks(vocabulary.artists, events, credited);
+  const plan = planTitleLinks(artists, events, credited);
   const diff = diffTitleLinks(plan.links, existing);
 
   const byId = new Map(events.map(e => [e.id, e]));
@@ -150,8 +241,14 @@ async function main() {
   const top = [...perArtist].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'));
   const ruleCount = (rule: TitleLink['rule']) => plan.links.filter(l => l.rule === rule).length;
 
-  console.log(`[link-artists] Land ${country}: ${events.length} Events (ab ${fromIso}), ${vocabulary.artists.length} Künstler im Vokabular`);
+  const newlyAccepted = discovery.write.filter(d => d.status === 'accepted');
+  console.log(`[link-artists] Land ${country}: ${events.length} Events (ab ${fromIso}), ${artists.length} Künstler im Vokabular (${vocabulary.artists.length} aus dem Feed, ${artists.length - vocabulary.artists.length} aus dem Register)`);
   console.log(`  Feed: ${feedRows.length} Zeilen, ${vocabulary.houses} Häuser und Reihen draußen, ${vocabulary.unusable} Namen zu kurz`);
+  console.log(SKIP_DISCOVERY
+    ? '  Entdeckung: übersprungen'
+    : `  Entdeckung: ${discovery.candidates.length} Kandidaten, ${discovery.lookedUp} nachgeschlagen, ${newlyAccepted.length} angenommen, ${discovery.write.length - newlyAccepted.length} ohne Eintrag`);
+  if (discovery.failure) console.error(`[link-artists] ${discovery.failure}`);
+  for (const d of newlyAccepted.slice(0, 15)) console.log(`    angenommen ${d.name} (${d.kind}, ${d.external_id}, ${d.places} Gemeinden)`);
   console.log(`  Soll: ${plan.links.length} Verknüpfungen für ${perArtist.size} Künstler (Titelanfang ${ruleCount('lead')}, letztes Titelstück ${ruleCount('segment')}, „mit“ ${ruleCount('with')})`);
   console.log(`  Nicht verknüpft: ${plan.creditedByFeed} nennt der Feed selbst, ${plan.references} Verweise (Tribute, Cover), ${plan.ambiguous.length} Allerweltsnamen, ${plan.series.length} Reihen am selben Ort`);
   console.log(`  Bestand: ${existing.length} Titel-Zeilen | neu ${diff.insert.length} | nachziehen ${diff.refresh.length} | entfernen ${diff.remove.length}`);
@@ -168,10 +265,19 @@ async function main() {
       at: now.toISOString(),
       country,
       limits: LIMITS,
+      discovery: {
+        skipped: SKIP_DISCOVERY,
+        candidates: discovery.candidates.length,
+        lookedUp: discovery.lookedUp,
+        accepted: discovery.decisions.filter(d => d.status === 'accepted'),
+        rejected: discovery.decisions.filter(d => d.status === 'rejected').map(d => d.name),
+        failure: discovery.failure,
+      },
       counts: {
         events: events.length,
         feedRows: feedRows.length,
-        vocabulary: vocabulary.artists.length,
+        vocabulary: artists.length,
+        vocabularyFeed: vocabulary.artists.length,
         houses: vocabulary.houses,
         unusable: vocabulary.unusable,
         links: plan.links.length,
@@ -208,6 +314,27 @@ async function main() {
   }
 
   const updatedAt = now.toISOString();
+
+  // Register zuerst: die Verknüpfungen unten führen dessen IDs.
+  for (let i = 0; i < discovery.write.length; i += BATCH) {
+    const batch = discovery.write.slice(i, i + BATCH).map(d => ({
+      name_key: d.name_key,
+      name: d.name,
+      status: d.status,
+      register: 'wikidata',
+      external_id: d.external_id,
+      kind: d.kind,
+      tribute: d.tribute,
+      reason: d.reason,
+      places: d.places,
+      country,
+      checked_at: updatedAt,
+    }));
+    const { error } = await supabase.from('artist_register').upsert(batch, { onConflict: 'name_key' });
+    if (error) throw new Error(`Register schreiben ab ${i}: ${error.message}`);
+  }
+  if (discovery.write.length > 0) console.log(`[link-artists] Register: ${discovery.write.length} Namen geschrieben`);
+
   const row = (l: TitleLink) => ({
     event_id: l.event_id,
     artist_id: l.artist_id,
@@ -259,6 +386,12 @@ async function main() {
     }
   }
   console.log(`[link-artists] geschrieben: ${inserted} neu, ${refreshed} nachgezogen, ${removed} entfernt`);
+
+  // Die Verknüpfung steht; der Ausfall des Registers macht den Schritt trotzdem rot.
+  if (discovery.failure) {
+    reportStepReason(discovery.failure);
+    process.exit(1);
+  }
 }
 
 main().catch((err) => {

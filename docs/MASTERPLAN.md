@@ -944,11 +944,63 @@ Migration, kein Lauf für Österreich.
   im Artefakt `scrape-reports-de`. Der Eventim-Sync liest und löscht seit
   fn-33 nur noch Zeilen seiner eigenen `source`.
 
-**Offen:** Stufe 2 (Künstler aus den eigenen Titeln entdecken: 329
-Titelanfänge nach dem Muster „Name – Programm“ stehen in mindestens drei
-Gemeinden, 47 davon kennt der Feed; Prüfung jedes Kandidaten gegen
-MusicBrainz oder Wikidata) und Stufe 3 (strukturierte Ticketquelle für
-Deutschland, hängt an der Klärung mit eventim.de, §3.17).
+**Erster Lauf (14.12.2026, nach dem Deploy):** 1.107 Verknüpfungen
+geschrieben, ein zweiter Lauf ändert nichts. Die DE-Sitemap führt danach 285
+Künstlerseiten statt 184; der SEO-Vergleich für lasstreffen.at zeigt auf 43
+Seiten keine Abweichung.
+
+**Stufe 2 (fn-34, gebaut 14.12.2026): Künstler aus den Titeln entdecken.**
+Das Vokabular des Feeds ist österreichisch geprägt; wer nur in Deutschland
+tourt, fehlt. Derselbe Schritt findet deshalb vor dem Verknüpfen weitere
+Namen in den Titeln und prüft jeden gegen Wikidata
+(`src/lib/artists/title-discovery.ts`, Abruf `wikidata-register.ts`,
+Ergebnis in der Tabelle `artist_register`).
+
+- **Kandidat:** Titelanfang bis zum ersten Trenner, zwei bis fünf Wörter,
+  dem Feed unbekannt (auch nicht Anfang eines Feed-Namens), und derselbe
+  Anfang steht mit demselben Programm in mindestens zwei Gemeinden. Nennt
+  der Titel selbst jemanden („Generation Sex! - Comedyshow mit Tatjana
+  Meissner“), ist der Anfang der Name der Show und kein Beleg.
+- **Angenommen:** Wikidata führt genau diesen Namen (Label oder Alias) als
+  lebenden Menschen mit einem Beruf unterhalb von „Künstler“ oder als
+  Musikgruppe, Comedy-Gruppe oder Duo. Eine Gruppe, deren Name auch ein
+  Musikwerk bezeichnet, zählt nicht („Carmina Burana - Carl Orff“ ist die
+  Kantate).
+- **Warum „dasselbe Programm in zwei Gemeinden“:** von 560 Titelanfängen in
+  mindestens drei Gemeinden haben 240 irgendeinen Wikidata-Eintrag gleichen
+  Namens, darunter „St. Martin“ (ein Komponist), „Offenes Singen“ (ein
+  Chor), „Tai Chi“ (eine Band). Keiner davon hat ein gemeinsames Programm.
+- **Probelauf gegen Prod (14.12.2026):** 478 Kandidaten, die ersten 400
+  nachgeschlagen (Budget je Lauf), 150 angenommen (133 Menschen, 17
+  Gruppen). Mit ihnen 2.202 Verknüpfungen für 468 Künstler statt 1.107 für
+  319. In der Durchsicht aller angenommenen Namen und von rund 90 neuen
+  Titeln blieb kein Fehltreffer stehen; die drei gefundenen („Carmina
+  Burana“, „Generation Sex“, „Die Schlümpfe“ als Anfang eines Feed-Namens)
+  sind jeweils eine Regel geworden.
+- **Register:** Wikidata Query Service, 50 Namen je Abfrage samt
+  Typprüfung, eine Abfrage zur Zeit. Die Action API lässt ohne Anmeldung 10
+  Abrufe je Minute zu (mit User-Agent-Kennung 200) und bräuchte zwei Abrufe
+  je Name. Der Lauf nennt sich wie die Scraper mit der Quellenseite;
+  Wikidata (CC0) steht auf /quellen. Abgelehnte Namen prüft der Lauf
+  frühestens nach 30 Tagen erneut.
+- **Eingriff von Hand:** einen falsch angenommenen Künstler entfernt
+  `update artist_register set status = 'rejected', reason = 'manual' where
+  name_key = '…'`; die Entdeckung dreht das nie zurück, der nächste Lauf
+  löscht seine Titel-Zeilen.
+- **Betrieb:** Antwortet das Register nicht, verknüpft der Lauf mit dem
+  Bestand und endet rot. Ventil 300 neu angenommene Künstler je Lauf
+  (`artist_register_max_accepted`), Budget 400 Namen
+  (`artist_register_max_lookups`). Künstler aus dem Register tragen
+  `artist_id = 'wd:<Q-ID>'` und kein Bild; die Karte zeigt den
+  Anfangsbuchstaben. Für sie gilt die Reihen-Regel nicht (Jürgen von der
+  Lippe, 16 Abende in einem Berliner Haus).
+- **Grenzen:** keine Namen aus einem Wort; wer nicht in Wikidata steht,
+  bleibt draußen (Till Frömmel, 26 Gemeinden mit einem Programm); die
+  Spielart kommt weiter aus den Tags der DE-Termine.
+
+**Offen:** Stufe 3 (strukturierte Ticketquelle für Deutschland, hängt an
+der Klärung mit eventim.de, §3.17). Für Stufe 2 denkbar: ein zweites
+Register (MusicBrainz) und Bilder aus Wikimedia Commons mit Bildnachweis.
 
 ## 4. Getroffene Grundsatz-Entscheidungen (2026-07-07)
 

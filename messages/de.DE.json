@@ -81,7 +81,8 @@
     "pageMetaTitle": "{name}: Termine in Deutschland",
     "pageMetaDescription": "{name} live in Deutschland: {count} Termine, zuerst am {first}. Alle Termine mit Tickets.",
     "pageMetaDescriptionOne": "{name} live in Deutschland am {first}. Termin mit Tickets.",
-    "pageDates": "Termine in Deutschland"
+    "pageDates": "Termine in Deutschland",
+    "source": "Termine von Eventim und aus Veranstaltungskalendern. Die Quelle steht beim jeweiligen Termin."
   },
   "Auth": {
     "emailPlaceholder": "name@beispiel.de",

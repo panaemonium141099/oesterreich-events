@@ -44,7 +44,12 @@
  *   - Reihen am selben Ort: fünf und mehr Tage am selben Veranstaltungsort
  *     sind die eigene Inszenierung eines Hauses („Fack Ju Göhte - Das
  *     Musical“ 14-mal auf einer Waldbühne), kein Gastspiel des Künstlers aus
- *     dem Feed.
+ *     dem Feed. Für Künstler, die das Register als Mensch oder Gruppe
+ *     bestätigt, gilt das nicht (Jürgen von der Lippe, 16 Abende in einem
+ *     Berliner Haus).
+ *
+ * Das Vokabular wächst um das Register (`withRegister`, fn-34): Künstler,
+ * die die Entdeckung in den Titeln findet und Wikidata bestätigt.
  *
  * Messung an Prod (14.12.2026) und Stichproben: docs/MASTERPLAN.md §3.19.
  * Neue Fehlerfälle als Test in `title-link.test.ts` ergänzen.
@@ -113,6 +118,21 @@ const REFERENCE = /\b(tribut\w*|hommage|cover\w*|revival|songbook|story|stories|
 
 const isNumber = (w: string) => /^\d+$/.test(w);
 
+/** Vermerk oder Zahl vor dem Namen („Ausverkauft“, „20 Jahre“)? */
+export function isLeadLabel(word: string): boolean {
+  return LEAD_LABELS.has(word) || isNumber(word);
+}
+
+/** Trägt der Titel ein Verweiswort (Tribute, Cover, Hommage, „Songs von“)? */
+export function refersToOthers(title: string): boolean {
+  return REFERENCE.test(fold(title ?? ''));
+}
+
+/** Name als Wortfolge, wie `titleWords` sie liefert: der Schlüssel für den Abgleich. */
+export function nameKey(name: string): string {
+  return titleWords(name).map(x => x.w).join(' ');
+}
+
 /** Fünf Tage am selben Ort: Dauerangebot statt Gastspiel. */
 export const SERIES_MIN_DAYS = 5;
 
@@ -139,10 +159,17 @@ export interface VocabArtist {
   words: string[];
   /** Tritt selbst als Tribute- oder Cover-Programm auf: Verweiswörter im Titel sind dann kein Ausschluss. */
   tribute: boolean;
+  /**
+   * Im Register als Mensch oder Gruppe bestätigt (title-discovery.ts): viele
+   * Tage am selben Ort sind dann eine Gastspielreihe, keine Hausinszenierung.
+   */
+  verified?: boolean;
 }
 
 export interface Vocabulary {
   artists: VocabArtist[];
+  /** Schlüssel (`nameKey`) aller Feed-Namen, auch der Häuser und der zu kurzen. */
+  feedNames: Set<string>;
   /** Feed-Künstler, die als Haus oder Reihe draußen bleiben. */
   houses: number;
   /** Namen ohne suchbares Wort oder zu kurz. */
@@ -177,9 +204,11 @@ export function buildVocabulary(rows: readonly FeedArtistRow[]): Vocabulary {
 
   let houses = 0;
   let unusable = 0;
+  const feedNames = new Set<string>();
   const byName = new Map<string, VocabArtist & { rows: number }>();
   for (const [id, entry] of byId) {
     const words = titleWords(entry.name).map(x => x.w);
+    if (words.length > 0) feedNames.add(words.join(' '));
     const letters = words.join('').length;
     if (words.length === 0 || letters < (words.length === 1 ? SINGLE_WORD_MIN : NAME_MIN_LETTERS) || words.every(isNumber)) {
       unusable += 1;
@@ -205,7 +234,37 @@ export function buildVocabulary(rows: readonly FeedArtistRow[]): Vocabulary {
   const artists = [...byName.values()]
     .map(({ rows: _rows, ...a }) => a)
     .sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
-  return { artists, houses, unusable };
+  return { artists, feedNames, houses, unusable };
+}
+
+/** Ein angenommener Künstler aus dem Register (`artist_register`, title-discovery.ts). */
+export interface RegisterArtist {
+  /** Schlüssel des Namens (`nameKey`). */
+  name_key: string;
+  name: string;
+  /** ID im Register, etwa die Wikidata-ID. */
+  external_id: string;
+  tribute: boolean;
+}
+
+/** Präfix der `artist_id` für Künstler aus Wikidata. */
+export const REGISTER_ID_PREFIX = 'wd:';
+
+/**
+ * Vokabular aus Feed und Register. Der Feed gewinnt: führt er einen Namen
+ * selbst (auch als Haus), kommt der Register-Künstler nicht dazu. Register-
+ * Künstler tragen kein Bild.
+ */
+export function withRegister(vocabulary: Vocabulary, register: readonly RegisterArtist[]): VocabArtist[] {
+  const out = [...vocabulary.artists];
+  const seen = new Set(vocabulary.feedNames);
+  for (const r of [...register].sort((a, b) => a.name_key.localeCompare(b.name_key))) {
+    const words = r.name_key.split(' ').filter(Boolean);
+    if (words.length === 0 || !r.external_id || seen.has(r.name_key)) continue;
+    seen.add(r.name_key);
+    out.push({ id: `${REGISTER_ID_PREFIX}${r.external_id}`, name: r.name, image: null, words, tribute: r.tribute, verified: true });
+  }
+  return out;
 }
 
 // ── Fundstellen im Titel ───────────────────────────────────────────────────
@@ -390,7 +449,7 @@ export function planTitleLinks(
     return venue ? pairKey(f.artist.id, venue) : null;
   };
   for (const f of found) {
-    if (ambiguousIds.has(f.artist.id)) continue;
+    if (ambiguousIds.has(f.artist.id) || f.artist.verified) continue;
     const key = venueKey(f);
     if (!key) continue;
     const set = days.get(key) ?? new Set<string>();
