@@ -49,6 +49,22 @@ höchstens 5 Anzeigen-Abrufen je Fenster; neben der Welle ein Dauer-Muster
 /en löst. Gesperrt wird in Stufe S ab SLOW_BLOCK_CHL_MIN gelösten
 Challenges, sonst Challenge.
 
+Dritte Stufe L (seit 2026-12-14), je Kennung UND Land: zwei Tage nach
+Stufe S kam ein Muster über die aktuellen Kennungen Chrome/158 und 159
+Windows, nur aus den USA und Großbritannien (113 Pageviews am 14.12. bis
+13:40 Uhr, 19 % des Tages, 34 IPs, kein Anzeigen-Abruf). Je Kennung gerechnet
+sieht es menschlich aus, weil Besucher aus Österreich dieselbe Kennung
+tragen und über Google kommen; und es nutzt jede IP mehrfach, Stufe S greift
+nicht. Das Trennmerkmal: aus diesen Ländern hatte die Kennung keinen einzigen
+externen Referrer (leer, Challenge-Rückkehr oder eigene Website), aus
+Österreich 78 von 190. Stufe L urteilt deshalb über das Paar Kennung + Land
+(visitor_country, außer LAND_HOME) ab LAND_MIN_PV Pageviews von mindestens
+LAND_MIN_IPS IPs in SLOW_HOURS Stunden, wenn höchstens LAND_EXT_SHARE der
+Pageviews einen externen Referrer und höchstens LAND_ADREQ_SHARE einen
+Anzeigen-Abruf haben. Die Regel trifft dann nur diese Kennung aus diesem
+Land (ip.src.country), wieder nur ohne Referer. Die IP-Mindestzahl schützt
+den einen Menschen, der viele Seiten direkt aufruft.
+
 Kennungen verfallen nach EXPIRE_DAYS ohne Treffer; gesperrte erst nach
 EXPIRE_DAYS_BLOCK, weil eine gesperrte Welle im Tracker nicht mehr auftaucht.
 
@@ -100,6 +116,15 @@ SLOW_MIN_PV = 20
 SLOW_IPS_PER_PV = 0.90
 SLOW_SESS_PER_PV = 0.90
 SLOW_BLOCK_CHL_MIN = 5
+# Stufe L: Kennung + Land (Fenster SLOW_HOURS). Heimatländer der beiden
+# Seiten sind ausgenommen: dort trägt dieselbe Kennung echte Besucher.
+LAND_HOME = {"AT", "DE"}
+LAND_MIN_PV = 30
+LAND_MIN_IPS = 10
+LAND_EXT_SHARE = 0.05    # Anteil Pageviews mit externem Referrer (Google zählt dazu)
+LAND_ADREQ_SHARE = 0.05  # Anzeigen-Abrufe je Pageview (Menschen: rund 0,5)
+MAX_EXPRESSION = 4000    # Cloudflare lehnt Ausdrücke über 4 KB ab
+COUNTRY_CODE = re.compile(r"[A-Z][A-Z0-9]")
 EXPIRE_DAYS = 7
 EXPIRE_DAYS_BLOCK = 30
 MAX_UAS = 20          # Ausdruck bleibt unter Cloudflares 4-KB-Grenze
@@ -145,17 +170,20 @@ def psql(sql):
     return [row.split(SEP) for row in out.stdout.splitlines() if row]
 
 
-def load_rows(hours):
+def load_rows(hours, by_country=False):
+    """Zähler je Kennung; mit by_country je Kennung und Land (nur Zeilen mit Land)."""
+    country_col = ", visitor_country" if by_country else ""
+    country_where = " and visitor_country is not null" if by_country else ""
     sql = f"""
 with e as (
-  select user_agent, event_type, ip_hash, session_id, referrer, page,
+  select user_agent, event_type, ip_hash, session_id, referrer, page{country_col},
          (created_at at time zone 'Europe/Vienna') lt,
          -- Rückkehr aus einer Cloudflare-Challenge: Referrer ist die eigene Seite
          (coalesce(referrer, '') <> '' and (referrer like '%__cf_chl_tk=%'
            or regexp_replace(split_part(referrer, '?', 1), '^https?://[^/]+', '') = split_part(page, '?', 1))) chl
   from analytics_events
   where created_at >= now() - interval '{int(hours)} hours'
-    and event_type in ('page_view', 'ad_request')
+    and event_type in ('page_view', 'ad_request'){country_where}
 )
 select coalesce(user_agent, ''),
   count(*) filter (where event_type = 'page_view') pv,
@@ -167,17 +195,23 @@ select coalesce(user_agent, ''),
   count(*) filter (where event_type = 'page_view' and extract(hour from lt) < 6) night,
   count(*) filter (where event_type = 'ad_request') adreq,
   count(distinct ip_hash) filter (where event_type = 'ad_request') adips,
-  count(distinct session_id) filter (where event_type = 'page_view') sess
+  count(distinct session_id) filter (where event_type = 'page_view') sess,
+  -- externer Referrer: weder leer noch Challenge-Rückkehr noch die eigene Website
+  count(*) filter (where event_type = 'page_view' and coalesce(referrer, '') <> '' and not chl
+                   and referrer !~* '^https?://([a-z0-9-]+\\.)*lasstreffen\\.(at|de)(/|$)') ext{country_col}
 from e
-group by 1
+group by 1{", 13" if by_country else ""}
 order by pv desc;
 """
     rows = []
     for r in psql(sql):
+        if len(r) != (13 if by_country else 12):
+            continue
         ua, *nums = r
-        pv, ips, noref, chl, gref, en, night, adreq, adips, sess = (int(x) for x in nums)
-        rows.append(dict(ua=ua, pv=pv, ips=ips, noref=noref, chl=chl, gref=gref, en=en,
-                         night=night, adreq=adreq, adips=adips, sess=sess, hours=int(hours)))
+        country = nums.pop() if by_country else None
+        pv, ips, noref, chl, gref, en, night, adreq, adips, sess, ext = (int(x) for x in nums)
+        rows.append(dict(ua=ua, country=country, pv=pv, ips=ips, noref=noref, chl=chl, gref=gref, en=en,
+                         night=night, adreq=adreq, adips=adips, sess=sess, ext=ext, hours=int(hours)))
     return rows
 
 
@@ -237,9 +271,34 @@ def classify_slow(r):
     return None
 
 
+def classify_land(r):
+    """Stufe L über SLOW_HOURS je Kennung und Land: gibt 'L' oder None zurück."""
+    pv = r["pv"]
+    if pv < LAND_MIN_PV or not r["ua"] or DECLARED_BOT.search(r["ua"]):
+        return None
+    country = r.get("country") or ""
+    if not COUNTRY_CODE.fullmatch(country) or country in LAND_HOME:
+        return None
+    if r["ips"] < LAND_MIN_IPS:
+        return None
+    if r["ext"] / pv > LAND_EXT_SHARE or r["adreq"] / pv > LAND_ADREQ_SHARE:
+        return None
+    return "L"
+
+
+def state_key(r):
+    """Schlüssel in state.json: die Kennung, bei Stufe L Kennung + Land."""
+    return f"{r['ua']} @{r['country']}" if r.get("country") else r["ua"]
+
+
+def rule_entry(key, s):
+    """(Kennung, Land oder None) eines state-Eintrags für die Cloudflare-Regel."""
+    return (s.get("ua", key), s.get("country"))
+
+
 def solves_challenge(r):
     """True, wenn die Kennung nachweislich durch die Challenge kommt."""
-    need = SLOW_BLOCK_CHL_MIN if r.get("sig") == "S" else BLOCK_CHL_MIN
+    need = SLOW_BLOCK_CHL_MIN if r.get("sig") in ("S", "L") else BLOCK_CHL_MIN
     return r["chl"] >= need and r["chl"] / r["pv"] >= BLOCK_CHL_SHARE
 
 
@@ -284,16 +343,31 @@ def cf(method, path, body=None):
     return d["result"]
 
 
-def cf_expression(uas):
-    quoted = " ".join('"' + ua.replace("\\", "\\\\").replace('"', '\\"') + '"' for ua in uas)
-    return (f"(http.user_agent in {{{quoted}}} and http.referer eq \"\" "
+def cf_expression(entries):
+    """entries: [(Kennung, Land oder None)]. Ohne Land gilt die Kennung überall,
+    mit Land nur aus diesem Land. Ohne Länder bleibt der Ausdruck wie bisher."""
+    def q(text):
+        return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    plain = [ua for ua, country in entries if not country]
+    by_ua = {}
+    for ua, country in entries:
+        if country and ua not in plain and country not in by_ua.setdefault(ua, []):
+            by_ua[ua].append(country)
+    parts = []
+    if plain:
+        parts.append("http.user_agent in {" + " ".join(q(ua) for ua in plain) + "}")
+    for ua, countries in by_ua.items():
+        parts.append("(http.user_agent eq " + q(ua) + " and ip.src.country in {"
+                     + " ".join(q(c) for c in sorted(countries)) + "})")
+    who = parts[0] if len(parts) == 1 else "(" + " or ".join(parts) + ")"
+    return (f"({who} and http.referer eq \"\" "
             f"and not cf.client.bot and http.request.uri.path ne \"/robots.txt\")")
 
 
 def cf_sync_rules(by_action, dry_run):
     """Hält je Aktion höchstens eine Regel mit AUTO_PREFIX.
 
-    by_action: {"block": [UA, …], "challenge": [UA, …]}. Eine leere Liste
+    by_action: {"block": [(UA, Land oder None), …], "challenge": […]}. Eine leere Liste
     deaktiviert die vorhandene Regel; ohne Kennungen wird keine angelegt
     (der Free-Plan hat fünf Plätze). Die Sperre kommt an die erste Stelle:
     weiter hinten erreichte sie /en nie, dort beendet die Challenge-Regel
@@ -312,7 +386,7 @@ def cf_sync_rules(by_action, dry_run):
             results.append(f"{action}: keine Kennung")
             continue
         enabled = bool(uas)
-        expression = cf_expression(uas) if uas else cf_expression(["traffic-audit: leer"])
+        expression = cf_expression(uas) if uas else cf_expression([("traffic-audit: leer", None)])
         body = {"description": description, "expression": expression, "action": action, "enabled": enabled}
         if current and current["expression"] == expression and current["enabled"] == enabled:
             results.append(f"{action}: unverändert")
@@ -372,7 +446,20 @@ def main():
     # führt, den beurteilt sie nicht noch einmal.
     candidates = [(r, classify(r)) for r in rows]
     first_stage = {r["ua"] for r, sig in candidates if sig}
-    candidates += [(r, classify_slow(r)) for r in load_rows(SLOW_HOURS) if r["ua"] not in first_stage]
+    slow = [(r, classify_slow(r)) for r in load_rows(SLOW_HOURS) if r["ua"] not in first_stage]
+    candidates += slow
+
+    # Stufe L urteilt je Kennung und Land. Wen eine Stufe schon als ganze
+    # Kennung führt oder wer als ganze Kennung gesperrt ist, braucht kein
+    # Paar mehr. Ein Fehler hier hält die anderen Stufen nicht auf.
+    whole_ua = first_stage | {r["ua"] for r, sig in slow if sig}
+    whole_ua |= {key for key, s in state.items() if not s.get("country") and s.get("action") == "block"}
+    land_error = ""
+    try:
+        candidates += [(r, classify_land(r)) for r in load_rows(SLOW_HOURS, by_country=True)
+                       if r["ua"] not in whole_ua]
+    except Exception as e:
+        land_error = str(e)[:160]
 
     flagged = []
     for r, sig in candidates:
@@ -380,13 +467,16 @@ def main():
             continue
         r["sig"] = sig
         flagged.append(r)
-        s = state.get(r["ua"], {"first": today, "pv_max": 0})
+        key = state_key(r)
+        s = state.get(key, {"first": today, "pv_max": 0})
         s.update(last=today, pv_max=max(s.get("pv_max", 0), r["pv"]), sig=sig)
+        if r.get("country"):
+            s.update(ua=r["ua"], country=r["country"])
         # Einmal gesperrt bleibt gesperrt, bis die Kennung verfällt.
-        if sig in ("R", "S") and solves_challenge(r):
+        if sig in ("R", "S", "L") and solves_challenge(r):
             s["action"] = "block"
         r["action"] = s.get("action", "challenge")
-        state[r["ua"]] = s
+        state[key] = s
 
     # Verfall: EXPIRE_DAYS ohne Treffer, gesperrte Kennungen EXPIRE_DAYS_BLOCK
     def cutoff(days):
@@ -397,11 +487,15 @@ def main():
         del state[ua]
     active = sorted(state.items(), key=lambda kv: kv[1].get("last", ""), reverse=True)
     by_action = {
-        "block": [ua for ua, s in active if s.get("action") == "block"][:MAX_UAS],
-        "challenge": [ua for ua, s in active if s.get("action") != "block"][:MAX_UAS],
+        "block": [rule_entry(key, s) for key, s in active if s.get("action") == "block"][:MAX_UAS],
+        "challenge": [rule_entry(key, s) for key, s in active if s.get("action") != "block"][:MAX_UAS],
     }
-    active = [(ua, s) for ua, s in active if ua in by_action["block"] or ua in by_action["challenge"]]
-    active_uas = [ua for ua, _ in active]
+    for entries in by_action.values():  # älteste zuerst fallen lassen
+        while entries and len(cf_expression(entries)) > MAX_EXPRESSION:
+            entries.pop()
+    kept = set(by_action["block"]) | set(by_action["challenge"])
+    active = [(key, s) for key, s in active if rule_entry(key, s) in kept]
+    active_uas = [key for key, _ in active]
 
     try:
         action = cf_sync_rules(by_action, args.dry_run)
@@ -441,23 +535,26 @@ def main():
     if flagged:
         lines.append(f"AUFFÄLLIG ({len(flagged)} Kennungen) — Cloudflare: {action}")
         for r in flagged:
-            lines.append(f"  [{r['sig']} → {'Sperre' if r['action'] == 'block' else 'Challenge'}] pv {r['pv']}"
+            lines.append(f"  [{r['sig']}{' ' + r['country'] if r.get('country') else ''}"
+                         f" → {'Sperre' if r['action'] == 'block' else 'Challenge'}] pv {r['pv']}"
                          + (f" in {r['hours']} h" if r["hours"] != args.hours else "")
                          + f" · IPs {r['ips']} · Sitzungen {r['sess']}"
                          f" · ohne Referrer {pct(r['noref'], r['pv'])} · Challenge gelöst {r['chl']}"
                          f" · Google {pct(r['gref'], r['pv'])} · nachts {pct(r['night'], r['pv'])}"
-                         f" · /en {pct(r['en'], r['pv'])} · ad_request {r['adreq']}")
+                         f" · /en {pct(r['en'], r['pv'])} · ad_request {r['adreq']}"
+                         + (f" · externe Referrer {r['ext']}" if r.get("country") else ""))
             lines.append(f"      {r['ua']}")
-            if flagged_countries.get(r["ua"]):
+            if not r.get("country") and flagged_countries.get(r["ua"]):
                 lines.append(f"      Länder ({max(args.hours, SLOW_HOURS)} h): {top_countries(flagged_countries[r['ua']])}")
     else:
         lines.append(f"Keine Kennung über den Schwellen — Cloudflare: {action}")
     lines.append("")
     lines.append(f"Aktive Kennungen in den auto-Regeln ({len(active_uas)}; Verfall ohne Treffer: Challenge nach"
                  f" {EXPIRE_DAYS} Tagen, Sperre nach {EXPIRE_DAYS_BLOCK}):")
-    for ua, s in active:
+    for key, s in active:
         lines.append(f"  {'Sperre' if s.get('action') == 'block' else 'Challenge'} · seit {s.get('first')} · zuletzt {s.get('last')}"
-                     f" · max {s.get('pv_max')} pv · [{s.get('sig')}] {ua[:100]}")
+                     f" · max {s.get('pv_max')} pv · [{s.get('sig')}] {s.get('ua', key)[:100]}"
+                     + (f" · nur aus {s['country']}" if s.get("country") else ""))
     if expired:
         lines.append(f"Verfallen: {len(expired)}")
     if ad_susp:
@@ -470,7 +567,11 @@ def main():
                  % (MIN_PV, ROT_IPS_PER_PV, NIGHT_SHARE * 100, FARM_PV_PER_IP, NOREF_SHARE * 100, HUMAN_GOOGLE_SHARE * 100))
     lines.append("Stufe S über %d h: pv>=%d; IPs/pv>=%.2f & Sitzungen/pv>=%.2f; kein Google-Referrer; ohne Referrer>=%.0f %%"
                  % (SLOW_HOURS, SLOW_MIN_PV, SLOW_IPS_PER_PV, SLOW_SESS_PER_PV, NOREF_SHARE * 100))
-    lines.append("Sperre statt Challenge: R oder S und Challenge gelöst >= %d Pageviews (S: >= %d) und >= %.0f %% (Rückkehr aus der Challenge zählt als ohne Referrer)"
+    lines.append("Stufe L über %d h je Kennung und Land (außer %s): pv>=%d; IPs>=%d; externe Referrer<=%.0f %%; ad_request<=%.0f %% der Pageviews"
+                 % (SLOW_HOURS, ", ".join(sorted(LAND_HOME)), LAND_MIN_PV, LAND_MIN_IPS, LAND_EXT_SHARE * 100, LAND_ADREQ_SHARE * 100))
+    if land_error:
+        lines.append(f"Stufe L: nicht ausgewertet ({land_error})")
+    lines.append("Sperre statt Challenge: R, S oder L und Challenge gelöst >= %d Pageviews (S, L: >= %d) und >= %.0f %% (Rückkehr aus der Challenge zählt als ohne Referrer)"
                  % (BLOCK_CHL_MIN, SLOW_BLOCK_CHL_MIN, BLOCK_CHL_SHARE * 100))
     lines.append("Skript: /opt/app/traffic-audit.py · Log: /var/log/lt-traffic-audit.log · Doku: docs/ops/cloudflare-proxy-2026-10.md")
     report = "\n".join(lines)
