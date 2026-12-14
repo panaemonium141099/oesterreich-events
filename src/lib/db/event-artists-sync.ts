@@ -13,6 +13,12 @@ import { fetchAllRows } from './fetch-all';
  * der Feed nicht mehr nennt. Events werden nie gelöscht, der FK-Cascade der
  * Tabelle greift deshalb praktisch nie; der Abgleich hier ersetzt ihn.
  *
+ * Der Import verwaltet nur seine eigenen Zeilen (`source`): Zeilen anderer
+ * Herkunft am selben Event, etwa die Titel-Verknüpfungen aus
+ * `src/lib/artists/title-link.ts` (`source = 'title'`), liest und löscht er
+ * nicht. Nennt der Feed denselben Künstler am selben Event, übernimmt der
+ * Upsert die Zeile (gleicher Schlüssel, `source` wird die des Imports).
+ *
  * Regeln (CLAUDE.md): `.in()` steht im Query-String, Listen höchstens 200
  * Elemente; Schreib-Batches höchstens 500 Zeilen; ein Upsert darf dieselbe
  * (event_id, artist_id) nicht zweimal im selben Batch führen („cannot affect
@@ -114,6 +120,7 @@ async function resolveEventIds(
 async function loadExistingRows(
   supabase: SupabaseClient,
   eventIds: readonly string[],
+  source: string,
 ): Promise<Map<string, Set<string>>> {
   const out = new Map<string, Set<string>>();
   for (let i = 0; i < eventIds.length; i += CHUNK) {
@@ -122,6 +129,7 @@ async function loadExistingRows(
       (from, to) => supabase
         .from('event_artists')
         .select('event_id, artist_id')
+        .eq('source', source)
         .in('event_id', chunk)
         .order('event_id')
         .order('artist_id')
@@ -177,7 +185,7 @@ export async function syncEventArtists(
   }
   const eventIds = [...desired.keys()];
 
-  const existing = await loadExistingRows(supabase, eventIds);
+  const existing = await loadExistingRows(supabase, eventIds, source);
 
   // Schreiben: alle gewünschten Zeilen (Name, Bild, Link können sich ändern).
   const rows = dedupeArtistRows(
@@ -193,7 +201,7 @@ export async function syncEventArtists(
     result.batches += 1;
   }
 
-  // Löschen: Zeilen importierter Events, die der Feed nicht mehr nennt.
+  // Löschen: eigene Zeilen importierter Events, die der Feed nicht mehr nennt.
   for (const [eventId, have] of existing) {
     const want = new Set((desired.get(eventId) ?? []).map((a) => a.artistId));
     const stale = [...have].filter((id) => !want.has(id));
@@ -204,6 +212,7 @@ export async function syncEventArtists(
         .from('event_artists')
         .delete()
         .eq('event_id', eventId)
+        .eq('source', source)
         .in('artist_id', chunk);
       if (error) throw new Error(`event_artists: Löschen für Event ${eventId}: ${error.message}`);
       result.deleted += chunk.length;

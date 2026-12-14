@@ -20,8 +20,8 @@ const artist = (artistId: string, artistName = artistId): EventimArtist => ({ ar
 interface FakeOptions {
   /** source_id → id der Zeile in events */
   ids: Record<string, string>;
-  /** Bestand in event_artists */
-  existing?: Array<{ event_id: string; artist_id: string }>;
+  /** Bestand in event_artists (ohne Angabe Zeilen des Feeds) */
+  existing?: Array<{ event_id: string; artist_id: string; source?: string }>;
   failUpsert?: boolean;
   failDelete?: boolean;
 }
@@ -31,7 +31,7 @@ function fakeClient(o: FakeOptions) {
   const calls = {
     inSizes: { source_id: [] as number[], event_id: [] as number[], artist_id: [] as number[] },
     upserts: [] as Array<{ rows: EventArtistRow[]; onConflict?: string }>,
-    deletes: [] as Array<{ event_id: string; artist_ids: string[] }>,
+    deletes: [] as Array<{ event_id: string; artist_ids: string[]; source?: string }>,
     ranges: [] as Array<[number, number]>,
   };
   const existing = o.existing ?? [];
@@ -39,9 +39,13 @@ function fakeClient(o: FakeOptions) {
     from(table: string) {
       return {
         select() {
-          const f: { sourceName?: string; sourceIds?: string[]; eventIds?: string[]; range?: [number, number] } = {};
+          const f: { sourceName?: string; source?: string; sourceIds?: string[]; eventIds?: string[]; range?: [number, number] } = {};
           const q = {
-            eq(col: string, v: string) { if (col === 'source_name') f.sourceName = v; return q; },
+            eq(col: string, v: string) {
+              if (col === 'source_name') f.sourceName = v;
+              if (col === 'source') f.source = v;
+              return q;
+            },
             in(col: string, ids: string[]) {
               if (col === 'source_id') { f.sourceIds = ids; calls.inSizes.source_id.push(ids.length); }
               if (col === 'event_id') { f.eventIds = ids; calls.inSizes.event_id.push(ids.length); }
@@ -57,7 +61,8 @@ function fakeClient(o: FakeOptions) {
                 resolve({ data, error: null });
                 return;
               }
-              const all = existing.filter((r) => (f.eventIds ?? []).includes(r.event_id));
+              const all = existing.filter((r) => (f.eventIds ?? []).includes(r.event_id)
+                && (!f.source || (r.source ?? 'eventim') === f.source));
               const [from, to] = f.range ?? [0, all.length - 1];
               resolve({ data: all.slice(from, to + 1), error: null });
             },
@@ -69,9 +74,13 @@ function fakeClient(o: FakeOptions) {
           return Promise.resolve({ error: o.failUpsert ? { message: 'relation "event_artists" does not exist' } : null });
         },
         delete() {
-          const d = { event_id: '', artist_ids: [] as string[] };
+          const d: { event_id: string; artist_ids: string[]; source?: string } = { event_id: '', artist_ids: [] };
           const q = {
-            eq(col: string, v: string) { if (col === 'event_id') d.event_id = v; return q; },
+            eq(col: string, v: string) {
+              if (col === 'event_id') d.event_id = v;
+              if (col === 'source') d.source = v;
+              return q;
+            },
             in(col: string, ids: string[]) {
               if (col === 'artist_id') { d.artist_ids = ids; calls.inSizes.artist_id.push(ids.length); }
               calls.deletes.push(d);
@@ -146,6 +155,21 @@ describe('syncEventArtists', () => {
       ['u1', ['ART-OLD']],
       ['u2', ['ART-X']],
     ]);
+  });
+
+  it('lässt Zeilen anderer Herkunft stehen: Titel-Verknüpfungen am selben Event löscht der Import nicht', async () => {
+    const events = [ev('E1')];
+    const existing = [
+      { event_id: 'u1', artist_id: 'ART-OLD' },
+      { event_id: 'u1', artist_id: 'ART-TITEL', source: 'title' },
+    ];
+    const artists: EventimArtistsByEvent = new Map([['E1', [artist('ART-1')]]]);
+    const { client, calls } = fakeClient({ ids: { E1: 'u1' }, existing });
+
+    const r = await syncEventArtists(client, events, artists, { now: () => NOW });
+
+    expect(r.deleted).toBe(1);
+    expect(calls.deletes).toEqual([{ event_id: 'u1', artist_ids: ['ART-OLD'], source: 'eventim' }]);
   });
 
   it('übergeht Events ohne Zeile in der Datenbank (verworfen oder in Quarantäne) und zählt sie', async () => {

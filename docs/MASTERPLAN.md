@@ -882,6 +882,65 @@ davon fremde Projekte rund 6 GB; Build-Cache 13,7 GB, alle 32 Einträge
    bei 95 %, dazwischen meldet niemand das Wachstum der Datenbank. Ein Check
    „Datenbank-Volume wuchs in 7 Tagen um > 1 GB“ hätte das am 09.11. gezeigt.
 
+### 3.19 Künstler auf lasstreffen.de: Verknüpfung über den Titel (fn-33, 2026-12-14)
+
+**Befund (Prod, 14.12.2026):** Der Künstler-Tab liest `event_artists`, und die
+füllt nur der Eventim-Feed. In Österreich deckt der Feed das Land ab, in
+Deutschland nicht: von 195.489 kommenden sichtbaren DE-Events sind 7.593 von
+Eventim (über alle 16 Länder verteilt, aber dünn), 3.333 davon mit Künstler.
+Im 90-Tage-Fenster ergibt das 186 Künstler auf .de gegen 659 auf .at. Die
+Folgen-Erkennung (`artist-matching.ts`) sucht zwar je Land in allen Titeln,
+aber nur für gefolgte Namen und nur für Benachrichtigungen.
+
+**Stufe 1 (gebaut):** Der Schritt `artist_linking` in der DE-Nachbearbeitung
+(`src/scripts/link-artists.ts`, Regeln pur in `src/lib/artists/title-link.ts`)
+sucht die Künstler des Feeds in den Titeln aller kommenden sichtbaren
+DE-Events und hält die Fundstellen als Zeilen mit `source = 'title'` in
+`event_artists` auf dem Sollstand. Wand, Künstlerseiten, Sitemap, „Diese
+Woche live“ und die Besetzung in der App lesen sie wie Feed-Zeilen. Keine
+Migration, kein Lauf für Österreich.
+
+- **Vokabular:** 1.717 Feed-Künstler, davon 1.523 gesucht (173 Häuser und
+  Reihen nach der Regel des Verzeichnisses draußen, 21 Namen zu kurz).
+- **Regeln:** Name als ganze Wortfolge am Titelanfang, als letztes
+  Titelstück nach einem Trenner oder nach „mit“/„feat.“/„by“; die letzten
+  beiden nur für Namen aus mehreren Wörtern. Verweise (Tribute, Cover,
+  „meets“, „Songs von“) zählen nicht, außer der Künstler tritt selbst so
+  auf. Allerweltsnamen fallen je Lauf ganz weg: steht ein Name in mehr
+  verschiedenen Titeln als Erwähnung denn als Auftretender (bei einem Wort
+  reicht Gleichstand), wird er nicht verknüpft. Fünf Tage am selben Ort
+  gelten als Inszenierung eines Hauses.
+- **Ergebnis des Probelaufs gegen Prod (14.12.2026, 39 s):** 196.580 Events
+  gelesen, 1.107 Verknüpfungen für 319 Künstler (Titelanfang 1.033, letztes
+  Titelstück 35, „mit“ 39); 2.597 Fundstellen nennt der Feed schon selbst.
+  Im 90-Tage-Fenster rund 440 zusätzliche Termine und rund 100 Künstler, die
+  bisher keinen DE-Termin hatten (186 auf rund 290).
+- **Was die Regeln aussortieren:** 31 Allerweltsnamen (Juli, Bilderbuch,
+  Fantasy, Loriot, Gimme Gimme Party mit 155 Titeln, in denen der Name nach
+  der Stadt in der Titelmitte steht), 3 Reihen am selben Ort (Fack Ju Göhte
+  14-mal auf einer Waldbühne, Mord im Orientexpress), 4 Verweise.
+- **Stichproben:** rund 300 verknüpfte Titel gelesen, zwei Fehltreffer, beide
+  Programmtitel, die wie ein Künstler aus dem Feed heißen („Frühjahrskonzert
+  - Let's Dance“). Verloren gehen echte Auftritte in ungewöhnlicher
+  Titelform („Olaf Schubert in der Obereichsfeldhalle“ zählt, „Wanda,
+  Bibiza, Juli | Fn:Pop“ nicht).
+- **Grenzen:** Das Vokabular ist österreichisch geprägt; wer nur in
+  Deutschland tourt, steht nicht im Feed. Titel-Zeilen tragen kein
+  `evo_link`; das Künstlerblatt zeigt für sie nur den Ticketlink des Events
+  selbst. Die Spielart kommt weiter aus den Tags der DE-Termine: 19 von 165
+  verknüpften Künstlern landen so unter „Live“ statt unter ihrer Spielart.
+- **Betrieb:** Ventil 3.000 neue und 1.500 entfernte Verknüpfungen je Lauf
+  (Freigabe per `workflow_dispatch`, Inputs `artist_linking_max_new` und
+  `artist_linking_max_removed`), Bericht `reports/kuenstler-verknuepfung.json`
+  im Artefakt `scrape-reports-de`. Der Eventim-Sync liest und löscht seit
+  fn-33 nur noch Zeilen seiner eigenen `source`.
+
+**Offen:** Stufe 2 (Künstler aus den eigenen Titeln entdecken: 329
+Titelanfänge nach dem Muster „Name – Programm“ stehen in mindestens drei
+Gemeinden, 47 davon kennt der Feed; Prüfung jedes Kandidaten gegen
+MusicBrainz oder Wikidata) und Stufe 3 (strukturierte Ticketquelle für
+Deutschland, hängt an der Klärung mit eventim.de, §3.17).
+
 ## 4. Getroffene Grundsatz-Entscheidungen (2026-07-07)
 
 1. **Affiliate-ID `J70` ist korrekt** und gehört uns (bestätigt). Eventim-Links im Feed

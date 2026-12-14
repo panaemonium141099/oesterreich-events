@@ -16,7 +16,8 @@ import { Link } from '@/i18n/navigation';
 import { buildEventUrlV2 } from '@/lib/utils/slugify';
 import { formatEventDate } from '@/lib/utils/event-time';
 import { genreLabel } from '@/lib/artists/genre-labels';
-import { programTitle, type DirectoryArtist } from '@/lib/artists/directory';
+import { programTitle, type DirectoryArtist, type DirectoryEvent } from '@/lib/artists/directory';
+import { ticketProviderOf } from '@/lib/festivals/display';
 import { ArtistAvatar, FollowButton, dayLabel, venueLabel } from './artist-ui';
 import { DE_LOCALE } from '@/lib/site/intl';
 
@@ -37,7 +38,9 @@ export function ArtistProfile({ artist, related, followed, signedIn, onToggle, o
   const intl = locale === 'de' ? DE_LOCALE : 'en-GB';
   const count = artist.events.length;
   const Heading = page ? 'h1' : 'h2';
-  const ticketHref = (eventTicket: string | null | undefined) => eventTicket || artist.evoLink || null;
+  // Einen nur über den Titel verknüpften Termin (title-link.ts) führt der
+  // Feed nicht: der Künstlerlink des Feeds wäre dort kein Ticketlink.
+  const ticketHref = (e: DirectoryEvent) => e.ticket_url || (e.linked ? null : artist.evoLink) || null;
 
   return (
     <>
@@ -67,7 +70,7 @@ export function ArtistProfile({ artist, related, followed, signedIn, onToggle, o
             const { time } = formatEventDate(e, intl);
             const program = programTitle(artist, e);
             const venue = venueLabel(e, locale);
-            const tickets = ticketHref(e.ticket_url);
+            const tickets = ticketHref(e);
             return (
               <li key={e.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-[var(--v4-hairline-2)] py-2.5">
                 <Link href={buildEventUrlV2(e)} className="press-haptic grid min-w-0 grid-cols-[56px_minmax(0,1fr)] items-center gap-3" data-track="artist_event" data-track-id={e.id}>
@@ -89,7 +92,7 @@ export function ArtistProfile({ artist, related, followed, signedIn, onToggle, o
                     aria-label={t('ticketsAria', { title: e.title })}
                     data-track="ticket_click"
                     data-track-id={e.id}
-                    data-track-provider="eventim"
+                    data-track-provider={e.linked ? ticketProviderOf(tickets) : 'eventim'}
                     className="press-haptic whitespace-nowrap rounded-full border border-[var(--v4-hairline-3)] px-3 py-[7px] text-[12.5px] font-bold text-[var(--v4-ink)] hover:border-[var(--v4-hairline-4)]"
                   >
                     {t('tickets')}

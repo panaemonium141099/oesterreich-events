@@ -457,6 +457,29 @@ node / next.js
   Personal Tier lässt nur den Inhaber und fünf eingetragene Konten zu. Auf
   `true` stellen, sobald das Business Tier freigegeben ist (seit 08.12.2026
   ohne die Hürde von 250.000 Nutzern, mit Unternehmensprüfung).
+- **Künstler über den Titel (fn-33, 2026-12-14, nur Deutschland):** Der
+  Eventim-Feed deckt Deutschland nur dünn ab (7.593 von 195.489 kommenden
+  sichtbaren Events, 186 Künstler im 90-Tage-Fenster gegen 659 auf .at).
+  Der Schritt `artist_linking` der DE-Nachbearbeitung (nach dem Dedup,
+  `src/scripts/link-artists.ts`, `DE_ONLY_STEPS`) sucht die Künstler des
+  Feeds in den Titeln aller kommenden sichtbaren DE-Events und hält die
+  Fundstellen als Zeilen mit `source = 'title'` in `event_artists` auf dem
+  Sollstand (ohne `evo_link`); alle Leser der Tabelle sehen sie wie
+  Feed-Zeilen. Regeln pur in `src/lib/artists/title-link.ts`: Name als ganze
+  Wortfolge am Titelanfang, als letztes Titelstück oder nach „mit“; keine
+  Verweise (Tribute, Cover, „meets“); ein Name, der in mehr verschiedenen
+  Titeln nur erwähnt wird als auftritt („Juli“, „Bob Dylan“), fällt für den
+  Lauf ganz weg (gemessen, keine Wortliste); fünf Tage am selben Ort sind
+  eine Hausinszenierung. Gesucht werden nur Feed-Künstler, nie Namen, die
+  Nutzer beim Folgen eintippen (daraus würden öffentliche Seiten). Probelauf
+  14.12.2026: 1.107 Verknüpfungen für 319 Künstler, rund 100 davon neu für
+  .de. Feed-Zeilen fasst der Schritt nie an, und der Eventim-Sync liest und
+  löscht nur Zeilen seiner eigenen `source`. Ein nur verknüpfter Termin
+  (`linked` im Verzeichnis) bekommt im Blatt nie den Künstlerlink des Feeds
+  als Ticketlink. Ventil 3.000 neue / 1.500 entfernte, Bericht
+  `reports/kuenstler-verknuepfung.json`. Neue Fehlerfälle als Test in
+  `title-link.test.ts`, keine Namenslisten. Messung und offene Stufen 2 und
+  3: MASTERPLAN §3.19.
 - `src/app/api/events/route.ts` — Events-API (Cursor-Pagination, bbox, Filter)
 - `src/app/api/events/map-points/route.ts` — columnar Karten-Snapshot aus MV (fn-16)
 - `src/app/api/search/semantic/route.ts` — Smart-Suche (Gemini-Intent →
@@ -698,6 +721,8 @@ npm run score | dedup        # Scoring / Cross-Source-Dedup (--dry-run --report 
 npm run dedup:audit          # sichtbare Restdubletten zählen (Exit 1 über --max, Std. 100)
 npm run admission:recheck    # Titel-/Zeitregeln des Freigabevertrags im Bestand
                              # (--dry-run --report r.json; --max-holds / --max-releases)
+npm run link:artists         # Feed-Künstler über den Titel verknüpfen (nur --country DE;
+                             # --dry-run --report r.json; --max-new / --max-removed)
 npm run scrape:venues        # Venue-Feed-Ingestion
 npm run regen:taxonomy       # TAXONOMY.md §3 aus Code regenerieren (--check für CI)
 npm run import:activities    # Deskline-Infrastruktur-POIs → poi_activities

@@ -69,6 +69,32 @@ describe('buildDirectory', () => {
     expect(out[0].kind).toBe('kabarett');
   });
 
+  it('Titel-Verknüpfungen zählen als Termin; `linked` nur, wenn der Feed den Termin nicht selbst führt', () => {
+    const linked = (artistId: string, name: string, event: DirectoryEventRow): DirectoryRow =>
+      ({ artist_id: artistId, artist_name: name, artist_image: 'https://img/a.jpg', evo_link: null, source: 'title', event });
+    const rows = [
+      row('a', 'Olaf Schubert', ev('feed', '2026-11-10T19:00:00Z', { location_name: 'Tempodrom' })),
+      linked('a', 'Olaf Schubert', ev('gemeinde', '2026-11-12T19:00:00Z', { location_name: 'Obereichsfeldhalle', ticket_url: null })),
+      // Derselbe Termin aus Feed und Titel: der Feed führt ihn.
+      linked('a', 'Olaf Schubert', ev('feed', '2026-11-10T19:00:00Z', { location_name: 'Tempodrom' })),
+      // Künstler nur mit Titel-Verknüpfungen: Termine ja, Künstlerlink des Feeds nein.
+      linked('b', 'Bülent Ceylan', ev('halle', '2026-11-14T19:00:00Z', { location_name: 'Stadthalle', tags: ['comedy'] })),
+    ];
+    const out = buildDirectory(rows, new Map());
+    const olaf = out.find(a => a.name === 'Olaf Schubert')!;
+    expect(olaf.events.map(e => [e.id, e.linked ?? false])).toEqual([['feed', false], ['gemeinde', true]]);
+    expect(olaf.evoLink).toContain('affiliate=J70');
+    const buelent = out.find(a => a.name === 'Bülent Ceylan')!;
+    expect(buelent.events.map(e => e.linked)).toEqual([true]);
+    expect(buelent.evoLink).toBeNull();
+    expect(buelent.kind).toBe('kabarett');
+  });
+
+  it('ohne Titel-Verknüpfung trägt kein Termin das Feld `linked` (Ausgabe für Österreich unverändert)', () => {
+    const out = buildDirectory([row('a', 'Placebo', ev('e2', '2026-11-10T19:00:00Z'))], new Map());
+    expect('linked' in out[0].events[0]).toBe(false);
+  });
+
   it('unterdrückte Zeilen zeigen den sichtbaren Primary, ohne Primary fallen sie weg', () => {
     const rows = [
       row('a', 'Korn', ev('dup', '2026-11-19T19:00:00Z', { publish_status: 'suppressed', duplicate_of: 'prim' })),
