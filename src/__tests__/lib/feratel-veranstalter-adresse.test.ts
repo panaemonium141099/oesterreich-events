@@ -191,6 +191,56 @@ describe('mergeFeratelDetail: Veranstalterbüro in einem anderen Ort ist kein Ve
   });
 });
 
+describe('mergeFeratelDetail: Privatanschrift des Veranstalters neben einem anderen Treffpunkt (2026-12-15)', () => {
+  // Aufbau wie in Prod, Name und Privatanschrift erfunden.
+  const person = (street: string, zip = '5582', city = 'St. Michael im Lungau') => ({ firstName: 'Erika', lastName: 'Muster', address1: street, city, zipCode: zip });
+  const detailOf = (venue: object, organizer: object) => extractFeratelDetail({
+    nextOccurrences: { items: [{ date: '2027-05-01T00:00:00', duration: 0, startTime: '10:00' }], hasMoreItems: false },
+    addresses: [{ addressType: 31, ...organizer }, { addressType: 32, ...venue }],
+  });
+  const ev = (location_name: string): ScrapedEvent => ({
+    ...ELVIS, source_id: 'feratel-hund', title: 'Hundetreffen', start_date: '2027-05-01T08:00:00.000Z', location_name,
+    city: 'St. Michael', bundesland: 'Salzburg', latitude: 47.1011439, longitude: 13.6485167, coords_precision: 'venue',
+  });
+  const TREFFPUNKT = 'Treffpunkt: vor der Feinspitzerei, Liftstr. 216';
+
+  it('die Privatanschrift fällt in jeder Zeile, PLZ und Position bleiben', () => {
+    const rows = mergeFeratelDetail(ev(TREFFPUNKT), detailOf(person('Privatweg 9'), person('Privatweg 9')));
+    expect(rows).toHaveLength(2);
+    for (const r of rows) {
+      expect(r.address).toBeUndefined();
+      expect(r.address_rejected).toBe('organizer_home');
+      expect(r.postal_code).toBe('5582');
+    }
+  });
+
+  it('auch der Rohwert und eine früher gespeicherte Adresse fallen', () => {
+    const [, dated] = mergeFeratelDetail(ev(TREFFPUNKT), detailOf(person('Privatweg 9'), person('Privatweg 9')));
+    const existing = new Map([[`${dated.source_name}::${dated.source_id}`, {
+      id: 'x', source_name: dated.source_name, source_id: dated.source_id, address: 'Privatweg 9', publish_status: 'published',
+    }]]) as unknown as Map<string, never>;
+    const row = rowOf(dated, existing);
+    expect(row.address).toBeNull();
+    expect(JSON.stringify(row)).not.toContain('Privatweg');
+    expect(row.location_status).toBe('address_confirmed');
+  });
+
+  it('nennt der Ortstext dieselbe Straße, bleibt die Adresse (auch „Sportstr. 2")', () => {
+    for (const [text, street] of [['Tourismusverband, Sportstr. 2', 'Sportstraße 2'], ['Raum der Begegnung, Kinkstraße 4', 'Kinkstraße 4']]) {
+      const [r] = mergeFeratelDetail(ev(text), detailOf(person(street), person(street)));
+      expect(r.address).toBe(street);
+      expect(r.address_rejected).toBeUndefined();
+    }
+  });
+
+  it('ohne Straße im Ortstext, mit Firma oder mit eigener Venue-Adresse bleibt die Adresse', () => {
+    expect(mergeFeratelDetail(ev('Brandlehof'), detailOf(person('Brandleweg 3'), person('Brandleweg 3')))[0].address).toBe('Brandleweg 3');
+    const firma = { company: 'Gasthof', address1: 'Markt 1', city: 'St. Michael im Lungau', zipCode: '5582' };
+    expect(mergeFeratelDetail(ev(TREFFPUNKT), detailOf(firma, firma))[0].address).toBe('Markt 1');
+    expect(mergeFeratelDetail(ev(TREFFPUNKT), detailOf(person('Liftstraße 220'), person('Privatweg 9')))[0].address).toBe('Liftstraße 220');
+  });
+});
+
 describe('Resolver: PLZ gegen genannten Ort und Bundesland', () => {
   const resolve = (input: Parameters<typeof resolveConservativeLocation>[0]) => resolveConservativeLocation(input, NOW);
 

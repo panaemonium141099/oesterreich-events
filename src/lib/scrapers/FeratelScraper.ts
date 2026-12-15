@@ -836,6 +836,27 @@ function sameStreetAndZip(a: FeratelAddress, b: FeratelAddress | null): boolean 
   return key(a.street) === key(b.street) && key(a.zip) === key(b.zip) && (key(a.street) !== '' || key(a.zip) !== '');
 }
 
+const STREET_WITH_NUMBER = /(?:str\.?|stra(?:ß|ss)e|gasse|weg|platz|allee)\s*\d/i;
+
+/** „Liftstr. 216" und „Liftstraße 216" sind dieselbe Angabe. */
+function streetKey(s: string): string {
+  return s.toLowerCase().replace(/ß/g, 'ss').replace(/str\.?(?=\s*\d)/g, 'strasse').replace(/[^a-z0-9äöü]+/g, '');
+}
+
+/**
+ * Privatanschrift statt Veranstaltungsort: Wer einen Termin selbst einträgt,
+ * steht in Deskline oft auch als Venue (Typ 32) mit der eigenen Anschrift.
+ * Nennt der Ortstext der Liste selbst eine andere Straße mit Hausnummer
+ * („vor der Feinspitzerei, Liftstr. 216" neben der Wohnadresse, Prod
+ * 2026-12-15), ist die Anschrift der Person nicht der Veranstaltungsort und
+ * darf nirgends gespeichert werden, auch nicht als Rohwert der Zeile.
+ */
+export function isOrganizerHomeAddress(locationName: string | null | undefined, venue: FeratelAddress | null, organizer: FeratelAddress | null): boolean {
+  if (!locationName || !venue?.street || venue.company || !venue.name) return false;
+  if (!sameStreetAndZip(venue, organizer)) return false;
+  return STREET_WITH_NUMBER.test(locationName) && !streetKey(locationName).includes(streetKey(venue.street));
+}
+
 /** Liegt die Quellkoordinate im Bundesland der Venue-PLZ statt im genannten? */
 function coordsInVenueBundesland(event: ScrapedEvent, venuePlz: string | null): boolean {
   if (typeof event.latitude !== 'number' || typeof event.longitude !== 'number' || !venuePlz) return false;
@@ -885,6 +906,8 @@ export function mergeFeratelDetail(event: ScrapedEvent, detail: FeratelDetail): 
   // gespeicherte Adresse fällt mit (address_rejected).
   const venueFits = !detail.venue || feratelVenueBelongsToEvent(event, detail.venue, organizer);
   const venue = venueFits ? detail.venue : null;
+  // Der Ort stimmt, die Straße ist die Privatanschrift: nur sie fällt weg.
+  const organizerHome = isOrganizerHomeAddress(event.location_name, venue, organizer);
   const extraLines: string[] = [];
   if (detail.meetingPoint) extraLines.push(`Treffpunkt: ${detail.meetingPoint}`);
   if (detail.opening) extraLines.push(`Öffnungszeiten: ${detail.opening}`);
@@ -906,9 +929,10 @@ export function mergeFeratelDetail(event: ScrapedEvent, detail: FeratelDetail): 
     source_url: detail.website ?? event.source_url,
     ticket_url: detail.ticketUrl ?? event.ticket_url,
     organizer: organizer?.company ?? organizer?.name ?? event.organizer,
-    address: venue?.street ?? event.address,
+    address: organizerHome ? undefined : venue?.street ?? event.address,
     postal_code: venue?.zip ?? event.postal_code,
     ...(venueFits ? {} : { address_rejected: 'venue_other_town' as const }),
+    ...(organizerHome ? { address_rejected: 'organizer_home' as const } : {}),
     city: event.city ?? venue?.city ?? undefined,
     location_name: event.location_name ?? venue?.company ?? undefined,
     price_text: detail.price ?? event.price_text,
