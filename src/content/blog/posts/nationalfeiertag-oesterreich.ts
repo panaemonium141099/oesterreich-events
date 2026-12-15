@@ -1,195 +1,161 @@
+// Automatisch generierter Saison-Guide (generate-saison-guide.ts) — via PR reviewt.
 import type { FestivalPost } from '../types';
 
-// Saison-Seite (fn-24), Frist laut SAISON_KALENDER: liveBy 10-01.
-// Feiertags- und Ferientermine stammen aus den geprüften `facts` des
-// Kalenders (Primärquellen BMB-Ferientermine und RIS), verifiziert am
-// 2026-09-10. Die Programm-Tipps pro Bundesland sind echte Events aus
-// der eigenen Datenbank, kein Modell-Output.
-//
-// Bewusst KEINE Liste von Museen mit freiem Eintritt: die wechselt
-// jährlich und war zum Redaktionsschluss nicht bestätigt.
 export const post: FestivalPost = {
-  slug: 'nationalfeiertag-oesterreich',
-  title: 'Nationalfeiertag 2026: Montag, 26. Oktober',
-  subtitle: 'Zehn freie Tage am Stück und was du in jedem Bundesland damit anfangen kannst',
-  heroImage: '/images/blog/nationalfeiertag-oesterreich/hero.jpg',
-  heroImageCredit: 'Foto: Gerd Eichmann, CC BY-SA 4.0, Wikimedia Commons',
-  publishDate: '2026-09-10',
-  updatedDate: '2026-09-10',
-  factSources: {
-    checkedAt: '2026-09-10',
-    urls: [
-      'https://www.bmb.gv.at/Themen/schule/schulpraxis/termine/ferientermine_26_27.html',
-      'https://www.ris.bka.gv.at/Dokumente/BgblPdf/1965_298_0/1965_298_0.pdf',
-    ],
+  "slug": "nationalfeiertag-oesterreich",
+  "title": "Nationalfeiertag & Herbstferien",
+  "subtitle": "Was am 26. Oktober offen ist und was du in der Ferienwoche machen kannst",
+  "heroImage": "/images/blog/nationalfeiertag-oesterreich/hero.jpg",
+  "heroImageCredit": "Foto: Gerd Eichmann, CC BY-SA 4.0, Wikimedia Commons",
+  "publishDate": "2026-09-10",
+  "updatedDate": "2026-12-15",
+  "factSources": {
+    "checkedAt": "2026-09-10",
+    "urls": [
+      "https://www.bmb.gv.at/Themen/schule/schulpraxis/termine/ferientermine_26_27.html",
+      "https://www.ris.bka.gv.at/Dokumente/BgblPdf/1965_298_0/1965_298_0.pdf",
+      "https://www.orth.at/system/web/veranstaltung.aspx?detailonr=226955085&sprache=1&menuonr=225173102",
+      "https://www.oeticket.com/noapp/event/wiener-johann-strauss-orchester-konzert-zum-nationalfeiertag-wien-2027-musikverein-wien-21894952/?affiliate=J70",
+      "https://www.oeticket.com/noapp/event/wiener-johann-strauss-orchester-konzert-zum-nationalfeiertag-graz-congress-graz-21895379/?affiliate=J70",
+      "https://www.kilb.at/Wandertag_am_Nationalfeiertag_2",
+      "http://www.hollenthon.at/system/web/veranstaltung.aspx?detailonr=226954753-902&menuonr=218759131&sprache=1",
+      "https://www.winzendorf-muthmannsdorf.gv.at/Unabhaengige_Buergerliste_-_Wandertag_zum_Nationalfeiertag",
+      "http://www.pottendorf.gv.at/system/web/veranstaltung.aspx?detailonr=228152294-1812&gnr_search=1812&menuonr=225234843&typ=0"
+    ]
   },
-  readingTime: 8,
-  excerpt:
-    'Der Nationalfeiertag 2026 fällt auf einen Montag und startet zehn schulfreie Tage. Was in jedem Bundesland läuft, was am Feiertag offen hat und wie du mit vier Urlaubstagen auf neun freie kommst.',
-  category: 'Kultur & Tradition',
-  categoryColor: 'bg-red-700 text-white',
-  keyFacts: {
-    dates: 'Montag, 26. Oktober 2026, Herbstferien 27. bis 31. Oktober',
-    location: 'Ganz Österreich, alle neun Bundesländer',
-    address: 'Zentrale Veranstaltungen traditionell am Heldenplatz in Wien',
-    genre: 'Feiertag, Herbstferien, Familienausflüge, Kultur',
-    price: 'Viele Programmpunkte kostenlos',
-    website: 'https://www.bmb.gv.at/Themen/schule/schulpraxis/termine/ferientermine_26_27.html',
-    since: '1965',
+  "readingTime": 7,
+  "excerpt": "Am 26. Oktober haben Supermärkte zu, Wirtshäuser und die meisten Museen aber offen. Hier findest du, was am Nationalfeiertag 2027 los ist, von Strauss im Musikverein bis zum Wandertag in Niederösterreich, und wie du dir rund um die Herbstferien möglichst viele freie Tage holst.",
+  "category": "Kultur & Tradition",
+  "categoryColor": "bg-red-700 text-white",
+  "keyFacts": {
+    "dates": "Nationalfeiertag: jedes Jahr am 26. Oktober, 2027 ein Dienstag. Herbstferien 2027: offiziell noch nicht veröffentlicht (2026 waren es Dienstag, 27. bis Samstag, 31. Oktober)",
+    "location": "Ganz Österreich, alle neun Bundesländer",
+    "address": "Veranstaltungsorte je nach Bundesland, siehe Guide",
+    "genre": "Feiertag, Herbstferien, Konzerte, Führungen, Wandertage",
+    "price": "Von Eintritt frei bis 77,00 € (je nach Veranstaltung)",
+    "website": "lasstreffen.at"
   },
-  lineup: [
-    { name: 'Circus Roncalli, Innsbruck', role: 'headliner', day: '25., 26. Oktober und 1. November', stage: 'Tirol' },
-    { name: 'Cirque du Soleil OVO, Salzburgarena', role: 'headliner', day: '25. Oktober', stage: 'Salzburg' },
-    { name: 'Josef Hader "Hader On Ice", Helmut List Halle Graz', role: 'headliner', day: '24. Oktober', stage: 'Steiermark' },
-    { name: 'Vivaldi, Vier Jahreszeiten in der Karlskirche Wien', role: 'special', day: '28. Oktober', stage: 'Wien' },
-    { name: 'Der Revisor, Akademietheater Wien', role: 'special', day: '26. Oktober', stage: 'Wien' },
-    { name: 'Alfred Dorfer "GLEICH"', role: 'special', day: '26. Oktober', stage: 'Niederösterreich' },
-    { name: 'Alexander Eder Unplugged, Brucknerhaus Linz', role: 'special', day: '24. Oktober', stage: 'Oberösterreich' },
-    { name: 'Harry G "HoamStories", Konzerthaus Klagenfurt', role: 'special', day: '28. Oktober', stage: 'Kärnten' },
-    { name: 'Symphonieorchester Vorarlberg, Feldkirch', role: 'special', day: '24. Oktober', stage: 'Vorarlberg' },
-    { name: 'Dracula auf Burg Lockenhaus', role: 'special', day: '24. und 31. Oktober', stage: 'Burgenland' },
-    { name: 'Altstadt-Rundgang Graz', role: 'support', day: '25. Oktober', stage: 'Steiermark' },
-    { name: 'Klavierkonzert im Franziskanerkloster Salzburg', role: 'support', day: '27. und 28. Oktober', stage: 'Salzburg' },
+  "intro": "Der Kalender zeigt rot, der Wecker bleibt aus, und spätestens beim Blick in den leeren Kühlschrank kommt die Frage: Hat heute irgendwas offen? Der Nationalfeiertag am 26. Oktober ist für viele der Auftakt in eine kleine Herbstpause, und mit den Herbstferien gleich dahinter wird daraus für Familien oft eine ganze Woche. Damit du nicht vor verschlossenen Türen stehst, bekommst du hier zuerst die kurze Antwort, was offen hat und wie die Öffis fahren. Danach zeigen wir dir, was du in allen neun Bundesländern unternehmen kannst: vom Konzert im Musikverein über eine kostenlose Schlossführung an der Donau bis zum Wandertag im Dorf.",
+  "historyTitle": "Warum wir am 26. Oktober feiern und wie lang die Herbstpause wird",
+  "history": "Am 26. Oktober 1955 hat der Nationalrat die immerwährende Neutralität Österreichs beschlossen. Zum Nationalfeiertag wurde das Datum mit dem Bundesgesetz vom 25. Oktober 1965, arbeitsfrei ist der Tag erst seit dem Bundesgesetz vom 28. Juni 1967. Seit einigen Jahren hängen an diesem Feiertag auch die bundesweiten Herbstferien. 2026 sah das so aus: Nationalfeiertag am Montag, 26. Oktober, Herbstferien von Dienstag, 27. bis Samstag, 31. Oktober in allen neun Bundesländern, Allerheiligen am Sonntag, 1. November, und Allerseelen am Montag, 2. November, schulfrei, aber kein gesetzlicher Feiertag. Für Schulkinder waren das zehn freie Tage am Stück, von 24. Oktober bis 2. November. Wer arbeitet, kam 2026 mit vier Urlaubstagen von 27. bis 30. Oktober auf neun freie Tage am Stück. Für 2027 sind die Herbstferientermine offiziell noch nicht veröffentlicht. Fix ist der Kalender: Der 26. Oktober 2027 fällt auf einen Dienstag, Allerheiligen auf einen Montag. Damit ist der Montag vor dem Nationalfeiertag ein klassischer Fenstertag. Nimmst du diesen Montag plus Mittwoch bis Freitag nach dem Feiertag frei, also vier Urlaubstage, hast du vom Samstag davor bis Allerheiligen zehn freie Tage am Stück. Und noch ein Irrtum, der sich hartnäckig hält: Am Nationalfeiertag ist der Eintritt in die Bundesmuseen nicht automatisch überall frei. Gratis ist es nur dort, wo ein Haus das selbst anbietet. Prüf also vorher auf der Website deines Wunschmuseums, ob es eine Aktion gibt.",
+  "whatToExpectTitle": "Was am 26. Oktober offen hat und was du in deinem Bundesland unternehmen kannst",
+  "whatToExpect": "**Was offen hat und was nicht:** Supermärkte, Geschäfte, Ämter, Banken und die Post bleiben am Nationalfeiertag geschlossen. Offen haben die Gastronomie, Tankstellen, Shops an Bahnhöfen und Flughäfen sowie die meisten Museen. Öffis fahren nach dem Sonn- und Feiertagsfahrplan, plan also längere Intervalle ein und schau vor dem Losgehen in die Fahrplanauskunft.\n\n**Wien:** Das Wiener Johann Strauss Orchester spielt am 26. Oktober 2027 sein Konzert zum Nationalfeiertag im Großen Saal des Musikvereins. Walzer und Polkas am Feiertag, in einem der bekanntesten Konzertsäle der Welt: Karten gibt es von 5,00 € bis 77,00 €, damit passt der Abend in fast jedes Budget.\n\n**Niederösterreich:** Hier ist am meisten los. Bei Orth an der Donau gibt es am 26. Oktober 2027 eine kostenfreie Führung am Nationalfeiertag, Treffpunkt ist das Schloss Orth an der Donau. Wer lieber draußen unterwegs ist, hat gleich mehrere Wandertage zur Auswahl: in Spratzeck mit Start im Dorfzentrum, in Winzendorf-Muthmannsdorf mit der Unabhängigen Bürgerliste und einen weiteren Wandertag am Nationalfeiertag mit Treffpunkt Gewerbestraße 3. Dazu öffnet die ARGE Heimatforschung im Rothen Hof zum Tag der offenen Tür und feiert gleichzeitig ihr Saisonende.\n\n**Steiermark:** Das Wiener Johann Strauss Orchester kommt auch nach Graz: Am 25. Oktober 2027, dem Abend vor dem Feiertag, spielt es sein Konzert zum Nationalfeiertag im Stefaniensaal im congress graz. Die Karten kosten wie in Wien 5,00 € bis 77,00 €. Ideal, wenn du den langen Abend vor dem freien Tag nutzen willst.\n\n**Burgenland:** 2026 haben sich am Nationalfeiertag zahlreiche burgenländische Museen an einer gemeinsamen Aktion mit offenen Türen beteiligt. Ob und mit welchen Häusern es 2027 eine Neuauflage gibt, ist noch nicht angekündigt. Schau kurz vor dem Feiertag in unsere Eventsuche.\n\n**Kärnten:** Für Skifans ist die Ferienwoche oft schon Gletscherzeit: 2026 ist der Mölltaler Gletscher bereits vor dem Nationalfeiertag in die Saison gestartet. Der Saisonstart 2027 ist noch nicht bekanntgegeben, prüf ihn vor der Anreise.\n\n**Tirol:** 2026 hat das Land Tirol am Nationalfeiertag zum Tag der offenen Tür ins Landhaus in Innsbruck eingeladen. Ob es 2027 wieder so einen Termin gibt, ist noch nicht angekündigt. Plan bei der Anreise in der Ferienwoche Verkehr ein: 2026 hat sich der Reiseverkehr am Ferienwochenende Richtung Salzburg und Tirol verlagert.\n\n**Salzburg:** Ein konkretes Feiertagsprogramm für 2027 ist für Salzburg noch nicht angekündigt. Was du jetzt schon einplanen kannst: Gastronomie und die meisten Museen haben am 26. Oktober offen, und wer anreist, sollte am Ferienwochenende mit dichtem Verkehr rechnen.\n\n**Oberösterreich:** Auch für Oberösterreich ist noch kein konkretes Feiertagsprogramm für 2027 angekündigt. Praktischer Tipp für die Anreise: 2026 lag einer der Stau-Schwerpunkte vor den Herbstferien auf der A7 in Linz, am Freitagnachmittag kommst du mit den Öffis meist entspannter voran.\n\n**Vorarlberg:** Für Vorarlberg ist ein konkretes Programm zum Nationalfeiertag 2027 noch nicht angekündigt. Sobald Veranstalter ihre Termine veröffentlichen, findest du sie in unserer Eventsuche nach Bundesland.",
+  "whatToExpectList": [
+    "Wiener Johann Strauss Orchester: Konzert zum Nationalfeiertag im Großen Saal des Musikvereins Wien, 26. Oktober 2027, 5,00 € bis 77,00 €",
+    "Wiener Johann Strauss Orchester: Konzert zum Nationalfeiertag im Stefaniensaal, congress graz, 25. Oktober 2027, 5,00 € bis 77,00 €",
+    "Kostenfreie Führung am Nationalfeiertag bei Orth an der Donau, Schloss Orth an der Donau, 26. Oktober 2027, Eintritt frei",
+    "Wandertag am Nationalfeiertag in Spratzeck, Start im Dorfzentrum, 26. Oktober 2027",
+    "Wandertag zum Nationalfeiertag der Unabhängigen Bürgerliste in Winzendorf-Muthmannsdorf, 26. Oktober 2027",
+    "Rother Hof: Tag der offenen Tür und Saisonende bei der ARGE Heimatforschung, 26. Oktober 2027",
+    "Wandertag am Nationalfeiertag, Treffpunkt Gewerbestraße 3, 26. Oktober 2027"
   ],
-  lineupTitle: 'Was in der Ferienwoche läuft, Bundesland für Bundesland',
-  lineupNote:
-    'Ein Ausschnitt aus unserem Kalender, Stand September. Bis Mitte Oktober kommen laufend Termine dazu, gerade die von Gemeinden und Vereinen. Aktuelle Zeiten und Preise stehen jeweils auf der Event-Seite.',
-  intro:
-    'Beim Nationalfeiertag ist 2026 alles günstig gelegen: Der 26. Oktober fällt auf einen Montag, direkt danach beginnen die Herbstferien, und am Sonntag darauf folgt Allerheiligen. Zehn freie Tage am Stück. Die Frage ist also weniger, ob du Zeit hast, sondern was du damit anfängst. Hier steht beides: was in deinem Bundesland läuft und was am Feiertag selbst offen hat.',
-  historyTitle: 'Warum überhaupt der 26. Oktober',
-  history:
-    'Am 26. Oktober 1955 beschloss der Nationalrat das Bundesverfassungsgesetz über die immerwährende Neutralität Österreichs, einen Tag nachdem der letzte alliierte Soldat das Land verlassen hatte. Zum Nationalfeiertag wurde das Datum aber erst zehn Jahre später, mit dem Bundesgesetz vom 25. Oktober 1965. Und arbeitsfrei war der Tag anfangs nicht: Bis 1967 war er lediglich schulfrei. Erst ein Bundesgesetz vom 28. Juni 1967 machte den 26. Oktober zum arbeitsfreien Feiertag.',
-  whatToExpectTitle: 'Was du in den zehn Tagen machen kannst',
-  whatToExpect:
-    'Die Ferienwoche ist die dichteste Kulturwoche des Herbstes, weil Veranstalter genau auf sie hin programmieren. Zwei große Zirkusproduktionen sind gleichzeitig im Land, Circus Roncalli in Innsbruck und Cirque du Soleil in der Salzburgarena. Das Kabarett hat Hochsaison, von Josef Hader in Graz über Alfred Dorfer in Niederösterreich bis Harry G in Klagenfurt. Dazu kommen die Klassiker der Woche: Museen und Schaubetriebe mit Ferienprogramm, Thermen, und ab dem letzten Oktoberwochenende überlagert sich alles mit der Halloween-Saison. Wer lieber draußen ist, hat mit dem späten Oktober meist noch brauchbares Wanderwetter in den Tallagen, während oben schon der erste Schnee liegt.',
-  whatToExpectList: [
-    'Zirkus als Familienfixpunkt: Circus Roncalli in Innsbruck und Cirque du Soleil OVO in Salzburg laufen beide in der Ferienwoche',
-    'Kabarett und Comedy haben Hochsaison, unter anderem Josef Hader in Graz, Alfred Dorfer in Niederösterreich und Harry G in Klagenfurt',
-    'Klassik in besonderen Räumen: Vivaldi in der Wiener Karlskirche, Klavierkonzerte im Salzburger Franziskanerkloster, das Symphonieorchester Vorarlberg in Feldkirch',
-    'Stadtführungen und Museumsprogramme, etwa der Altstadt-Rundgang in Graz',
-    'Gruseliges für die zweite Wochenhälfte: Dracula auf Burg Lockenhaus im Burgenland, passend zum Übergang in die Halloween-Woche',
-    'Thermen und Indoor-Klassiker als Schlechtwetterplan, in dieser Woche allerdings gut besucht',
-    'Am Feiertag selbst: die Tage der offenen Tür in Parlament, Hofburg und Ministerien, deren Programm meist Anfang Oktober veröffentlicht wird',
+  "practicalInfoTitle": "Gut zu wissen für Feiertag und Ferienwoche",
+  "practicalInfo": [
+    {
+      "icon": "check",
+      "label": "Nationalfeiertag",
+      "text": "Montag, 26. Oktober 2026 — gesetzlicher, arbeitsfreier Feiertag"
+    },
+    {
+      "icon": "check",
+      "label": "Herbstferien",
+      "text": "Dienstag 27. bis Samstag 31. Oktober 2026, alle neun Bundesländer"
+    },
+    {
+      "icon": "check",
+      "label": "Allerheiligen",
+      "text": "Sonntag, 1. November 2026 — gesetzlicher Feiertag"
+    },
+    {
+      "icon": "check",
+      "label": "Allerseelen",
+      "text": "Montag, 2. November 2026 — schulfrei, kein gesetzlicher Feiertag"
+    },
+    {
+      "icon": "check",
+      "label": "Schulfrei am Stück",
+      "text": "24. Oktober bis 2. November 2026, zehn Tage"
+    },
+    {
+      "icon": "check",
+      "label": "Geschäfte",
+      "text": "Supermärkte, Geschäfte, Ämter, Banken und Post bleiben geschlossen"
+    },
+    {
+      "icon": "check",
+      "label": "Offen",
+      "text": "Gastronomie, Tankstellen, Bahnhofs- und Flughafenshops, die meisten Museen"
+    },
+    {
+      "icon": "check",
+      "label": "Öffis",
+      "text": "Betrieb nach Sonn- und Feiertagsfahrplan"
+    },
+    {
+      "icon": "check",
+      "label": "Urlaubstrick",
+      "text": "vier Urlaubstage von 27. bis 30. Oktober ergeben neun freie Tage am Stück"
+    },
+    {
+      "icon": "check",
+      "label": "Warum der 26. Oktober",
+      "text": "am 26. Oktober 1955 beschloss der Nationalrat die immerwährende Neutralität; Nationalfeiertag seit dem Bundesgesetz vom 25. Oktober 1965, arbeitsfrei erst durch das Bundesgesetz vom 28. Juni 1967"
+    },
+    {
+      "icon": "🛒",
+      "label": "Einkaufen",
+      "text": "Supermärkte, Geschäfte, Ämter, Banken und Post haben am Nationalfeiertag zu. Für Milch und Gebäck bleiben Tankstellen sowie Shops an Bahnhöfen und Flughäfen. Am besten erledigst du den Einkauf schon am Tag davor."
+    },
+    {
+      "icon": "🚆",
+      "label": "Öffis",
+      "text": "Am 26. Oktober fahren die Öffis nach dem Sonn- und Feiertagsfahrplan. Rechne mit längeren Intervallen und check die Verbindung vor dem Losgehen, besonders für die Heimfahrt nach einem Abendkonzert."
+    },
+    {
+      "icon": "🗓️",
+      "label": "Freie Tage 2027",
+      "text": "Der Nationalfeiertag fällt 2027 auf einen Dienstag, Allerheiligen auf einen Montag. Mit vier Urlaubstagen (Montag vor dem Feiertag plus Mittwoch bis Freitag) kommst du auf zehn freie Tage am Stück. Die offiziellen Herbstferientermine 2027 sind noch nicht veröffentlicht."
+    },
+    {
+      "icon": "🏛️",
+      "label": "Museen",
+      "text": "Die meisten Museen haben am Feiertag offen, freien Eintritt gibt es aber nicht automatisch in allen Bundesmuseen. Gratis ist es nur dort, wo ein Haus selbst eine Aktion anbietet, also vorher auf der Website nachschauen."
+    },
+    {
+      "icon": "🎟️",
+      "label": "Tickets und Preise",
+      "text": "Für die Strauss-Konzerte in Wien und Graz kosten Karten 5,00 € bis 77,00 €, die Führung bei Orth an der Donau ist kostenfrei. Bei den Wandertagen lohnt sich ein Blick auf die Veranstalterinfos, ob eine Anmeldung nötig ist."
+    }
   ],
-  practicalInfoTitle: 'Praktische Infos zum langen Wochenende',
-  practicalInfo: [
-    {
-      icon: '📅',
-      label: 'Nationalfeiertag',
-      text: 'Montag, 26. Oktober 2026. Gesetzlicher, arbeitsfreier Feiertag in ganz Österreich.',
-    },
-    {
-      icon: '🎒',
-      label: 'Herbstferien',
-      text: 'Dienstag 27. bis Samstag 31. Oktober 2026, einheitlich in allen neun Bundesländern. Weil der 26. Oktober auf einen Montag fällt, bleiben den Schulen heuer höchstens drei schulautonome Tage.',
-    },
-    {
-      icon: '🗓️',
-      label: 'Zehn Tage am Stück',
-      text: 'Von Samstag 24. Oktober bis Montag 2. November ist durchgehend schulfrei: Wochenende, Nationalfeiertag, Herbstferien, Halloween, Allerheiligen und Allerseelen.',
-    },
-    {
-      icon: '💼',
-      label: 'Urlaubstrick',
-      text: 'Mit vier Urlaubstagen von Dienstag 27. bis Freitag 30. Oktober kommst du auf neun freie Tage am Stück, von 24. Oktober bis 1. November. Eines der effizientesten Urlaubsfenster des Jahres.',
-    },
-    {
-      icon: '🔒',
-      label: 'Am Feiertag geschlossen',
-      text: 'Geschäfte und Supermärkte, Ämter und Behörden, Banken, Post und Schulen.',
-    },
-    {
-      icon: '🔓',
-      label: 'Am Feiertag offen',
-      text: 'Gastronomie, Tankstellen, Bahnhofs- und Flughafenshops sowie die meisten Museen und Freizeiteinrichtungen. Einen flächendeckend freien Museumseintritt gibt es entgegen dem verbreiteten Irrtum nicht: manche Häuser sind gratis, andere nur ermäßigt, wieder andere ganz normal kostenpflichtig. Welche heuer mitmachen, steht üblicherweise erst Mitte Oktober fest.',
-    },
-    {
-      icon: '🚆',
-      label: 'Öffis',
-      text: 'Am 26. Oktober gilt der Sonn- und Feiertagsfahrplan. Das ist der Punkt, an dem die meisten Ausflugspläne scheitern, gerade auf dem Rückweg vom Land.',
-    },
-    {
-      icon: '🎟️',
-      label: 'Rechtzeitig buchen',
-      text: 'Zirkus, Kabarett und Gruseldinner in dieser Woche sind regelmäßig schon Anfang Oktober ausverkauft. Wenn du etwas Bestimmtes vorhast, buche früh.',
-    },
-    {
-      icon: '🐄',
-      label: 'Was nicht mehr geht',
-      text: 'Almabtriebe. Die finden von September bis Anfang Oktober statt. In den Herbstferien ist das Vieh längst im Tal.',
-    },
+  "lineup": [],
+  "gallery": [],
+  "ctaText": "Veranstaltungen zum Nationalfeiertag in ganz Österreich entdecken",
+  "ctaLink": "/entdecken",
+  "seoTitle": "Nationalfeiertag 2027: Was offen hat & Herbstferien-Tipps",
+  "seoDescription": "Nationalfeiertag am 26. Oktober 2027: Was offen hat, wie die Öffis fahren und Tipps für die Herbstferien in allen neun Bundesländern, von Konzert bis Wandertag.",
+  "keywords": [
+    "nationalfeiertag was ist offen",
+    "nationalfeiertag österreich",
+    "herbstferien ausflug",
+    "herbstferien 2027",
+    "26. oktober feiertag"
   ],
-  gallery: [],
-  faqs: [
+  "faqs": [
     {
-      question: 'Was kann man am Nationalfeiertag unternehmen?',
-      answer: 'Die meisten Museen und Freizeiteinrichtungen haben offen, dazu gibt es die Tage der offenen Tür in Parlament, Hofburg und Ministerien. In der Woche danach laufen Circus Roncalli in Innsbruck, Cirque du Soleil in Salzburg sowie viel Kabarett und Klassik in allen Bundesländern.',
+      "question": "Was hat am Nationalfeiertag offen?",
+      "answer": "Offen haben Gastronomie, Tankstellen, Bahnhofs- und Flughafenshops sowie die meisten Museen. Supermärkte, Geschäfte, Ämter, Banken und die Post bleiben geschlossen."
     },
     {
-      question: 'Ist der 26. Oktober 2026 ein Feiertag?',
-      answer: 'Ja, ein gesetzlicher, arbeitsfreier Feiertag in ganz Österreich. 2026 fällt er auf einen Montag.',
+      "question": "Wie fahren die Öffis am 26. Oktober?",
+      "answer": "Öffentliche Verkehrsmittel fahren am Nationalfeiertag nach dem Sonn- und Feiertagsfahrplan. Plan also etwas mehr Zeit ein und prüf deine Verbindung vorab in der Fahrplanauskunft."
     },
     {
-      question: 'Haben am Nationalfeiertag die Geschäfte offen?',
-      answer: 'Nein. Supermärkte und Geschäfte sind geschlossen. Offen sind Gastronomie, Tankstellen sowie Bahnhofs- und Flughafenshops.',
+      "question": "Wann sind die Herbstferien 2027?",
+      "answer": "Die offiziellen Termine für die Herbstferien 2027 sind noch nicht veröffentlicht. Zur Orientierung: 2026 dauerten die Herbstferien in allen neun Bundesländern von Dienstag, 27. bis Samstag, 31. Oktober, mit Wochenende, Nationalfeiertag und Allerseelen waren das zehn schulfreie Tage am Stück."
     },
     {
-      question: 'Sind am Nationalfeiertag alle Museen gratis?',
-      answer: 'Nein, das ist ein verbreiteter Irrtum. Einige Häuser bieten freien Eintritt, andere nur eine Ermäßigung, wieder andere gar nichts. Welche Museen heuer mitmachen, wird üblicherweise erst Mitte Oktober bekannt gegeben.',
-    },
-    {
-      question: 'Wann sind die Herbstferien 2026?',
-      answer: 'Von Dienstag, 27. Oktober, bis Samstag, 31. Oktober 2026, einheitlich in allen neun Bundesländern.',
-    },
-    {
-      question: 'Wie viele Tage sind 2026 rund um den Nationalfeiertag schulfrei?',
-      answer: 'Zehn: von Samstag, 24. Oktober, bis Montag, 2. November.',
-    },
-    {
-      question: 'Was macht man in den Herbstferien mit Kindern?',
-      answer: 'Die beiden großen Zirkusproduktionen der Woche sind Circus Roncalli in Innsbruck und Cirque du Soleil OVO in der Salzburgarena. Dazu kommen Museums- und Ferienprogramme, Thermen und ab dem letzten Wochenende die Halloween-Veranstaltungen.',
-    },
-    {
-      question: 'Ist Allerseelen in Österreich ein Feiertag?',
-      answer: 'Nein, der 2. November ist kein gesetzlicher Feiertag. Geschäfte und Ämter haben regulär offen. Schulfrei ist er 2026 aber.',
-    },
-    {
-      question: 'Wie bekomme ich mit wenig Urlaub viele freie Tage?',
-      answer: 'Mit vier Urlaubstagen von Dienstag, 27., bis Freitag, 30. Oktober kommst du auf neun freie Tage am Stück, von 24. Oktober bis 1. November.',
-    },
-  ],
-  ctaText: 'Alle Events in den Herbstferien finden',
-  ctaLink: '/entdecken',
-  seoTitle: 'Nationalfeiertag 26. Oktober 2026: Was offen ist und was läuft',
-  seoDescription:
-    'Der Nationalfeiertag 2026 fällt auf einen Montag und startet zehn schulfreie Tage. Programm in allen neun Bundesländern, was geöffnet hat und der Urlaubstrick.',
-  keywords: [
-    'nationalfeiertag 2026',
-    'nationalfeiertag was ist offen',
-    'nationalfeiertag österreich',
-    '26. oktober feiertag',
-    'herbstferien 2026',
-    'herbstferien ausflug',
-    'herbstferien mit kindern',
-  ],
-  // Das Zeitfenster ist hier das Relevanzsignal, nicht der Titel: gesucht
-  // wird "was kann ich in dieser Woche machen".
-  relatedEvents: {
-    terms: ['circus', 'roncalli', 'cirque', 'kabarett', 'museum', 'theater', 'konzert', 'familien'],
-    from: '2026-10-24',
-    to: '2026-11-03',
-    categories: ['Kultur & Bühne', 'Familie & Kinder', 'Märkte & Feste', 'Musik'],
-  },
-  jsonLdEvent: {
-    name: 'Nationalfeiertag Österreich 2026',
-    startDate: '2026-10-26T00:00:00+02:00',
-    endDate: '2026-10-26T23:59:00+02:00',
-    location: 'Österreich',
-    addressCountry: 'AT',
-    url: 'https://lasstreffen.at/blog/nationalfeiertag-oesterreich',
-    description:
-      'Der österreichische Nationalfeiertag am 26. Oktober 2026 ist ein gesetzlicher, arbeitsfreier Feiertag und startet die Herbstferien.',
-    image: 'https://lasstreffen.at/images/blog/nationalfeiertag-oesterreich/hero.jpg',
-  },
-  stayCity: 'Wien',
+      "question": "Ist der Eintritt in die Bundesmuseen am Nationalfeiertag gratis?",
+      "answer": "Nein, nicht automatisch. Eine generelle Gratis-Regel für alle Bundesmuseen gibt es nicht. Freien Eintritt gibt es nur dort, wo ein Museum das selbst anbietet, deshalb lohnt sich vorher ein Blick auf die Website des Hauses."
+    }
+  ]
 };
