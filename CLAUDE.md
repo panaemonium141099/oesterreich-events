@@ -355,6 +355,10 @@ node / next.js
   Resolver verwirft eine PLZ gegen Ort UND Bundesland
   (`plz_contradicts_city`), ein PLZ-Mittelpunkt bestätigt seine PLZ nicht
   (`coords_from_plz`). MASTERPLAN §3.12.
+  Nennt der Ortstext eine andere Straße mit Hausnummer als die Anschrift der
+  Privatperson, die veranstaltet, fällt deren Adresse schon im Scraper weg
+  (`isOrganizerHomeAddress`, 2026-12-15), auch als `address_raw`: die ganze
+  Zeile geht in den Seitenquelltext und in `/api/events/[id]`.
   Deutschland (fn-29.1) hat sein eigenes Ein-System: `data/gemeinden-de.json`
   (Destatis, AGS/ARS, Kreis, Verband, Mittelpunkt), `data/plz-de.json`
   (GeoNames CC BY 4.0 + Amts-PLZ, je PLZ Mengen, Großkunden markiert) und

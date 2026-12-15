@@ -9,6 +9,15 @@ describe('V4EventDetailContent', () => {
     expect(screen.getByText(/drei sets/i)).toBeInTheDocument();
   });
 
+  it('Webadressen in der Beschreibung sind Links, Satzzeichen bleiben Text', () => {
+    const text = 'Anmeldung unter https://example.at/treffen-2027.\nMehr (https://example.at/info) bei uns, nicht javascript:alert(1)';
+    const { container } = render(<V4EventDetailContent description={text}/>);
+    const links = [...container.querySelectorAll('a')];
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['https://example.at/treffen-2027', 'https://example.at/info']);
+    expect(links[0].rel).toContain('nofollow');
+    expect(links[0].closest('p')!.textContent).toBe(text);
+  });
+
   it('omits description block when description is null', () => {
     render(<V4EventDetailContent description={null}/>);
     expect(screen.queryByText(/worum geht.?s/i)).toBeNull();

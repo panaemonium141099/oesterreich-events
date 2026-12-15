@@ -12,7 +12,7 @@
  * since they need their own data wiring and would balloon this file.
  */
 
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { sourceLabelOf, type ListedSource } from '@/lib/events/also-listed-sources';
 
@@ -70,6 +70,31 @@ function SourceLink({ label, url }: ListedSource) {
   );
 }
 
+/**
+ * Webadressen im Beschreibungstext anklickbar machen (Anmeldeseiten der
+ * Veranstalter stehen bei Feratel nur dort). Satzzeichen am Ende gehören
+ * zum Satz, nicht zur Adresse.
+ */
+function withLinks(text: string): ReactNode[] {
+  return text.split(/(https?:\/\/[^\s<>"]+)/).map((part, i) => {
+    if (i % 2 === 0) return part;
+    const url = part.replace(/[.,;:!?)\]]+$/, '');
+    return (
+      <Fragment key={i}>
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer nofollow ugc"
+          className="text-[var(--v4-ink)] underline decoration-[var(--v4-hairline-3)] underline-offset-2 [overflow-wrap:anywhere]"
+        >
+          {url}
+        </a>
+        {part.slice(url.length)}
+      </Fragment>
+    );
+  });
+}
+
 export function V4EventDetailContent({
   description, category, tags, locationName, address, organizer,
   hasSimilar, similarChildren, sourceName, sourceUrl, alsoListedSources, belowContent,
@@ -115,7 +140,7 @@ export function V4EventDetailContent({
             className="m-0 max-w-[640px] whitespace-pre-line text-[14.5px] leading-[1.6] text-[var(--v4-ink-70)]"
             style={{ textWrap: 'pretty' }}
           >
-            {description}
+            {withLinks(description)}
           </p>
         </section>
       )}
