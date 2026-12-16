@@ -323,6 +323,8 @@ import { post as wienGimmeGimmePartyKonzert2027 } from './posts/wien-gimme-gimme
 import { post as ausverkauftKabarettGerySeidlNixIsNie2027 } from './posts/ausverkauft-kabarett-gery-seidl-nix-is-nie-2027';
 import { post as matthiasEgersdoerferLangsam2027 } from './posts/matthias-egersdoerfer-langsam-2027';
 import { post as stPaulerKultursommer2027 } from './posts/st-pauler-kultursommer-2027';
+import { post as post34BenefizkonzertDesLionsClubSuedburgenland2026 } from './posts/34-benefizkonzert-des-lions-club-suedburgenland-2026';
+import { post as sonnyBoys2027 } from './posts/sonny-boys-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -660,6 +662,8 @@ export const ALL_POSTS: FestivalPost[] = [
   ausverkauftKabarettGerySeidlNixIsNie2027,
   matthiasEgersdoerferLangsam2027,
   stPaulerKultursommer2027,
+  post34BenefizkonzertDesLionsClubSuedburgenland2026,
+  sonnyBoys2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
