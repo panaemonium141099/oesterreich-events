@@ -322,6 +322,7 @@ import { post as wishboneAshRoadWarriorsTour2027 } from './posts/wishbone-ash-ro
 import { post as wienGimmeGimmePartyKonzert2027 } from './posts/wien-gimme-gimme-party-konzert-2027';
 import { post as ausverkauftKabarettGerySeidlNixIsNie2027 } from './posts/ausverkauft-kabarett-gery-seidl-nix-is-nie-2027';
 import { post as matthiasEgersdoerferLangsam2027 } from './posts/matthias-egersdoerfer-langsam-2027';
+import { post as stPaulerKultursommer2027 } from './posts/st-pauler-kultursommer-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -658,6 +659,7 @@ export const ALL_POSTS: FestivalPost[] = [
   wienGimmeGimmePartyKonzert2027,
   ausverkauftKabarettGerySeidlNixIsNie2027,
   matthiasEgersdoerferLangsam2027,
+  stPaulerKultursommer2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
