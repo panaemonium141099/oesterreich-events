@@ -325,6 +325,8 @@ import { post as matthiasEgersdoerferLangsam2027 } from './posts/matthias-egersd
 import { post as stPaulerKultursommer2027 } from './posts/st-pauler-kultursommer-2027';
 import { post as post34BenefizkonzertDesLionsClubSuedburgenland2026 } from './posts/34-benefizkonzert-des-lions-club-suedburgenland-2026';
 import { post as sonnyBoys2027 } from './posts/sonny-boys-2027';
+import { post as dieGeggisTheaterAsou2027 } from './posts/die-geggis-theater-asou-2027';
+import { post as christianDolezalTantePepi2027 } from './posts/christian-dolezal-tante-pepi-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -664,6 +666,8 @@ export const ALL_POSTS: FestivalPost[] = [
   stPaulerKultursommer2027,
   post34BenefizkonzertDesLionsClubSuedburgenland2026,
   sonnyBoys2027,
+  dieGeggisTheaterAsou2027,
+  christianDolezalTantePepi2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
