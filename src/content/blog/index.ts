@@ -327,6 +327,8 @@ import { post as post34BenefizkonzertDesLionsClubSuedburgenland2026 } from './po
 import { post as sonnyBoys2027 } from './posts/sonny-boys-2027';
 import { post as dieGeggisTheaterAsou2027 } from './posts/die-geggis-theater-asou-2027';
 import { post as christianDolezalTantePepi2027 } from './posts/christian-dolezal-tante-pepi-2027';
+import { post as lassnitzhoeherNeujahrskonzertMitDemDamensalonorchesterW2027 } from './posts/lassnitzhoeher-neujahrskonzert-mit-dem-damensalonorchester-w-2027';
+import { post as neujahrskonzert2027MitDemAustriaFestivalSymphony2027 } from './posts/neujahrskonzert-2027-mit-dem-austria-festival-symphony-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -668,6 +670,8 @@ export const ALL_POSTS: FestivalPost[] = [
   sonnyBoys2027,
   dieGeggisTheaterAsou2027,
   christianDolezalTantePepi2027,
+  lassnitzhoeherNeujahrskonzertMitDemDamensalonorchesterW2027,
+  neujahrskonzert2027MitDemAustriaFestivalSymphony2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
