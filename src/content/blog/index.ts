@@ -329,6 +329,8 @@ import { post as dieGeggisTheaterAsou2027 } from './posts/die-geggis-theater-aso
 import { post as christianDolezalTantePepi2027 } from './posts/christian-dolezal-tante-pepi-2027';
 import { post as lassnitzhoeherNeujahrskonzertMitDemDamensalonorchesterW2027 } from './posts/lassnitzhoeher-neujahrskonzert-mit-dem-damensalonorchester-w-2027';
 import { post as neujahrskonzert2027MitDemAustriaFestivalSymphony2027 } from './posts/neujahrskonzert-2027-mit-dem-austria-festival-symphony-2027';
+import { post as konzertCrossStrIngsGrooveOnStringsWorldFolkMusicFu2027 } from './posts/konzert-cross-str-ings-groove-on-strings-world-folk-music-fu-2027';
+import { post as mitBachAufReisenPeterWaldnerCembalo2027 } from './posts/mit-bach-auf-reisen-peter-waldner-cembalo-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -672,6 +674,8 @@ export const ALL_POSTS: FestivalPost[] = [
   christianDolezalTantePepi2027,
   lassnitzhoeherNeujahrskonzertMitDemDamensalonorchesterW2027,
   neujahrskonzert2027MitDemAustriaFestivalSymphony2027,
+  konzertCrossStrIngsGrooveOnStringsWorldFolkMusicFu2027,
+  mitBachAufReisenPeterWaldnerCembalo2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
