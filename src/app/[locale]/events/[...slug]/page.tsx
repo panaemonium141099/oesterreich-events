@@ -21,7 +21,7 @@ import {
   getDuplicateSources,
 } from '@/lib/events/event-detail-loaders';
 import { getOrTranslateEventEn } from '@/lib/i18n/translate-event';
-import { AdSlot } from '@/components/Ads/AdSlot';
+import { EventPageAd } from '@/components/Ads/EventPageAd';
 import { getSite } from '@/lib/site';
 
 /**
@@ -380,15 +380,13 @@ export default async function EventDetailPage({
         priceFrom={priceFrom}
         priceAtDoor={priceAtDoor}
         duplicateSources={duplicateSources}
-        // Anzeige am Ende der Inhaltsspalte, nach der Quellenangabe und vor
-        // den ähnlichen Events. Ganz unten (bis 2026-12-01) war sie nur bei
-        // 7,7 % der 4.091 Impressionen sichtbar (AdSense, 01.09. bis 30.11.).
-        // Ticket-Box und Unterkünfte stehen weiter darüber und unberührt.
-        belowContent={
-          <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_EVENT ?? ''} minHeight={250} tone="dark" />
-        }
       />
       <V4RelatedEvents event={event}/>
+      {/* Anzeige wieder am Seitenende, auf vergangenen Terminen gar nicht.
+          Vom 01.12. bis 20.12.2026 stand sie direkt unter der Quellenangabe:
+          dort wurde sie haeufiger geklickt als der Ticket-Knopf, AdSense
+          schraenkte am 15.12. zum dritten Mal ein (s. EventPageAd). */}
+      <EventPageAd isPast={isPast} slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_EVENT ?? ''} />
     </>
   );
 }

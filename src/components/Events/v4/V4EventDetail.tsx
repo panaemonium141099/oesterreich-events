@@ -45,9 +45,6 @@ interface V4EventDetailProps {
   similar?: React.ReactNode;
   /** Quellen-Zeilen der Dubletten dieses Events (getDuplicateSources). */
   duplicateSources?: DuplicateSourceRow[];
-  /** Fläche am Ende der Inhaltsspalte, nach der Quellenangabe (Anzeige der
-   *  Vollseite). Die Modal-Route übergibt nichts. */
-  belowContent?: React.ReactNode;
 }
 
 interface PersonalContextResponse {
@@ -61,7 +58,7 @@ interface PersonalContextResponse {
 export function V4EventDetail({
   event, state: initialState,
   provider, priceFrom, priceAtDoor, artistName: initialArtistName,
-  similar, duplicateSources, belowContent,
+  similar, duplicateSources,
 }: V4EventDetailProps) {
   const ticketUrl = event.ticket_url ?? undefined;
   // Gate the Route affordance: only emit a Maps URL when the coordinates are
@@ -146,7 +143,6 @@ export function V4EventDetail({
           sourceName={sourceAttribution.name}
           sourceUrl={sourceAttribution.url}
           alsoListedSources={alsoListedSources}
-          belowContent={belowContent}
         />
 
         <aside className="order-first md:order-last md:sticky md:top-[88px] md:self-start">

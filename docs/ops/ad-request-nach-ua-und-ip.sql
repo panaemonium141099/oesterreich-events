@@ -44,3 +44,42 @@ select tag, ad_requests, ad_ips, anzeigen_pageviews,
        round(100.0 * ad_requests / nullif(anzeigen_pageviews, 0), 1) as prozent
 from t
 order by tag desc;
+
+-- 3) Klicks in Anzeigen (seit 2026-12-20, Event `ad_click`): je Tag, Block und
+--    Seitenart, daneben die Klicks auf den Ticket-Knopf. AdSense nennt Klicks
+--    nur als Tagessumme; ein Block, der haeufiger geklickt wird als der
+--    Ticket-Knopf, steht falsch (MASTERPLAN §3.14, Nachtrag 2026-12-20).
+--    `ms_since_ads` ist die Zeit seit dem Laden von adsbygoogle.js: viele
+--    Klicks unter zwei Sekunden heissen, die Anzeige erscheint unter dem
+--    Finger.
+with e as (
+  select
+    (created_at at time zone 'Europe/Vienna')::date as tag,
+    event_type,
+    event_data,
+    case
+      when page ~ '^(/en)?/events/[^/]+/\d{4}-\d{2}-\d{2}/'
+        and substring(page from '/(\d{4}-\d{2}-\d{2})/')::date
+            < (created_at at time zone 'Europe/Vienna')::date then 'event vorbei'
+      when page ~ '^(/en)?/events/' then 'event'
+      when page ~ '^(/en)?/blog/' then 'blog'
+      when page ~ '^(/en)?/aktivitaet/' then 'aktivitaet'
+      else 'sonst'
+    end as seitenart
+  from analytics_events
+  where created_at >= now() - interval '14 days'
+    and event_type in ('ad_click', 'ad_request', 'ticket_click', 'ticket_click_mobile')
+)
+select
+  tag,
+  seitenart,
+  count(*) filter (where event_type = 'ad_request') as ad_requests,
+  count(*) filter (where event_type = 'ad_click')   as ad_clicks,
+  count(*) filter (where event_type = 'ad_click'
+                     and (event_data->>'ms_since_ads')::int < 2000) as ad_clicks_unter_2s,
+  count(*) filter (where event_type = 'ad_click'
+                     and event_data->>'placement' = 'auto') as ad_clicks_auto,
+  count(*) filter (where event_type like 'ticket_click%') as ticket_clicks
+from e
+group by 1, 2
+order by 1 desc, 3 desc;

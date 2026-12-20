@@ -261,7 +261,18 @@ node / next.js
   nur aus US und GB als Bot-Muster; gesperrt wird die Kennung nur aus dem Land.
   Gegen AdSense-Schaden zählt die Schicht im Code: `adsbygoogle.js` und jede
   Anzeige laden erst nach echter Nutzergeste (`src/lib/ads/human-gesture.ts`);
-  nie wieder ohne diese Bedingung einbinden. Jede Adresse, die an Next.js
+  nie wieder ohne diese Bedingung einbinden. Die dritte Einschränkung
+  (15.12.2026) kam bei sauberem Traffic (75 % Google-Referrer, AdSense
+  bediente 98,9 % der Anfragen), auffällig war nur die Klickrate: der Block
+  „Event unten“ stand seit 01.12. direkt unter der Quellenangabe und bekam
+  48 Klicks bei 2.112 Impressionen, der Ticket-Knopf der Eventseiten 15;
+  45 % der Abrufe lagen auf vergangenen Terminen. Seit 20.12.: Fläche am
+  Seitenende, auf vergangenen Terminen weder Fläche noch Skript
+  (`EventPageAd`, `NoAdsOnPage`), Klicks in Anzeigen als `ad_click`
+  (`src/lib/ads/ad-click-tracker.ts`). Eine Anzeige nie direkt unter eine
+  Zeile setzen, die wie ihre Überschrift liest, und vor jeder neuen
+  Platzierung `ad_click` gegen `ticket_click` messen (MASTERPLAN §3.14,
+  Nachtrag 2026-12-20). Jede Adresse, die an Next.js
   geht, braucht `(lt_site)` im Caddyfile oder eine Weiterleitung
   (`neu.lasstreffen.at` lief bis 10.12. ungeschützt).
 - **Postfächer office@ und support@lasstreffen.at (seit 2026-11-06):** eigener

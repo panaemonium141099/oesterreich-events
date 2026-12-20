@@ -105,6 +105,39 @@ describe('AdSenseScript — adsbygoogle.js nur fuer Menschen', () => {
     expect(script(container)).toBeNull();
   });
 
+  it('anzeigenfreie Seite (Termin vorbei): auch nach der Geste kein Skript, nach dem Seitenwechsel schon', async () => {
+    const AdSenseScript = await loadAdSenseScript();
+    // Dieselbe Modulinstanz wie die Komponente (resetModules in loadAdSenseScript).
+    const { NoAdsOnPage } = await import('@/components/Ads/NoAdsOnPage');
+    const { container, rerender } = render(
+      <>
+        <AdSenseScript />
+        <NoAdsOnPage />
+      </>,
+    );
+
+    act(() => trusted('wheel'));
+    expect(script(container)).toBeNull();
+
+    // Wechsel auf eine Seite ohne Marke: die Geste gilt weiter.
+    rerender(<AdSenseScript />);
+    expect(script(container)).not.toBeNull();
+  });
+
+  it('mit dem Skript haengt die Klickmessung ein, ohne Skript nicht', async () => {
+    const AdSenseScript = await loadAdSenseScript();
+    const added = vi.spyOn(window, 'addEventListener');
+    const { unmount } = render(<AdSenseScript />);
+    const pagehide = () => added.mock.calls.filter(([type]) => type === 'pagehide').length;
+
+    expect(pagehide()).toBe(0);
+    act(() => trusted('wheel'));
+    expect(pagehide()).toBe(1);
+
+    unmount();
+    added.mockRestore();
+  });
+
   it('ohne Schalter nie', async () => {
     vi.stubEnv('NEXT_PUBLIC_ADS_ENABLED', 'false');
     const AdSenseScript = await loadAdSenseScript();

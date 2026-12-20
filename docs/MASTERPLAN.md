@@ -675,6 +675,62 @@ Das Audit hat dafür Stufe L: je Kennung und Land außerhalb von AT und DE, ab
 Sperre gilt nur für diese Kennung aus diesem Land. Grenze: über
 österreichische oder deutsche Adressen fände sie dasselbe Muster nicht.
 
+**Nachtrag 2026-12-20, dritte Einschränkung trotz sauberem Traffic:** AdSense
+hob die Einschränkung am 09.12. auf und setzte sie am 15.12. wieder
+(„Verdacht auf ungültigen Traffic“). Der Takt war beide Male gleich: 16.09.
+bis 25.10. eingeschränkt (39 Tage), sechs Tage offen, 31.10. bis 09.12.
+eingeschränkt (39 Tage), sechs Tage offen. Hält er, öffnet das nächste
+Fenster um den 23.01.2027.
+
+Was die Messung ausschließt (AdSense-Berichte und `analytics_events`, 10.12.
+13:15 UTC bis 15.12. 23:00 UTC):
+
+- Bots in den Anzeigen-Abrufen: 3.253 `ad_request` aus 3.100 Sitzungen von
+  2.867 IP-Kennungen, 2.582 davon mit genau einem Abruf, keine mit zehn oder
+  mehr; Referrer Google 75 %, andere Suchmaschinen 11 %; Tagesgang wie bei
+  Menschen. AdSense selbst bediente vom 11. bis 14.12. 4.563 von 4.616
+  Anfragen (98,9 %, Österreich 99,0 %). Die drei Schichten vom 10.12. hielten.
+- Doppelte Auslieferung: je Seitenladung eine Seitenanfrage, ein Abruf je
+  eigener Fläche, beim Seitenwechsel ohne Neuladen kein weiterer (20.12. auf
+  der Live-Seite gezählt).
+- Abzüge: Oktober wurde mit 16,02 € abgerechnet, ohne Zeile „ungültige
+  Zugriffe“. Alle Gebote im Dezember waren CPM-Gebote.
+
+Was auffällt, ist allein die Klickrate: 74 Klicks bei 5.751 Impressionen und
+2.890 Seitenaufrufen (10. bis 15.12.), quer über alle Anzeigentypen (HTML5
+43 von 3.030, Bild 20 von 1.983, Text 11 von 692). Der Block „Event unten“
+bekam 48 Klicks bei 2.112 Impressionen (2,3 %), am Computer 21 bei 516
+(4,1 %); „Blog Fließtext“ und „Aktivität unten“ je einen Klick bei 181 und
+102. Im selben Zeitraum zählten die Eventseiten 15 Klicks auf den
+Ticket-Knopf. Zwei Dinge an der Eventseite gehören dazu:
+
+1. Seit 01.12. (PR #519) stand die Fläche direkt unter „Quelle: …“, das Label
+   „Anzeige“ in 9 px bei 30 % Deckkraft. Auf Seiten ohne Ticketlink und ohne
+   verlinkte Quelle war sie das einzige Element, das nach draußen führt.
+   Googles automatische Anzeigen setzten eine zweite Fläche direkt darunter
+   und eine unter „Mehr entdecken“ (gemessen 20.12., 1440 px: 1.593 px und
+   2.798 px bei eigener Fläche auf 1.481 px).
+2. 1.285 der 2.870 Abrufe auf Eventseiten (45 %) lagen auf Terminen, die
+   vorbei waren (527 seit 1 bis 7 Tagen, 426 seit 8 bis 30, 332 länger).
+
+Ob Google genau darauf reagiert, sagt Google nicht. Im Oktober-Fenster war
+es dasselbe Bild mit anderen Formaten (Anker 128 Klicks bei 3.186
+Impressionen, Vignette 25 bei 369), dazu am 31.10. eine Welle mit 5.503
+Anfragen nach 1.554 am Vortag.
+
+**Umgesetzt (Code):** `EventPageAd` stellt die Fläche wieder ans Seitenende
+und lässt sie auf vergangenen Terminen weg; dort hält `NoAdsOnPage` auch
+`adsbygoogle.js` zurück (`src/lib/ads/ads-page-block.ts`). Label 11 px bei
+60 %. Jeder Klick in einen Anzeigenrahmen schreibt `ad_click` mit Block,
+Platzierung und Zeit seit dem Laden der Anzeigen
+(`src/lib/ads/ad-click-tracker.ts`); Abfrage in
+`docs/ops/ad-request-nach-ua-und-ip.sql`. **Im AdSense-Konto offen:**
+automatische In-Page-Anzeigen ausschalten oder die Bereiche unter der
+Quellenangabe und unter „Mehr entdecken“ ausschließen, sonst setzt Google
+die Fläche dort selbst. **Im nächsten offenen Fenster prüfen:** `ad_click` je
+Seite und Block gegen `ticket_click`; ein Block, der häufiger geklickt wird
+als der Ticket-Knopf, steht falsch.
+
 ### 3.15 Deploy bremst die Datenbank: Nachtlauf rot (2026-11-05)
 
 Der AT-Nachtlauf vom 05.11. (Run 42003360765) endete rot: Schritt `report`

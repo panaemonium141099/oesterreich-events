@@ -50,6 +50,18 @@
  *      116.179.33.x, 1.000-2.800 Pageviews/Tag) Anzeigen ausloest —
  *      die Abfrage dazu liegt in docs/ops/ad-request-nach-ua-und-ip.sql.
  *
+ *   9. **Abstand zu Links, lesbares Label (2026-12-20).** Vom 01.12. bis
+ *      20.12. stand der Block „Event unten“ direkt unter der Zeile
+ *      „Quelle: …“, mit dem Label in 9 px bei 30 % Deckkraft. In den sechs
+ *      Tagen voller Auslieferung (10. bis 15.12.) zaehlte AdSense dort 48
+ *      Klicks bei 2.112 Impressionen (2,3 %, am Computer 4,1 %), die
+ *      Eventseiten im selben Zeitraum 15 Klicks auf den Ticket-Knopf. Am
+ *      15.12. schraenkte AdSense die Auslieferung zum dritten Mal ein. Eine
+ *      Flaeche gehoert deshalb nie direkt unter eine Zeile, die wie ihre
+ *      Ueberschrift liest (Quelle, „Mehr entdecken“), nie auf eine Seite
+ *      ohne eigenen naechsten Schritt (Termin vorbei: <NoAdsOnPage />), und
+ *      das Label muss lesbar sein. Messung: MASTERPLAN §3.14.
+ *
  * Bleibt eine Flaeche unbefuellt, verschwindet sie ganz statt einen
  * leeren Rahmen stehen zu lassen.
  */
@@ -145,12 +157,13 @@ export function AdSlot({ slot, minHeight = 280, tone = 'dark', className = '' }:
   // nicht angelegt sind bzw. der Account werbefrei ist.
   if (!ADS_ENABLED || !CLIENT_ID || !slot || unfilled || adsAllowed !== true) return null;
 
-  const labelColor = tone === 'dark' ? 'text-white/30' : 'text-gray-400';
+  // Lesbar auf beiden Hintergruenden (Punkt 9): bis 2026-12-20 9 px bei 30 %.
+  const labelColor = tone === 'dark' ? 'text-white/60' : 'text-gray-500';
   const borderColor = tone === 'dark' ? 'border-white/[0.06]' : 'border-gray-200';
 
   return (
     <div ref={ref} className={`my-8 ${className}`} aria-label="Werbung">
-      <p className={`text-[9px] font-semibold uppercase tracking-[0.18em] ${labelColor} mb-1.5`}>
+      <p className={`text-[11px] font-semibold uppercase tracking-[0.18em] ${labelColor} mb-1.5`}>
         Anzeige
       </p>
       <div className={`rounded-xl border ${borderColor} overflow-hidden`} style={{ minHeight }}>

@@ -47,8 +47,6 @@ interface V4EventDetailContentProps {
    *  Beschreibung, Bild, Preise usw. in diese Zeile; ohne die Nennung
    *  stünden fremde Inhalte unter der Attribution des Primarys. */
   alsoListedSources?: ListedSource[];
-  /** Fläche nach der Quellenangabe, vor den ähnlichen Events (Anzeige). */
-  belowContent?: ReactNode;
 }
 
 function SourceLink({ label, url }: ListedSource) {
@@ -97,7 +95,7 @@ function withLinks(text: string): ReactNode[] {
 
 export function V4EventDetailContent({
   description, category, tags, locationName, address, organizer,
-  hasSimilar, similarChildren, sourceName, sourceUrl, alsoListedSources, belowContent,
+  hasSimilar, similarChildren, sourceName, sourceUrl, alsoListedSources,
 }: V4EventDetailContentProps) {
   const t = useTranslations('EventDetail');
   // Kategorie zuerst, danach die Tags — ohne Dublette, falls die Kategorie
@@ -197,8 +195,6 @@ export function V4EventDetailContent({
           )}
         </section>
       )}
-
-      {belowContent}
 
       {hasSimilar && (
         <section id="similar-events" className="mt-10">
