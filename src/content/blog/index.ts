@@ -331,6 +331,8 @@ import { post as lassnitzhoeherNeujahrskonzertMitDemDamensalonorchesterW2027 } f
 import { post as neujahrskonzert2027MitDemAustriaFestivalSymphony2027 } from './posts/neujahrskonzert-2027-mit-dem-austria-festival-symphony-2027';
 import { post as konzertCrossStrIngsGrooveOnStringsWorldFolkMusicFu2027 } from './posts/konzert-cross-str-ings-groove-on-strings-world-folk-music-fu-2027';
 import { post as mitBachAufReisenPeterWaldnerCembalo2027 } from './posts/mit-bach-auf-reisen-peter-waldner-cembalo-2027';
+import { post as kraigerSchloesserWinterspaziergang2027 } from './posts/kraiger-schloesser-winterspaziergang-2027';
+import { post as erlebnisStiftStGeorgenStiftsfuehrungen2027 } from './posts/erlebnis-stift-st-georgen-stiftsfuehrungen-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -676,6 +678,8 @@ export const ALL_POSTS: FestivalPost[] = [
   neujahrskonzert2027MitDemAustriaFestivalSymphony2027,
   konzertCrossStrIngsGrooveOnStringsWorldFolkMusicFu2027,
   mitBachAufReisenPeterWaldnerCembalo2027,
+  kraigerSchloesserWinterspaziergang2027,
+  erlebnisStiftStGeorgenStiftsfuehrungen2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
