@@ -333,6 +333,8 @@ import { post as konzertCrossStrIngsGrooveOnStringsWorldFolkMusicFu2027 } from '
 import { post as mitBachAufReisenPeterWaldnerCembalo2027 } from './posts/mit-bach-auf-reisen-peter-waldner-cembalo-2027';
 import { post as kraigerSchloesserWinterspaziergang2027 } from './posts/kraiger-schloesser-winterspaziergang-2027';
 import { post as erlebnisStiftStGeorgenStiftsfuehrungen2027 } from './posts/erlebnis-stift-st-georgen-stiftsfuehrungen-2027';
+import { post as konzertGerrySchweigerMitHerzkraftbandFolkCountry2027 } from './posts/konzert-gerry-schweiger-mit-herzkraftband-folk-country-2027';
+import { post as theSpiritOfFreddieMercuryTour20272027 } from './posts/the-spirit-of-freddie-mercury-tour-2027-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -680,6 +682,8 @@ export const ALL_POSTS: FestivalPost[] = [
   mitBachAufReisenPeterWaldnerCembalo2027,
   kraigerSchloesserWinterspaziergang2027,
   erlebnisStiftStGeorgenStiftsfuehrungen2027,
+  konzertGerrySchweigerMitHerzkraftbandFolkCountry2027,
+  theSpiritOfFreddieMercuryTour20272027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
