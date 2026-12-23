@@ -337,6 +337,8 @@ import { post as konzertGerrySchweigerMitHerzkraftbandFolkCountry2027 } from './
 import { post as theSpiritOfFreddieMercuryTour20272027 } from './posts/the-spirit-of-freddie-mercury-tour-2027-2027';
 import { post as andreasSchlintlAufDemWegZuMir2027 } from './posts/andreas-schlintl-auf-dem-weg-zu-mir-2027';
 import { post as maschekDasWar2026DerJahresrueckblick2027 } from './posts/maschek-das-war-2026-der-jahresrueckblick-2027';
+import { post as kulturGenussImStiftAdmont2027 } from './posts/kultur-genuss-im-stift-admont-2027';
+import { post as sokoStoecklShowUndDinnerMitTamaraTrojaniUndKonstant2027 } from './posts/soko-stoeckl-show-und-dinner-mit-tamara-trojani-und-konstant-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -688,6 +690,8 @@ export const ALL_POSTS: FestivalPost[] = [
   theSpiritOfFreddieMercuryTour20272027,
   andreasSchlintlAufDemWegZuMir2027,
   maschekDasWar2026DerJahresrueckblick2027,
+  kulturGenussImStiftAdmont2027,
+  sokoStoecklShowUndDinnerMitTamaraTrojaniUndKonstant2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
