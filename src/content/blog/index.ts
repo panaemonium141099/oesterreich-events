@@ -341,6 +341,7 @@ import { post as kulturGenussImStiftAdmont2027 } from './posts/kultur-genuss-im-
 import { post as sokoStoecklShowUndDinnerMitTamaraTrojaniUndKonstant2027 } from './posts/soko-stoeckl-show-und-dinner-mit-tamara-trojani-und-konstant-2027';
 import { post as ottakringerVinylMusicFestival2027Festivalpass2027 } from './posts/ottakringer-vinyl-music-festival-2027-festivalpass-2027';
 import { post as myUglyClementineApplyAutonomyTour20272027 } from './posts/my-ugly-clementine-apply-autonomy-tour-2027-2027';
+import { post as viennaShorts2027 } from './posts/vienna-shorts-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -696,6 +697,7 @@ export const ALL_POSTS: FestivalPost[] = [
   sokoStoecklShowUndDinnerMitTamaraTrojaniUndKonstant2027,
   ottakringerVinylMusicFestival2027Festivalpass2027,
   myUglyClementineApplyAutonomyTour20272027,
+  viennaShorts2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
