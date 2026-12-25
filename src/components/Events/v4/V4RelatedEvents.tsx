@@ -16,21 +16,19 @@
  * landeten DE/CH-Events aus dem Eventim-Feed in der Sektion.
  */
 
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { createClient } from '@supabase/supabase-js';
 import { EventNearbyActivities } from '@/components/Activities/NearbyActivitiesSection';
 import { TourBox } from '@/components/Affiliate/TourBox';
 import { V4NearbyStays } from '@/components/Events/v4/V4NearbyStays';
-import { buildEventUrlV2 } from '@/lib/utils/slugify';
-import { EventImage } from '@/components/Events/EventImage';
+import { Shelf, ShelfCard } from '@/components/Discover/v4/shelf-ui';
+import { resolvePrimaryEventImage } from '@/lib/event-images';
 import { ALL_GEMEINDEN } from '@/lib/gemeinden/data';
 import { BUNDESLAND_NAMES, type BundeslandId } from '@/lib/districtsAT';
 import { getBundeslandFromPLZ } from '@/lib/location/plz-bundesland';
 import type { Event } from '@/types/events';
-import { formatEventDate } from '@/lib/utils/event-time';
 import { SITE_COUNTRY } from '@/lib/site-country';
-import { DE_LOCALE } from '@/lib/site/intl';
 
 /**
  * Effektives Bundesland: DB-Wert, sonst deterministisch aus der PLZ.
@@ -71,24 +69,13 @@ export interface RelatedRow {
   image_width?: number | null;
 }
 
-/*
- * Die frueheren Kategorie-Gradienten (Musik = lila, Kultur = blau ...) sind
- * entfallen. Sie sprangen ein, sobald image_url null war — was auf rund ein
- * Fuenftel der Events zutrifft — und erzeugten einen sichtbaren Widerspruch:
- * die Karte zeigte eine lila Flaeche mit "MUSIK", die Detailseite desselben
- * Events darunter ein richtiges Bild. Grund war, dass nur die Detailseite
- * ueber resolvePrimaryEventImage() lief. <EventImage> zieht denselben
- * Resolver in die Karte, liefert also immer ein echtes Bild (Original oder
- * lokaler Kategorie-/Region-Fallback) und macht den Gradienten ueberfluessig.
- */
-
-// Europe/Vienna. Ohne timeZone rendert der Server in UTC (ein 19:00-Event
-// stand als "17:00" im SSR-HTML) und Platzhalter-Uhrzeiten wuerden als
-// erfundene "02:00" auftauchen — beides siehe event-time.ts (fn-23).
-function formatDate(iso: string, fmt: string): string {
-  return formatEventDate({ start_date: iso }, fmt, {
-    weekday: 'short', day: 'numeric', month: 'short',
-  }).label;
+/** Karte des Regals: dasselbe Bild wie auf der Seite des Events, nie ein leeres Feld. */
+function toCard(r: RelatedRow): Event {
+  const wide = r.image_width != null && r.image_width >= 200;
+  return {
+    ...(r as unknown as Event),
+    image_url: resolvePrimaryEventImage({ imageUrl: r.image_url, imageWidth: wide ? null : r.image_width, category: r.category, title: r.title, bundesland: r.bundesland }),
+  };
 }
 
 /** Normalisierter Titel als Dedupe-Schlüssel: lowercase, Diakritika
@@ -252,13 +239,9 @@ export function hubLinksFor(
 }
 
 export async function V4RelatedEvents({ event }: { event: Event }) {
-  const [related, t, locale] = await Promise.all([
-    fetchRelated(event),
-    getTranslations('EventDetail'),
-    getLocale(),
-  ]);
-  const dateFmt = locale === 'de' ? DE_LOCALE : 'en-GB';
-  const hubs = hubLinksFor(event);
+  const [related, t] = await Promise.all([fetchRelated(event), getTranslations('EventDetail')]);
+  // Wien ist Gemeinde und Bundesland: ein Link genügt.
+  const hubs = hubLinksFor(event).filter((h, i, all) => all.findIndex((x) => x.label === h.label) === i);
   const bl = effectiveBundesland(event);
 
   // fn-18 Task 4 — "In der Naehe erleben": Aktivitaeten-Cross-Link unter
@@ -303,80 +286,29 @@ export async function V4RelatedEvents({ event }: { event: Event }) {
         V4EventDetailContent rendert nur bei hasSimilar — und der
         similar-Prop wird nirgends gesetzt; DIESE Sektion ist auf
         Voll-Seite wie Sheet das reale Sprungziel. */}
-    <section id="similar-events" className="bg-[var(--v4-surface)] text-[var(--v4-ink)]">
-      <div className="max-w-[1180px] mx-auto px-4 md:px-14 py-10 md:py-14">
+    <section id="similar-events" className="flow-root bg-[var(--v4-surface)] text-[var(--v4-ink)]">
+      <div className="mx-auto max-w-[1180px] px-5 pb-10 md:px-14 md:pb-14">
         {related.length > 0 && (
-          <>
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[var(--v4-ink-50)] mb-2">
-              {t('relatedEyebrow')}
-            </p>
-            <h2 className="text-[22px] md:text-[26px] font-bold leading-tight tracking-[-0.025em] mb-6">
-              {bl && bl in BUNDESLAND_NAMES
-                ? t('relatedHeadingIn', { region: BUNDESLAND_NAMES[bl as BundeslandId] })
-                : t('relatedHeading')}
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-              {related.map(ev => {
-                return (
-                  <Link
-                    key={ev.id}
-                    href={buildEventUrlV2(ev)}
-                    className="press-haptic flex flex-col rounded-2xl overflow-hidden border border-[var(--v4-hairline-2)] bg-[var(--v4-surface-elevated)] hover:border-[var(--v4-hairline-3)] transition-colors"
-                  >
-                    <div className="w-full aspect-[16/9] relative overflow-hidden">
-                      <EventImage
-                        src={ev.image_url}
-                        category={ev.category}
-                        title={ev.title}
-                        bundesland={ev.bundesland}
-                        imageWidth={ev.image_width}
-                        alt=""
-                        wrapperClassName="absolute inset-0"
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                      />
-                    </div>
-                    <div className="p-4 flex flex-col gap-1.5">
-                      <p className="text-[10.5px] uppercase tracking-[0.18em] font-semibold text-[var(--v4-ink-50)]">
-                        {formatDate(ev.start_date, dateFmt)}
-                      </p>
-                      <h3 className="text-[15px] font-semibold leading-tight line-clamp-2">{ev.title}</h3>
-                      {ev.location_name && (
-                        <p className="text-[12.5px] text-[var(--v4-ink-70)] line-clamp-1">{ev.location_name}</p>
-                      )}
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </>
+          <Shelf
+            title={bl && bl in BUNDESLAND_NAMES
+              ? t('relatedHeadingIn', { region: BUNDESLAND_NAMES[bl as BundeslandId] })
+              : t('relatedHeading')}
+          >
+            {related.map((r) => <ShelfCard key={r.id} ev={toCard(r)}/>)}
+          </Shelf>
         )}
 
         {hubs.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[var(--v4-hairline-1)] mt-2">
-            <span className="text-[11px] uppercase tracking-[0.18em] font-semibold text-[var(--v4-ink-50)] mr-1 pt-4">
-              {t('moreDiscover')}
-            </span>
-            {hubs.map(h => (
-              <Link
-                key={h.href}
-                href={h.href}
-                className="press-haptic mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[var(--v4-hairline-3)] text-[12.5px] font-semibold text-[var(--v4-ink)] hover:bg-[var(--v4-surface-elevated)] transition-colors"
-              >
-                {/* hubLinksFor liefert deutsche "Events in X"-Labels (auch fürs
-                    Breadcrumb-JSON-LD der Detailseite) — hier nur die ANZEIGE
-                    über die Message ziehen, Ortsname bleibt der Datenwert. */}
+          <nav aria-label={t('moreDiscover').replace(/:$/, '')} className="mt-6 flex flex-wrap gap-x-6 gap-y-1">
+            {hubs.map((h) => (
+              // hubLinksFor liefert deutsche "Events in X"-Labels (auch fürs
+              // Breadcrumb-JSON-LD), angezeigt wird die Message.
+              <Link key={h.href} href={h.href} className="press-haptic py-1.5 text-[15.5px] font-semibold text-[var(--v4-ink-70)] hover:text-[var(--v4-ink)]">
                 {t('eventsIn', { name: h.label.replace(/^Events in /, '') })}
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
               </Link>
             ))}
-            <Link
-              href="/entdecken"
-              className="press-haptic mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[var(--v4-hairline-3)] text-[12.5px] font-semibold text-[var(--v4-ink)] hover:bg-[var(--v4-surface-elevated)] transition-colors"
-            >
-              {t('allEvents')}
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-            </Link>
-          </div>
+            <Link href="/entdecken" className="press-haptic py-1.5 text-[15.5px] font-semibold text-[var(--v4-brand-soft)] hover:text-white">{t('allEvents')}</Link>
+          </nav>
         )}
       </div>
     </section>

@@ -8,8 +8,8 @@ import { useEffect, useState } from 'react';
  * + scharfes object-contain-Inset). Auto-Wechsel + Pfeile + Dots, respektiert
  * prefers-reduced-motion.
  *
- * Wird nur ab 2 Bildern gerendert (Aufrufer prüft). Liegt als absolute Ebene
- * im Hero unter Scrim/Titel; die Controls (z-20) liegen darüber.
+ * Wird nur ab 2 Bildern gerendert (Aufrufer prüft) und füllt das Bildquadrat
+ * im Kopf der Event-Seite; die Controls (z-20) liegen darüber.
  */
 export function V4HeroSlideshow({
   images,
@@ -67,7 +67,7 @@ export function V4HeroSlideshow({
             style={{ filter: 'blur(40px) saturate(1.4) brightness(0.85)', transform: 'scale(1.2)' }}
           />
           {/* sharp inset — native aspect ratio, never upscaled */}
-          <div className="absolute inset-0 flex items-center justify-center px-4 py-4 md:px-10 md:py-8">
+          <div className="absolute inset-0 flex items-center justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={src}

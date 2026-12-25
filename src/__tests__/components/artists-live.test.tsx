@@ -74,7 +74,7 @@ describe('ArtistsLive', () => {
       expect(link.className).toContain('whitespace-nowrap');
     }
     expect(screen.getByRole('link', { name: 'Bilderbuch folgen' })).toHaveAttribute('data-track-id', 'Bilderbuch');
-    expect(screen.getByRole('link', { name: 'Alle Künstler ›' })).toHaveAttribute('href', '/artists');
+    expect(screen.getByRole('link', { name: 'Alle Künstler' })).toHaveAttribute('href', '/artists');
     expect(screen.getByText('Wir sagen dir Bescheid, sobald ein neuer Termin auftaucht.')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
   });

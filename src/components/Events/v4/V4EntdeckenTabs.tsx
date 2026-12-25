@@ -2,7 +2,7 @@
 
 /**
  * V4EntdeckenTabs — segmented control switching between Liste and
- * Smart-Suche modes on /entdecken. Parent owns the current mode +
+ * Smart-Suche modes on /entdecken, on the brand-coloured head. Parent owns the current mode +
  * URL persistence; this atom is pure render.
  */
 
@@ -24,20 +24,21 @@ const TABS: { key: V4EntdeckenMode; labelKey: 'tabList' | 'tabSmart' }[] = [
 export function V4EntdeckenTabs({ current, onChange }: V4EntdeckenTabsProps) {
   const t = useTranslations('Discover');
   return (
-    <div role="tablist" aria-label={t('tabsAria')} className="inline-flex p-1 rounded-full bg-[var(--v4-surface-elevated)] border border-[var(--v4-hairline-2)]">
+    <div role="tablist" aria-label={t('tabsAria')} className="inline-flex h-[50px] items-stretch gap-1 rounded-[12px] bg-[rgba(10,10,12,0.12)] p-1">
       {TABS.map(tab => {
         const isActive = tab.key === current;
         return (
           <button
             key={tab.key}
+            type="button"
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(tab.key)}
             className={
-              'press-haptic px-4 py-2 rounded-full text-[13px] font-semibold transition-colors ' +
+              'press-haptic whitespace-nowrap rounded-[9px] px-3 md:px-3.5 text-[15px] font-semibold transition-colors ' +
               (isActive
-                ? 'bg-[var(--v4-ink)] text-[#0a0a0c]'
-                : 'text-[var(--v4-ink-70)] hover:text-[var(--v4-ink)]')
+                ? 'bg-[#0a0a0c] text-white'
+                : 'text-[#0a0a0c] hover:bg-[rgba(10,10,12,0.1)]')
             }
           >
             {t(tab.labelKey)}

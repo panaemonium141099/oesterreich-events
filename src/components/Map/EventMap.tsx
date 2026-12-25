@@ -3,12 +3,18 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import type { Event } from '@/types/events';
 import type { Bundesland } from '@/lib/bundeslaender';
 import { getEventImage, getCategoryFallbackImage } from '@/lib/categoryImages';
-import { formatDateNumeric, formatDateCompact, formatTime } from '@/lib/utils/date';
+import { formatDateCompact, formatTime } from '@/lib/utils/date';
+import { EVENT_TZ } from '@/lib/utils/event-time';
+import { decodeEntities } from '@/lib/utils/decode-entities';
+import { maskPolygons, type MapArea } from '@/lib/map/area';
+import { markerStages, type MarkerSpot } from '@/lib/map/marker-stage';
+import { DE_LOCALE } from '@/lib/site/intl';
 import { buildEventUrlV2 } from '@/lib/utils/slugify';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/lib/supabase/auth-context';
@@ -40,35 +46,36 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/** Maps an event.category onto one of the 6 chip-tone styles defined in
- *  the design system. Mirrors the helper in EventDetailV2 so the marker
- *  popup and the detail page show the same chip color for the same
- *  category. Falls back to "kultur" (blue) on unknowns. */
-type CatTone = 'music' | 'kultur' | 'fest' | 'familie' | 'maerkte' | 'sport';
-const CAT_TONE_STYLES: Record<CatTone, { fg: string; bg: string; bd: string }> = {
-  music:   { fg: '#d8b4fe', bg: 'rgba(168,85,247,0.18)', bd: 'rgba(168,85,247,0.40)' },
-  kultur:  { fg: '#93c5fd', bg: 'rgba(59,130,246,0.18)', bd: 'rgba(59,130,246,0.40)' },
-  fest:    { fg: '#fcd34d', bg: 'rgba(245,158,11,0.18)', bd: 'rgba(245,158,11,0.40)' },
-  familie: { fg: '#f9a8d4', bg: 'rgba(236,72,153,0.18)', bd: 'rgba(236,72,153,0.40)' },
-  maerkte: { fg: '#6ee7b7', bg: 'rgba(16,185,129,0.18)', bd: 'rgba(16,185,129,0.40)' },
-  sport:   { fg: '#fca5a5', bg: 'rgba(239,68,68,0.18)',  bd: 'rgba(239,68,68,0.40)' },
-};
-function categoryToTone(category: string | null): CatTone {
-  if (!category) return 'kultur';
-  const c = category.toLowerCase();
-  if (/(konzert|musik|nightlife|club|techno|dj|festival)/.test(c)) return 'music';
-  if (/(theater|kabarett|kultur|literatur|film|kino|ausstellung|museum|kunst)/.test(c)) return 'kultur';
-  if (/(fest|brauchtum|kirtag|jahrmarkt)/.test(c)) return 'fest';
-  if (/(familie|kinder)/.test(c)) return 'familie';
-  if (/(markt|kulinarik|wein|essen|food)/.test(c)) return 'maerkte';
-  if (/(sport|outdoor|wandern|lauf)/.test(c)) return 'sport';
-  return 'kultur';
+export interface MapView {
+  /** West, Süd, Ost, Nord. */
+  bbox: [number, number, number, number];
+  zoom: number;
 }
+
+const MAP_STYLE = 'mapbox://styles/mapbox/outdoors-v12';
+const BRAND = '#c8553d';
+const INK = '#0a0a0c';
+/** Darunter zählt ein Kreis alle Events, auch die mit ungefährem Ort: so weit weg macht es keinen Unterschied. */
+const OVERVIEW_ZOOM = 11;
+/** Sammelmarker „ungefähr“ sitzen neben dem Ort: am selben Punkt liegt oft ein Kreis mit genauen Events. */
+const APPROX_SHIFT: [number, number] = [24, -24];
+/** Unter dieser Breite steht die Auswahl in der Liste unter der Karte, nicht im Fenster an der Markierung. */
+const isPhone = () => window.matchMedia('(max-width: 767px)').matches;
 
 interface EventMapProps {
   events: Event[];
+  /** Zeile der Liste unter der Maus oder ausgewähltes Event: schwarz auf der Karte. */
   hoveredEventId: string | null;
-  eveningMode?: boolean;
+  selectedEventId?: string | null;
+  /** Klick auf eine Markierung; null, wenn daneben geklickt wurde. */
+  onSelect?: (picked: { id: string; event: Event } | null) => void;
+  /** Sichtbarer Ausschnitt nach jeder Bewegung. */
+  onView?: (view: MapView) => void;
+  /** Umrandeter Bereich der Filter. */
+  area?: MapArea | null;
+  /** Die Auswahl umfasst mehrere Tage: Schilder zeigen das Datum statt der Uhrzeit. */
+  showDates?: boolean;
+  /** Anfangsausschnitt, bis der Bereich geladen ist. */
   bundesland: Bundesland;
   flyToCoords?: { lat: number; lng: number; zoom: number } | null;
   /** Set of event IDs that matched followed artists — displayed as special markers */
@@ -77,7 +84,7 @@ interface EventMapProps {
   boostedEventIds?: Set<string>;
 }
 
-function addBaseOverlays(m: mapboxgl.Map, dark: boolean) {
+function addBaseOverlays(m: mapboxgl.Map) {
   // 3D Terrain
   if (!m.getSource('mapbox-dem')) {
     m.addSource('mapbox-dem', { type: 'raster-dem', url: 'mapbox://mapbox.mapbox-terrain-dem-v1', tileSize: 512, maxzoom: 14 });
@@ -93,7 +100,7 @@ function addBaseOverlays(m: mapboxgl.Map, dark: boolean) {
     m.addLayer({
       id: '3d-buildings', source: 'composite', 'source-layer': 'building',
       filter: ['==', 'extrude', 'true'], type: 'fill-extrusion', minzoom: 14,
-      paint: { 'fill-extrusion-color': dark ? '#1a1a2e' : '#ddd', 'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': ['get', 'min_height'], 'fill-extrusion-opacity': 0.7 },
+      paint: { 'fill-extrusion-color': '#ddd', 'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': ['get', 'min_height'], 'fill-extrusion-opacity': 0.7 },
     }, labelLayerId);
   }
 }
@@ -101,10 +108,9 @@ function addBaseOverlays(m: mapboxgl.Map, dark: boolean) {
 /** fn-25: gestrichelter Ring für Sammelmarker „Position ungefähr" — grenzt
  *  sie sichtbar von normalen Clustern ab (Kreis-Layer können nicht
  *  stricheln). Ein Bild pro Radius, damit Strichstärke und Strichlänge
- *  nicht mitskalieren. setStyle verwirft Bilder → nach jedem Style-Wechsel
- *  neu anlegen. */
+ *  nicht mitskalieren. */
 const APPROX_RING_RADII = [12, 16, 20, 24, 30] as const;
-function addApproxRingImages(m: mapboxgl.Map, dark: boolean) {
+function addApproxRingImages(m: mapboxgl.Map) {
   const ratio = 2;
   for (const r of APPROX_RING_RADII) {
     const name = `approx-ring-${r}`;
@@ -119,7 +125,7 @@ function addApproxRingImages(m: mapboxgl.Map, dark: boolean) {
     const seg = circumference / Math.round(circumference / 8);
     ctx.setLineDash([seg * 0.6, seg * 0.4]);
     ctx.lineWidth = 2;
-    ctx.strokeStyle = dark ? '#cbd5e1' : '#475569';
+    ctx.strokeStyle = '#a63f29';
     ctx.beginPath();
     ctx.arc(size / 2, size / 2, r, 0, 2 * Math.PI);
     ctx.stroke();
@@ -127,72 +133,28 @@ function addApproxRingImages(m: mapboxgl.Map, dark: boolean) {
   }
 }
 
-// Track active overlay request to cancel stale fetches
-let overlayAbort: AbortController | null = null;
-// Cache fetched GeoJSON to avoid re-downloading
-const geojsonCache = new Map<string, unknown>();
-
-function updateBundeslandOverlay(m: mapboxgl.Map, bl: Bundesland, dark: boolean) {
-  // Cancel any in-flight fetch
-  if (overlayAbort) overlayAbort.abort();
-  overlayAbort = new AbortController();
-  const { signal } = overlayAbort;
-
-  // Remove old overlay layers
-  if (m.getLayer('bl-mask-fill')) m.removeLayer('bl-mask-fill');
-  if (m.getLayer('bl-border-line')) m.removeLayer('bl-border-line');
-  if (m.getLayer('bl-wien-mask-fill')) m.removeLayer('bl-wien-mask-fill');
-  if (m.getSource('bl-mask')) m.removeSource('bl-mask');
-  if (m.getSource('bl-border')) m.removeSource('bl-border');
-  if (m.getSource('bl-wien-mask')) m.removeSource('bl-wien-mask');
-
-  if (!bl.geojsonFile) return;
-
-  const cachedFetch = async (url: string) => {
-    if (geojsonCache.has(url)) return geojsonCache.get(url);
-    const data = await fetch(url, { signal }).then(r => r.json());
-    geojsonCache.set(url, data);
-    return data;
-  };
-
-  cachedFetch(bl.geojsonFile).then(async (geojson: any) => {
-    if (signal.aborted) return; // Stale response, discard
-    if (m.getSource('bl-mask')) return; // Already added by another call
-
-    const world = [[-180, -90], [180, -90], [180, 90], [-180, 90], [-180, -90]];
-    const holes: number[][][] = [];
-    if (geojson.geometry.type === 'MultiPolygon') {
-      for (const polygon of geojson.geometry.coordinates) {
-        holes.push(polygon[0]);
-      }
-    } else {
-      holes.push(geojson.geometry.coordinates[0]);
-    }
-
-    m.addSource('bl-mask', {
-      type: 'geojson',
-      data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [world, ...holes] } },
-    });
-    m.addSource('bl-border', { type: 'geojson', data: geojson });
-
-    m.addLayer({ id: 'bl-mask-fill', type: 'fill', source: 'bl-mask', paint: { 'fill-color': dark ? '#0f172a' : '#f1f5f9', 'fill-opacity': dark ? 0.45 : 0.45 } });
-    m.addLayer({ id: 'bl-border-line', type: 'line', source: 'bl-border', paint: { 'line-color': dark ? 'rgba(148, 163, 184, 0.4)' : bl.borderColor, 'line-width': dark ? 1.5 : 2.5, 'line-opacity': 0.7 } });
-
-    // NÖ umschließt Wien — Wien separat ausgrauen
-    if (bl.id === 'niederoesterreich') {
-      try {
-        const wienGeojson = await cachedFetch('/wien.geojson');
-        if (signal.aborted) return;
-        if (!m.getSource('bl-wien-mask')) {
-          m.addSource('bl-wien-mask', { type: 'geojson', data: wienGeojson });
-          m.addLayer({ id: 'bl-wien-mask-fill', type: 'fill', source: 'bl-wien-mask', paint: { 'fill-color': dark ? '#0f172a' : '#f1f5f9', 'fill-opacity': dark ? 0.45 : 0.45 } });
-        }
-      } catch { /* aborted or not found */ }
-    }
-  }).catch(() => {});
+/** Außen abdunkeln, Rand in Markenfarbe auf weißer Linie, unter den Markierungen. */
+function drawArea(m: mapboxgl.Map, area: MapArea | null) {
+  for (const id of ['area-mask', 'area-halo', 'area-line']) if (m.getLayer(id)) m.removeLayer(id);
+  for (const id of ['area-mask', 'area']) if (m.getSource(id)) m.removeSource(id);
+  if (!area) return;
+  const below = m.getLayer('clusters') ? 'clusters' : undefined;
+  const data = (coordinates: MapArea['polygons']): GeoJSON.Feature => ({ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates } });
+  m.addSource('area-mask', { type: 'geojson', data: data(maskPolygons(area.polygons)) });
+  m.addSource('area', { type: 'geojson', data: data(area.polygons), ...(area.attribution ? { attribution: area.attribution } : {}) });
+  m.addLayer({ id: 'area-mask', type: 'fill', source: 'area-mask', paint: { 'fill-color': INK, 'fill-opacity': area.overview ? 0.1 : 0.24, 'fill-antialias': false } }, below);
+  const layout = { 'line-join': 'round', 'line-cap': 'round' } as const;
+  m.addLayer({ id: 'area-halo', type: 'line', source: 'area', layout, paint: { 'line-color': '#fff', 'line-width': area.overview ? 3 : 6, 'line-opacity': 0.85 } }, below);
+  m.addLayer({ id: 'area-line', type: 'line', source: 'area', layout, paint: { 'line-color': BRAND, 'line-width': area.overview ? 1.5 : 3 } }, below);
 }
 
-function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords, artistEventIds, boostedEventIds }: EventMapProps) {
+function EventMap({ events, hoveredEventId, selectedEventId = null, onSelect, onView, area = null, showDates = false, bundesland, flyToCoords, artistEventIds, boostedEventIds }: EventMapProps) {
+  const t = useTranslations('MapPage');
+  const locale = useLocale();
+  // Die Markierungen leben außerhalb von React und lesen immer den letzten Stand.
+  const live = useRef({ onSelect, onView, showDates, selectedEventId, adLabel: '' });
+  live.current = { onSelect, onView, showDates, selectedEventId, adLabel: t('adSection') };
+  const geolocateRef = useRef<mapboxgl.GeolocateControl | null>(null);
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const markersOnScreen = useRef<Map<string, mapboxgl.Marker>>(new Map());
@@ -207,7 +169,7 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
       each other when markers overlap. */
   const activePopupRef = useRef<{ popup: mapboxgl.Popup; close: () => void } | null>(null);
   const [mapReady, setMapReady] = useState(false);
-  const prevBundeslandRef = useRef(bundesland.id);
+  const refreshMarkersRef = useRef<() => void>(() => {});
 
   // fn-25: Liste hinter einem Sammelmarker „Position ungefähr". Der Container
   // hängt im Mapbox-Popup, React rendert die Liste per Portal hinein.
@@ -232,10 +194,9 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
     popup.on('close', () => setApproxList((cur) => (cur === approxList ? null : cur)));
     // Die Liste ist höher als ein Marker-Popup: ragt sie aus der Karte (vor
     // allem am Handy), die Karte so weit schieben, dass sie ganz sichtbar
-    // ist. Unten mehr Rand: dort liegt die Zähler-Pille der Seite über der
-    // Karte, am Handy zusätzlich die Tab-Leiste (Pille bei +96 px statt 22).
+    // ist. Unten mehr Rand für Logo und Namensnennung.
     const m = map.current;
-    const bottomInset = window.matchMedia('(min-width: 768px)').matches ? 60 : 156;
+    const bottomInset = 34;
     const fitFrame = requestAnimationFrame(() => {
       const el = popup.getElement();
       if (!el) return;
@@ -280,13 +241,8 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
   useEffect(() => {
     savedIdsRef.current = savedIds;
     toggleSavedRef.current = toggleSaved;
-    // Sync existing markers
-    markersOnScreen.current.forEach((marker, markerId) => {
-      const eventId = markerId.startsWith('marker-') ? markerId.slice(7) : markerId;
-      const body = marker.getElement()?.firstElementChild as HTMLElement | null;
-      if (!body) return;
-      body.classList.toggle('marker-saved', savedIds.has(eventId));
-    });
+    // Vorhandene Markierungen nachziehen (sie tragen Kurz-IDs, gemerkt sind UUIDs).
+    refreshMarkersRef.current();
   }, [savedIds, toggleSaved]);
 
   // Router ref — held so the bubble-popup "Details öffnen" click handler
@@ -320,13 +276,14 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
 
     map.current = new mapboxgl.Map({
       container: mapContainer.current,
-      style: eveningMode ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/outdoors-v12',
+      style: MAP_STYLE,
+      language: locale,
       center: bundesland.center, zoom: bundesland.zoom, pitch: bundesland.pitch, bearing: bundesland.bearing,
       antialias: true, maxZoom: 18, minZoom: 5,
     });
     map.current.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'top-left');
 
-    // Geolocation — "Mein Standort" button
+    // Standort: ausgelöst vom Knopf „In meiner Nähe“, das eigene Symbol ist per CSS aus.
     const geolocate = new mapboxgl.GeolocateControl({
       positionOptions: { enableHighAccuracy: true },
       trackUserLocation: true,
@@ -334,6 +291,7 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
       showAccuracyCircle: false,
     });
     map.current.addControl(geolocate, 'top-left');
+    geolocateRef.current = geolocate;
 
     // Mapbox `load` event = style + initial tiles loaded. In some
     // environments (CSP-restricted, slow tile CDN, or HMR after style
@@ -348,65 +306,62 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
       if (readyFiredRef) return;
       readyFiredRef = true;
       if (!map.current) return;
-      addBaseOverlays(map.current, !!eveningMode);
-      updateBundeslandOverlay(map.current, bundesland, !!eveningMode);
+      addBaseOverlays(map.current);
       setMapReady(true);
     };
     map.current.on('load', fireReady);
     map.current.on('style.load', fireReady);
     // Belt-and-suspenders: if neither event fires within 3s, kick the
-    // ready flag manually. Worst case the overlays paint a hair early.
-    setTimeout(fireReady, 3000);
+    // ready flag manually, but never before the style accepts sources.
+    setTimeout(() => { if (map.current?.isStyleLoaded()) fireReady(); }, 3000);
 
-    return () => { map.current?.remove(); map.current = null; };
+    // Die Liste am Handy ändert die Höhe der Karte, ohne dass sich das Fenster ändert.
+    const sizeWatch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => map.current?.resize());
+    sizeWatch?.observe(mapContainer.current);
+    return () => { sizeWatch?.disconnect(); map.current?.remove(); map.current = null; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Bundesland switch
+  // Bereich der Filter umranden und hinfahren. Beim ersten Mal ohne Fahrt, und
+  // gar nicht, wenn die Seite mit einer Position kommt (Adresse, Standort).
+  const areaKeyRef = useRef<string | null>(null);
+  const hasPositionRef = useRef(false);
+  hasPositionRef.current = !!flyToCoords;
   useEffect(() => {
-    if (!map.current || !mapReady) return;
-    if (prevBundeslandRef.current === bundesland.id) return;
-    prevBundeslandRef.current = bundesland.id;
-
-    updateBundeslandOverlay(map.current, bundesland, !!eveningMode);
-
     const m = map.current;
-
-    // easeTo instead of flyTo: avoids the tile-loading race condition
-    // that flyTo causes with large zoom jumps + 3D terrain
-    m.easeTo({
-      center: bundesland.center,
-      zoom: bundesland.zoom,
-      pitch: bundesland.pitch,
-      bearing: bundesland.bearing,
-      duration: 1200,
-      essential: true,
+    if (!m || !mapReady || !area) return;
+    drawArea(m, area);
+    const before = areaKeyRef.current;
+    if (before === area.key) return;
+    areaKeyRef.current = area.key;
+    if (before === null && hasPositionRef.current) return;
+    const phone = isPhone();
+    const [west, south, east, north] = area.bbox;
+    m.fitBounds([[west, south], [east, north]], {
+      // Am Handy liegen Suche und Filter oben auf der Karte.
+      padding: phone ? { top: 132, bottom: 30, left: 18, right: 18 } : 44,
+      pitch: 0,
+      bearing: 0,
+      maxZoom: 13,
+      // easeTo statt flyTo: große Sprünge ließen sonst Kacheln fehlen (3D-Gelände).
+      linear: true,
+      duration: before === null ? 0 : 1200,
     });
-  }, [bundesland, mapReady, eveningMode]);
+  }, [area, mapReady]);
 
-  // Evening mode switch
+  // Klick neben die Markierungen hebt die Auswahl auf.
   useEffect(() => {
-    if (!map.current || !mapReady || !map.current.isStyleLoaded()) return;
-    const isDark = map.current.getStyle()?.sprite?.toString().includes('dark') || false;
-    if (isDark === !!eveningMode) return;
-
-    const { lng, lat } = map.current.getCenter();
-    const zoom = map.current.getZoom();
-    const pitch = map.current.getPitch();
-    const bearing = map.current.getBearing();
-
-    setMapReady(false);
-    sourceInitialized.current = false; // Force full re-creation after style change
-    map.current.setStyle(eveningMode ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/outdoors-v12');
-    map.current.once('style.load', () => {
-      if (!map.current) return;
-      addBaseOverlays(map.current, !!eveningMode);
-      updateBundeslandOverlay(map.current, bundesland, !!eveningMode);
-      map.current.jumpTo({ center: [lng, lat], zoom, pitch, bearing });
-      // Small delay to ensure Mapbox has fully processed the new style
-      setTimeout(() => setMapReady(true), 150);
-    });
-  }, [eveningMode, mapReady, bundesland]);
+    const m = map.current;
+    if (!m || !mapReady) return;
+    const clear = () => { activePopupRef.current?.close(); live.current.onSelect?.(null); };
+    const report = () => {
+      const b = m.getBounds();
+      if (b) live.current.onView?.({ bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], zoom: m.getZoom() });
+    };
+    m.on('click', clear);
+    m.on('moveend', report);
+    return () => { m.off('click', clear); m.off('moveend', report); };
+  }, [mapReady]);
 
   // ─── URL state writeback ───────────────────────────────────────────
   // Persist map center+zoom into the URL so a navigate-away + back lands
@@ -444,28 +399,17 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
     };
   }, [mapReady]);
 
-  // Popup builder — implements the BubbleMini design from the
-  // claude-design system (lasstreffen-at-design-system/project/mockups/
-  // detail-v2.jsx, function `BubbleMini`). Compact map popover that:
-  //   - shows date/title/location on a 132px photo header with scrim,
-  //   - tints the category chip with the same 6-tone palette used on
-  //     the event-detail page,
-  //   - exposes ONE primary "Details öffnen" anchor that navigates
-  //     directly to the canonical /events/{plz-ort}/{date}/{slug} URL
-  //     (no inline preview panel — user explicitly requested this),
-  //   - has a secondary save toggle that hits supabase via the
-  //     SavedEvents context.
-  // Returns an HTML string so it can be fed to mapboxgl.Popup.setHTML.
-  // Click handlers are attached after `popup.on('open')` further down.
+  // Fenster an der Markierung (Maus): Bild, Titel, Zeit und Ort, dazu
+  // „Details“ und Merken. HTML-Text für mapboxgl.Popup.setHTML, die Klicks
+  // hängt wireBubbleButtons an.
   const createPopupHTML = useCallback((event: Event) => {
     // fn-16 Points-Modus: Punkte haben keinen Titel/Slug — das Popup
     // rendert dann einen Lade-Zustand; openPopup lädt das volle Event
     // via /api/events/[id] nach und ersetzt das HTML. Ohne Slug wäre
     // buildEventUrlV2 eine kaputte URL → '#' bis zum Nachladen.
     const isPoint = !event.title;
-    const date = formatDateNumeric(event.start_date);
+    const date = new Date(event.start_date).toLocaleDateString(DE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short', timeZone: EVENT_TZ });
     const time = isPoint ? null : formatTime(event.start_date);
-    const showTime = time !== null;
     const saved = savedIdsRef.current.has(event.id);
     // Short-IDs (Slice 2) matchen nicht gegen die Voll-UUIDs aus
     // useBoostedIds — das dekodierte is_boosted-Flag deckt Punkte ab.
@@ -475,16 +419,10 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
     const imgUrl = getEventImage(event.image_url, event.category, event.title, event.bundesland);
     const fallbackUrl = getCategoryFallbackImage(event.category, event.title, event.bundesland);
 
-    const tone = categoryToTone(event.category);
-    const chip = CAT_TONE_STYLES[tone];
-    const chipLabel = event.category ?? 'Event';
-
     const isFree = event.price_text
       ? /\b(frei|gratis|kostenlos|free|eintritt\s*frei)\b/i.test(event.price_text)
       : event.price_min === 0;
-    const priceBadge = isFree
-      ? `<span style="font-size:10px;font-weight:600;padding:3px 8px;border-radius:9999px;background:rgba(0,0,0,0.45);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.18);color:rgba(255,255,255,0.85);text-transform:uppercase;letter-spacing:0.06em;">kostenlos</span>`
-      : '';
+    const price = isFree ? 'Gratis' : event.price_min ? `ab ${event.price_min.toLocaleString(DE_LOCALE, { maximumFractionDigits: 2 })} €` : '';
 
     // Bookmark icon — outline when not saved, filled when saved.
     const bookmarkSVG = (filled: boolean) =>
@@ -492,51 +430,16 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
         ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`
         : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`;
 
-    return `<div class="bubble-mini-wrapper" style="
-      width:320px;font-family:Inter,system-ui,sans-serif;
-      background:#141416;color:#fff;
-      border:1px solid rgba(255,255,255,0.10);
-      border-radius:18px;overflow:hidden;
-      box-shadow:0 12px 32px rgba(0,0,0,0.55), 0 4px 8px rgba(0,0,0,0.4);
-    ">
-      <div style="position:relative;height:132px;">
-        <img src="${imgUrl}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;" onerror="this.src='${fallbackUrl}'" />
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg, transparent 40%, rgba(20,20,22,0.7) 100%);pointer-events:none;"></div>
-        <div style="position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            ${isAd ? `<span style="display:inline-flex;align-items:center;padding:4px 9px;font-size:10px;font-weight:700;border-radius:9999px;background:rgba(139,92,246,0.92);color:#fff;text-transform:uppercase;letter-spacing:0.06em;box-shadow:0 1px 4px rgba(0,0,0,0.35);">Anzeige</span>` : ''}
-            <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 9px;font-size:11px;font-weight:600;border-radius:9999px;color:${chip.fg};background:${chip.bg};border:1px solid ${chip.bd};">${escapeHtml(chipLabel)}</span>
-          </div>
-          ${priceBadge}
-        </div>
-      </div>
-      <div style="padding:14px 16px 16px;">
-        <div style="font-size:11px;color:rgba(255,255,255,0.6);margin-bottom:4px;display:flex;align-items:center;gap:6px;">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          ${date}${showTime ? ` · ${time}` : ''}
-        </div>
-        <div style="font-size:16px;font-weight:600;letter-spacing:-0.01em;line-height:1.2;margin-bottom:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;${isPoint ? 'color:rgba(255,255,255,0.45);' : ''}">${isPoint ? 'Lädt …' : escapeHtml(event.title)}</div>
-        ${event.location_name ? `<div style="font-size:12px;color:rgba(255,255,255,0.6);display:flex;align-items:center;gap:5px;margin-bottom:14px;">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(event.location_name)}</span>
-        </div>` : '<div style="margin-bottom:14px;"></div>'}
-        <div style="display:flex;gap:8px;">
-          <a href="${escapeHtml(canonicalUrl)}" data-bubble-details="${event.id}" style="
-            flex:1;background:#fff;color:#0a0a0c;border:none;border-radius:12px;
-            padding:10px;font-size:13px;font-weight:700;cursor:pointer;
-            display:inline-flex;align-items:center;justify-content:center;gap:6px;
-            text-decoration:none;
-          ">
-            Details öffnen
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12,5 19,12 12,19"/></svg>
-          </a>
-          <button data-bubble-save="${event.id}" ${isPoint ? 'disabled' : ''} aria-label="${saved ? 'Aus gespeichert entfernen' : 'Speichern'}" aria-pressed="${saved}" style="
-            width:40px;background:rgba(255,255,255,0.06);
-            color:${saved ? '#10b981' : '#fff'};
-            border:1px solid rgba(255,255,255,0.10);border-radius:12px;
-            cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
-            transition:color 150ms ease, background 150ms ease;
-          ">${bookmarkSVG(saved)}</button>
+    return `<div class="lt-pop">
+      <img src="${escapeHtml(imgUrl)}" alt="" onerror="this.onerror=null;this.src='${escapeHtml(fallbackUrl)}'" />
+      <div class="lt-pop-text">
+        ${isAd ? `<span class="lt-pop-ad">${escapeHtml(live.current.adLabel)}</span>` : ''}
+        <strong>${isPoint ? 'Lädt …' : escapeHtml(decodeEntities(event.title))}</strong>
+        <span class="lt-pop-when">${date}${time ? `, ${time}` : ''}</span>
+        <span class="lt-pop-where">${[event.location_name ? escapeHtml(decodeEntities(event.location_name)) : '', price].filter(Boolean).join(', ')}</span>
+        <div class="lt-pop-act">
+          <a href="${escapeHtml(canonicalUrl)}" data-bubble-details="${event.id}">Details</a>
+          <button type="button" data-bubble-save="${event.id}" ${isPoint ? 'disabled' : ''} aria-label="${saved ? 'Aus gespeichert entfernen' : 'Speichern'}" aria-pressed="${saved}">${bookmarkSVG(saved)}</button>
         </div>
       </div>
     </div>`;
@@ -594,11 +497,8 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
     if (!map.current || !mapReady) return;
     const m = map.current;
 
-    if (!m.isStyleLoaded()) {
-      m.once('idle', () => setMapReady(prev => { setTimeout(() => setMapReady(true), 50); return false; }));
-      return;
-    }
-
+    // Kein Warten auf isStyleLoaded(): das ist schon false, solange Kacheln oder
+    // die eben gezeichnete Umrandung laden. mapReady kommt erst nach style.load.
     const geojson = buildGeoJSON(events);
     const approxGeojson = buildApproxGeoJSON(events);
 
@@ -623,6 +523,14 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
       ? { ...geojson, features: geojson.features.filter(f => !artistIds.has(f.properties?.id)) }
       : geojson;
 
+    const overviewGeojson: GeoJSON.FeatureCollection = {
+      type: 'FeatureCollection',
+      features: [
+        ...mainGeojson.features,
+        ...approxGeojson.features.map((f) => ({ ...f, properties: { id: f.properties?.id, approx: 1 } })),
+      ],
+    };
+
     // If source already exists, just update the data — no full teardown needed
     if (sourceInitialized.current && m.getSource('events')) {
       (m.getSource('events') as mapboxgl.GeoJSONSource).setData(mainGeojson);
@@ -632,14 +540,16 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
       if (m.getSource('approx-events')) {
         (m.getSource('approx-events') as mapboxgl.GeoJSONSource).setData(approxGeojson);
       }
+      (m.getSource('overview') as mapboxgl.GeoJSONSource | undefined)?.setData(overviewGeojson);
       // Don't return — let the marker update logic below run
     } else {
       // First time: create source + layers — remove layers before source
-      for (const layerId of ['approx-count', 'approx-marker', 'unclustered-artist-point', 'unclustered-point', 'cluster-count', 'clusters']) {
+      for (const layerId of ['overview-approx', 'overview-count', 'overview-clusters', 'approx-count', 'approx-marker', 'unclustered-artist-point', 'unclustered-point', 'cluster-count', 'clusters']) {
         if (m.getLayer(layerId)) m.removeLayer(layerId);
       }
       if (m.getSource('artist-events')) m.removeSource('artist-events');
       if (m.getSource('approx-events')) m.removeSource('approx-events');
+      if (m.getSource('overview')) m.removeSource('overview');
       if (m.getSource('events')) m.removeSource('events');
 
       markersOnScreen.current.forEach(marker => marker.remove());
@@ -649,7 +559,9 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
         type: 'geojson',
         data: mainGeojson,
         cluster: true,
-        clusterMaxZoom: 15,
+        // Bis 16 gebündelt: vor einem Haus mit vielen Terminen stünden sonst
+        // Dutzende Punkte. 17 und 18 (die nächste Stufe) zeigen jedes Event.
+        clusterMaxZoom: 16,
         clusterRadius: 60,
       });
 
@@ -669,47 +581,62 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
         clusterRadius: 60,
       });
 
+      m.addSource('overview', { type: 'geojson', data: overviewGeojson, cluster: true, clusterMaxZoom: OVERVIEW_ZOOM, clusterRadius: 60 });
+
       sourceInitialized.current = true;
 
-    const isDark = !!eveningMode;
-
-    // Cluster circles
-    m.addLayer({
-      id: 'clusters',
-      type: 'circle',
-      source: 'events',
-      filter: ['has', 'point_count'],
-      paint: {
-        'circle-color': isDark ? 'rgba(30, 41, 59, 0.85)' : 'rgba(255, 255, 255, 0.9)',
-        'circle-radius': ['step', ['get', 'point_count'], 20, 10, 24, 50, 28, 100, 34],
-        'circle-stroke-width': isDark ? 1.5 : 2,
-        'circle-stroke-color': isDark ? 'rgba(148, 163, 184, 0.35)' : 'rgba(37, 99, 235, 0.25)',
-        'circle-blur': 0,
-      },
-    });
-
-    // Cluster count labels
-    m.addLayer({
-      id: 'cluster-count',
-      type: 'symbol',
-      source: 'events',
-      filter: ['has', 'point_count'],
-      layout: {
-        'text-field': '{point_count_abbreviated}',
-        'text-font': ['DIN Pro Medium', 'Arial Unicode MS Bold'],
-        'text-size': ['step', ['get', 'point_count'], 13, 10, 14, 30, 15],
-        'text-allow-overlap': true,
-      },
-      paint: {
-        'text-color': isDark ? '#cbd5e1' : '#1e3a5f',
-      },
-    });
+    // Kreise mit Anzahl, einmal für die Übersicht und einmal für die Nähe
+    const addClusterLayers = (circleId: string, countId: string, source: string, range: { minzoom?: number; maxzoom?: number }) => {
+      m.addLayer({
+        id: circleId,
+        type: 'circle',
+        source,
+        ...range,
+        filter: ['has', 'point_count'],
+        paint: {
+          'circle-color': BRAND,
+          'circle-radius': ['step', ['get', 'point_count'], 16, 10, 20, 50, 23, 100, 27, 1000, 32],
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': '#fff',
+          // Kreise liegen sonst im Gelände und kippen mit ihm.
+          'circle-pitch-alignment': 'viewport',
+        },
+      });
+      m.addLayer({
+        id: countId,
+        type: 'symbol',
+        source,
+        ...range,
+        filter: ['has', 'point_count'],
+        layout: {
+          'text-field': '{point_count_abbreviated}',
+          'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'],
+          'text-size': ['step', ['get', 'point_count'], 15, 10, 16, 100, 17],
+          'text-allow-overlap': true,
+        },
+        paint: { 'text-color': INK },
+      });
+      // Klick auf den Kreis: hineinzoomen, bis er sich teilt
+      m.on('click', circleId, (e) => {
+        const feature = e.features?.[0];
+        const clusterId = feature?.properties?.cluster_id as number | undefined;
+        if (!feature || clusterId == null) return;
+        const center = (feature.geometry as GeoJSON.Point).coordinates as [number, number];
+        (m.getSource(source) as mapboxgl.GeoJSONSource | undefined)?.getClusterExpansionZoom(clusterId, (err, zoom) => {
+          if (!err && zoom) m.flyTo({ center, zoom, duration: 800 });
+        });
+      });
+      m.on('mouseenter', circleId, () => { m.getCanvas().style.cursor = 'pointer'; });
+      m.on('mouseleave', circleId, () => { m.getCanvas().style.cursor = ''; });
+    };
+    addClusterLayers('clusters', 'cluster-count', 'events', { minzoom: OVERVIEW_ZOOM });
 
     // Invisible unclustered points (we render DOM markers for these)
     m.addLayer({
       id: 'unclustered-point',
       type: 'circle',
       source: 'events',
+      minzoom: OVERVIEW_ZOOM,
       filter: ['!', ['has', 'point_count']],
       paint: {
         'circle-radius': 0,
@@ -732,13 +659,16 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
     // sehen gleich aus — es gibt hier keinen Event-Pin). Gestrichelter Ring
     // statt Vollkreis: diese Marker lösen sich beim Zoomen nie auf und
     // dürfen deshalb nicht wie normale Cluster aussehen.
-    addApproxRingImages(m, isDark);
+    addApproxRingImages(m);
     m.addLayer({
       id: 'approx-marker',
       type: 'circle',
       source: 'approx-events',
+      minzoom: OVERVIEW_ZOOM,
       paint: {
-        'circle-color': isDark ? 'rgba(30, 41, 59, 0.7)' : 'rgba(226, 232, 240, 0.85)',
+        'circle-color': '#fff',
+        'circle-translate': APPROX_SHIFT,
+        'circle-pitch-alignment': 'viewport',
         'circle-radius': ['case', ['has', 'point_count'], ['step', ['get', 'point_count'], 16, 10, 20, 50, 24, 100, 30], 12],
       },
     });
@@ -746,6 +676,7 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
       id: 'approx-count',
       type: 'symbol',
       source: 'approx-events',
+      minzoom: OVERVIEW_ZOOM,
       layout: {
         // Ring-Radien = circle-radius-Stufen oben (APPROX_RING_RADII).
         'icon-image': ['case', ['has', 'point_count'], ['step', ['get', 'point_count'], 'approx-ring-16', 10, 'approx-ring-20', 50, 'approx-ring-24', 100, 'approx-ring-30'], 'approx-ring-12'],
@@ -755,7 +686,7 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
         'text-size': 12,
         'text-allow-overlap': true,
       },
-      paint: { 'text-color': isDark ? '#cbd5e1' : '#334155' },
+      paint: { 'text-color': INK, 'icon-translate': APPROX_SHIFT, 'text-translate': APPROX_SHIFT },
     });
     // Klick auf den Sammelmarker: Teilt sich der Cluster beim Zoomen noch,
     // wird hineingezoomt (wie bei normalen Clustern). Liegen alle Punkte auf
@@ -794,25 +725,26 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
     m.on('mouseenter', 'approx-marker', () => { m.getCanvas().style.cursor = 'pointer'; });
     m.on('mouseleave', 'approx-marker', () => { m.getCanvas().style.cursor = ''; });
 
-    // Click on cluster -> zoom in
-    m.on('click', 'clusters', (e) => {
-      try {
-        const features = m.queryRenderedFeatures(e.point, { layers: ['clusters'] });
-        if (!features.length) return;
-        const clusterId = features[0].properties?.cluster_id;
-        const source = m.getSource('events') as mapboxgl.GeoJSONSource;
-        if (!source) return;
-        source.getClusterExpansionZoom(clusterId, (err, zoom) => {
-          if (err || !zoom) return;
-          const coords = (features[0].geometry as GeoJSON.Point).coordinates;
-          m.flyTo({ center: [coords[0], coords[1]], zoom, duration: 800 });
-        });
-      } catch { /* style change in progress */ }
+    addClusterLayers('overview-clusters', 'overview-count', 'overview', { maxzoom: OVERVIEW_ZOOM });
+    // Einzelnes Event mit ungefährem Ort: gleicher Ring wie in der Nähe.
+    m.addLayer({
+      id: 'overview-approx',
+      type: 'symbol',
+      source: 'overview',
+      maxzoom: OVERVIEW_ZOOM,
+      filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'approx'], 1]],
+      layout: { 'icon-image': 'approx-ring-12', 'icon-allow-overlap': true, 'text-field': '1', 'text-font': ['DIN Pro Medium', 'Arial Unicode MS Bold'], 'text-size': 12, 'text-allow-overlap': true },
+      paint: { 'text-color': INK, 'text-halo-color': '#fff', 'text-halo-width': 6 },
     });
-
-    // Cursor pointer on clusters
-    m.on('mouseenter', 'clusters', () => { m.getCanvas().style.cursor = 'pointer'; });
-    m.on('mouseleave', 'clusters', () => { m.getCanvas().style.cursor = ''; });
+    m.on('click', 'overview-approx', (e) => {
+      const feature = e.features?.[0];
+      const ev = eventLookup.current.get(String(feature?.properties?.id));
+      if (!feature || !ev) return;
+      activePopupRef.current?.close();
+      setApproxList({ events: [ev], lngLat: (feature.geometry as GeoJSON.Point).coordinates as [number, number], container: document.createElement('div') });
+    });
+    m.on('mouseenter', 'overview-approx', () => { m.getCanvas().style.cursor = 'pointer'; });
+    m.on('mouseleave', 'overview-approx', () => { m.getCanvas().style.cursor = ''; });
     } // end of else (first-time source+layer setup)
 
     // ── fn-16 Marker-Hydration (siehe Ref-Kommentare oben) ────────────
@@ -852,13 +784,8 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
               // Lookup mitziehen: ein späterer Marker-Rebuild (offscreen →
               // wieder sichtbar) startet dann direkt mit echten Daten.
               eventLookup.current.set(id, merged);
-              const marker = markersOnScreen.current.get(`marker-${id}`);
-              const imgEl = marker?.getElement()?.querySelector('img');
-              if (imgEl && det.image_url) {
-                const src = getEventImage(merged.image_url, merged.category, merged.title ?? undefined, merged.bundesland);
-                if (imgEl.src !== src) imgEl.src = src;
-              }
             }
+            refreshMarkersRef.current();
           })
           .catch(() => {
             // Netzfehler: freigeben — der nächste Marker-Rebuild queued erneut.
@@ -874,10 +801,58 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
       }, 300);
     };
 
+    // Beschriftung und Stufe jeder Markierung nachziehen. Nicht je Bild: nur
+    // wenn die Karte steht, Details eintreffen oder Markierungen wechseln.
+    const isPromoted = (id: string, ev: Event) => boostedIdsRef.current.has(id) || boostedIdsRef.current.has(ev.id) || !!ev.is_boosted;
+    const refreshMarkers = () => {
+      const { showDates: dates, selectedEventId: selected, adLabel } = live.current;
+      const spots: MarkerSpot[] = [];
+      const parts = new Map<string, { body: HTMLElement; ev: Event; label: string }>();
+      markersOnScreen.current.forEach((marker, markerId) => {
+        const id = markerId.slice('marker-'.length);
+        const ev = eventLookup.current.get(id);
+        const body = marker.getElement().firstElementChild as HTMLElement | null;
+        if (!ev || !body) return;
+        const promoted = isPromoted(id, ev);
+        const time = ev.title != null ? formatTime(ev.start_date) : null;
+        const day = dates ? new Date(ev.start_date).toLocaleDateString(DE_LOCALE, { day: 'numeric', month: 'short', timeZone: EVENT_TZ }) : null;
+        const label = promoted ? adLabel : day ?? time ?? '';
+        const card = [promoted && adLabel, day, time].filter(Boolean).join(', ');
+        const { x, y } = m.project(marker.getLngLat());
+        spots.push({ id, x, y, titled: ev.title != null, labelled: label !== '', rank: (promoted ? 2e6 : 0) + (id === selected ? 1e6 : 0) + (ev.event_score ?? 0), promoted });
+        parts.set(id, { body, ev, label });
+        body.dataset.card = card;
+        body.classList.toggle('marker-saved', savedIdsRef.current.has(ev.id));
+      });
+      const stages = markerStages(spots, m.getZoom());
+      parts.forEach(({ body, ev, label }, id) => {
+        const stage = stages.get(id) ?? 'dot';
+        body.dataset.stage = stage;
+        body.classList.toggle('is-selected', id === live.current.selectedEventId);
+        const [img, text] = body.children as unknown as [HTMLImageElement, HTMLElement];
+        // Bilder erst, wenn eine Karte sie zeigt.
+        if (stage === 'card') {
+          const src = getEventImage(ev.image_url, ev.category, ev.title, ev.bundesland);
+          if (img.dataset.src !== src) {
+            img.dataset.src = src;
+            img.src = src;
+          }
+        }
+        (text.firstElementChild as HTMLElement).textContent = stage === 'card' ? body.dataset.card! : label;
+        const title = ev.title != null ? decodeEntities(ev.title) : '';
+        (text.lastElementChild as HTMLElement).textContent = title;
+        body.setAttribute('aria-label', [title, body.dataset.card].filter(Boolean).join(', ') || 'Event');
+      });
+    };
+    refreshMarkersRef.current = refreshMarkers;
+
+    /** Quelle der Einzelmarkierungen auf dieser Zoomstufe. */
+    const pointSource = () => (m.getZoom() < OVERVIEW_ZOOM ? 'overview' : 'events');
+
     // Function to render DOM markers for unclustered points
     const updateMarkers = () => {
       if (!m.getSource('events')) return;
-      const features = m.querySourceFeatures('events', { sourceLayer: '' });
+      const features = m.querySourceFeatures(pointSource()).filter((f) => !f.properties?.approx);
       // Artist-events come from a stable in-memory source — building features
       // directly from the event lookup avoids querySourceFeatures returning
       // transient empty/partial results during map interactions (which caused
@@ -915,6 +890,7 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
         .filter((f): f is GeoJSON.Feature => f !== null);
       const allFeatures = [...features, ...artistFeatures];
       const newMarkerIds = new Set<string>();
+      let changed = false;
 
       for (const feature of allFeatures) {
         if (feature.properties?.cluster) continue; // Skip clusters
@@ -948,37 +924,30 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
         //   body (child): holds all visual styling and the hover scale. Its
         //                 transform is independent of the root's translate.
         const el = document.createElement('div');
-        const body = document.createElement('div');
-        const todayStr = new Date().toISOString().slice(0, 10);
-        const eventDateStr = event.start_date?.slice(0, 10) || '';
-        const isToday = eventDateStr === todayStr;
-        const isBoosted = boostedIdsRef.current.has(id)
-          || !!(event as { is_boosted?: boolean }).is_boosted;
-        // Boosted wins the visual treatment over artist if an event is both.
-        const isArtistMatch = !isBoosted && artistIdsRef.current.has(id);
-        const isSavedEvent = savedIdsRef.current.has(id);
-        body.className = `mapbox-event-marker${isToday ? ' marker-today' : ''}${isBoosted ? ' marker-boosted' : ''}${isArtistMatch ? ' marker-artist' : ''}${isSavedEvent ? ' marker-saved' : ''}`;
-        const imgUrl = getEventImage(event.image_url, event.category, event.title, event.bundesland);
-        const fallbackUrl = getCategoryFallbackImage(event.category, event.title, event.bundesland);
+        const body = document.createElement('button');
+        body.type = 'button';
+        body.className = `lt-mk${artistIdsRef.current.has(id) ? ' marker-artist' : ''}`;
+        body.dataset.stage = 'dot';
         const img = document.createElement('img');
-        img.src = imgUrl;
         img.alt = '';
-        img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%;pointer-events:none;';
-        img.onerror = () => { img.onerror = null; img.src = fallbackUrl; };
-        body.appendChild(img);
+        const fallbackUrl = getCategoryFallbackImage(event.category, event.title, event.bundesland);
+        img.onerror = () => { if (!img.src.endsWith(fallbackUrl)) img.src = fallbackUrl; };
+        const text = document.createElement('span');
+        text.append(document.createElement('b'), document.createElement('span'));
+        body.append(img, text);
+        el.setAttribute('role', 'presentation');
+        changed = true;
         el.appendChild(body);
 
         const marker = new mapboxgl.Marker({ element: el })
           .setLngLat([coords[0], coords[1]])
           .addTo(m);
 
-        // Lazy popup — only create on hover for performance.
-        // Artist markers are larger (56px + scale + pulse-ring) so the popup
-        // needs a bigger offset to stay clear of the marker hitbox; otherwise
-        // the popup overlaps the marker and mouseenter/leave fires rapidly.
+        // Fenster erst beim Überfahren oder Klicken anlegen.
         let popup: mapboxgl.Popup | null = null;
-        const popupOffset = (isArtistMatch || isBoosted) ? 44 : 25;
         let popupIsOpen = false;
+        /** Angeklickt: das Fenster bleibt offen, bis woanders geklickt wird. */
+        let pinned = false;
         let closeTimer: ReturnType<typeof setTimeout> | null = null;
         // fn-16: Punkte (title=null) werden beim ersten Hover per
         // /api/events/[id] (CDN 1 h) zum vollen Event angereichert —
@@ -1015,11 +984,8 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
             e.stopPropagation();
             const result = await toggleSavedRef.current(liveEvent.id);
             if (result === 'noop') return;
-            // Re-render bookmark visual state — icon swaps outline ↔ filled,
-            // color swaps white ↔ emerald. We rebuild the inner SVG so
-            // we don't have to track a separate hover/press state.
+            // Zeichen neu setzen: gefüllt heißt gemerkt.
             const isSaved = savedIdsRef.current.has(liveEvent.id);
-            saveBtn.style.color = isSaved ? '#10b981' : '#fff';
             saveBtn.setAttribute('aria-pressed', String(isSaved));
             saveBtn.setAttribute(
               'aria-label',
@@ -1033,6 +999,8 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
 
         const closeSelf = () => {
           if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+          pinned = false;
+          body.classList.remove('is-open');
           if (popupIsOpen) {
             popup?.remove();
             popupIsOpen = false;
@@ -1047,9 +1015,11 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
           if (activePopupRef.current && activePopupRef.current.popup !== popup) {
             activePopupRef.current.close();
           }
+          body.classList.add('is-open');
+          // Inzwischen geladene Details nutzen, statt sie noch einmal zu holen.
+          if (!liveEvent.title) liveEvent = eventLookup.current.get(id) ?? liveEvent;
           if (!popup) {
             popup = new mapboxgl.Popup({
-              offset: popupOffset,
               closeButton: false,
               closeOnClick: false,
               maxWidth: '340px',
@@ -1069,8 +1039,7 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
             // fn-16 Points-Modus: Punkt ohne Titel → volles Event lazy
             // nachladen (CDN 1 h), Popup-HTML ersetzen und Buttons neu
             // verdrahten (die Container-Listener oben überleben setHTML,
-            // die Content-Listener nicht). Marker-Foto bekommt das echte
-            // Bild gleich mit.
+            // die Content-Listener nicht).
             if (!liveEvent.title) {
               fetch(`/api/events/${id}`)
                 .then((r) => (r.ok ? r.json() : null))
@@ -1081,25 +1050,27 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
                   popup.setHTML(createPopupHTML(full));
                   const pe = popup.getElement();
                   if (pe) wireBubbleButtons(pe);
-                  img.src = getEventImage(full.image_url, full.category, full.title, full.bundesland);
+                  refreshMarkersRef.current();
+                  if (live.current.selectedEventId === id) live.current.onSelect?.({ id, event: full });
                 })
                 .catch(() => { /* Popup bleibt im Lade-Zustand — nächster Hover versucht es via 'open' erneut nicht; selten, CDN-gecachter Endpoint */ });
             }
           }
+          popup.setOffset(body.dataset.stage === 'card' ? 80 : 24);
           popup.setLngLat([coords[0], coords[1]]).addTo(m);
           popupIsOpen = true;
           activePopupRef.current = { popup, close: closeSelf };
         };
 
         const scheduleClose = () => {
+          if (pinned) return;
           if (closeTimer) clearTimeout(closeTimer);
           closeTimer = setTimeout(() => {
             const pe = popup?.getElement();
             const hoveringPopup = pe?.matches(':hover');
             const hoveringMarker = el.matches(':hover');
             if (!hoveringPopup && !hoveringMarker && popupIsOpen) {
-              popup?.remove();
-              popupIsOpen = false;
+              closeSelf();
               if (activePopupRef.current?.popup === popup) {
                 activePopupRef.current = null;
               }
@@ -1108,8 +1079,22 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
           }, 250);
         };
 
-        el.addEventListener('mouseenter', openPopup);
+        // Karten tragen schon alles, was das Fenster beim Überfahren zeigt.
+        el.addEventListener('mouseenter', () => { if (!isPhone() && body.dataset.stage !== 'card') openPopup(); });
         el.addEventListener('mouseleave', scheduleClose);
+        body.addEventListener('click', (e) => {
+          // Sonst gilt der Klick auch der Karte und hebt die Auswahl gleich auf.
+          e.stopPropagation();
+          const picked = eventLookup.current.get(id) ?? liveEvent;
+          if (isPhone()) {
+            // Oben liegen Suche und Filter, also etwas unter die Mitte.
+            m.easeTo({ center: [coords[0], coords[1]], offset: [0, 60], duration: 500 });
+          } else {
+            openPopup();
+            pinned = true;
+          }
+          live.current.onSelect?.({ id, event: picked });
+        });
 
         markersOnScreen.current.set(markerId, marker);
 
@@ -1138,7 +1123,9 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
         if (currentUnclusteredIds.has(eventId)) return; // still a valid artist/boosted marker → keep
         marker.remove();
         markersOnScreen.current.delete(markerId);
+        changed = true;
       });
+      if (changed) refreshMarkers();
     };
 
     // Update markers on map move/zoom — throttled for performance
@@ -1148,18 +1135,21 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
       renderTimer = requestAnimationFrame(() => {
         renderTimer = null;
         try {
-          if (!m.getSource('events') || !m.isSourceLoaded('events')) return;
+          const source = pointSource();
+          if (!m.getSource(source) || !m.isSourceLoaded(source)) return;
           updateMarkers();
         } catch { /* style change in progress */ }
       });
     };
     m.on('render', throttledUpdate);
+    m.on('moveend', refreshMarkers);
 
     // Initial render
     m.once('idle', updateMarkers);
 
     return () => {
       m.off('render', throttledUpdate);
+      m.off('moveend', refreshMarkers);
       if (renderTimer) cancelAnimationFrame(renderTimer);
       if (hydrateTimerRef.current != null) {
         window.clearTimeout(hydrateTimerRef.current);
@@ -1169,7 +1159,7 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
   // Note: bundesland NOT in deps — events are already filtered client-side.
   // Bundesland switch only triggers flyTo + overlay (separate useEffect).
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, mapReady, buildGeoJSON, createPopupHTML, eveningMode, boostedEventIds, artistEventIds]);
+  }, [events, mapReady, buildGeoJSON, createPopupHTML, boostedEventIds, artistEventIds]);
 
   // Fly to coords from landing page search or in-app gemeinde select
   const lastFlyTo = useRef<string | null>(null);
@@ -1229,17 +1219,16 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
     }
   }, [mapReady, flyToCoords]);
 
-  // Highlight hovered — toggle on the .mapbox-event-marker child (body), not
-  // the Mapbox root. The root carries translate(); the body carries the hover
-  // class and the CSS scale rule.
+  // Zeile unter der Maus und Auswahl schwarz zeigen; die Auswahl rückt vor.
   useEffect(() => {
     markersOnScreen.current.forEach((marker, id) => {
-      const eventId = id.replace('marker-', '');
-      const root = marker.getElement();
-      const body = root.querySelector<HTMLDivElement>(':scope > .mapbox-event-marker') ?? root;
-      body.classList.toggle('hovered', eventId === hoveredEventId);
+      const eventId = id.slice('marker-'.length);
+      const body = marker.getElement().firstElementChild;
+      body?.classList.toggle('is-hovered', eventId === hoveredEventId);
+      body?.classList.toggle('is-selected', eventId === selectedEventId);
     });
-  }, [hoveredEventId]);
+  }, [hoveredEventId, selectedEventId, events]);
+  useEffect(() => { refreshMarkersRef.current(); }, [selectedEventId, showDates]);
 
   // ============ PLANNED EVENTS MARKERS ============
   const { user, isGod, profile } = useAuth();
@@ -1368,8 +1357,8 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
       // Inner visual element — safe to animate without conflicting with Mapbox positioning
       const inner = document.createElement('div');
       const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      inner.style.cssText = `width:40px;height:40px;border-radius:50%;border:3px solid #a855f7;background:#1a1a2e;display:flex;align-items:center;justify-content:center;box-shadow:0 0 12px rgba(168,85,247,0.4);${prefersReducedMotion ? '' : 'transition:transform 0.2s ease-out;'}`;
-      inner.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>';
+      inner.style.cssText = `width:40px;height:40px;border-radius:50%;border:3px solid #fff;background:#0a0a0c;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.3);${prefersReducedMotion ? '' : 'transition:transform 0.2s ease-out;'}`;
+      inner.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>';
       el.appendChild(inner);
       if (!prefersReducedMotion) {
         el.onmouseenter = () => { inner.style.transform = 'scale(1.15)'; };
@@ -1382,12 +1371,12 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
       const prefix = pe.is_own ? 'Dein Event' : `${escapeHtml(pe.creator_name)}'s Event`;
 
       const popup = new mapboxgl.Popup({ offset: 25, closeButton: false, maxWidth: '220px' })
-        .setHTML(`<div style="padding:10px;font-family:Inter,system-ui,sans-serif;background:#1e293b;border-radius:8px;">
-          <div style="font-size:10px;color:#a855f7;font-weight:600;margin-bottom:4px;">${prefix}</div>
-          <div style="font-size:13px;color:#f1f5f9;font-weight:600;margin-bottom:4px;">${escapeHtml(pe.name)}</div>
-          ${dateStr ? `<div style="font-size:11px;color:#94a3b8;margin-bottom:2px;">${dateStr}</div>` : ''}
-          ${pe.location_name ? `<div style="font-size:11px;color:#94a3b8;">${escapeHtml(pe.location_name)}</div>` : ''}
-          <a href="/groups/${pe.id}" style="display:block;margin-top:8px;padding:6px;background:#a855f7;color:white;border-radius:6px;font-size:11px;text-align:center;text-decoration:none;font-weight:500;">Dashboard &ouml;ffnen</a>
+        .setHTML(`<div class="lt-plan-pop">
+          <span>${prefix}</span>
+          <strong>${escapeHtml(pe.name)}</strong>
+          ${dateStr ? `<span>${dateStr}</span>` : ''}
+          ${pe.location_name ? `<span>${escapeHtml(pe.location_name)}</span>` : ''}
+          <a href="/groups/${pe.id}">Plan &ouml;ffnen</a>
         </div>`);
 
       const marker = new mapboxgl.Marker({ element: el })
@@ -1406,8 +1395,6 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
     };
   }, [plannedEvents, godPlannedEvents, mapReady]);
 
-  const mapEventCount = events.filter(e => e.latitude && e.longitude).length;
-
   return (
     <div className="absolute inset-0">
       <div ref={mapContainer} className="h-full w-full" />
@@ -1419,7 +1406,7 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
 
       {/* God-role filter */}
       {isGod && (
-        <div className="absolute top-16 right-4 z-20">
+        <div className="absolute right-5 top-20 z-20">
           <div className="relative">
             <input
               type="text"
@@ -1459,14 +1446,15 @@ function EventMap({ events, hoveredEventId, eveningMode, bundesland, flyToCoords
         </div>
       )}
 
-      <div className={`absolute bottom-4 left-4 z-10 backdrop-blur-sm rounded-full px-4 py-2 shadow-lg text-sm font-medium transition-all duration-300 ${
-        eveningMode ? 'bg-gray-800/80 text-gray-300' : 'bg-white/90 text-slate-700'
-      }`}>
-        {mapEventCount} Events auf der Karte
-        {plannedEvents.length > 0 && (
-          <span className="ml-2 text-purple-400">{`+ ${plannedEvents.length} geplant`}</span>
-        )}
-      </div>
+      <button
+        type="button"
+        onClick={() => geolocateRef.current?.trigger()}
+        aria-label={t('nearMe')}
+        className="press-haptic absolute bottom-10 right-3 z-10 flex h-[46px] items-center gap-2 rounded-[11px] bg-white px-3.5 text-[15.5px] font-semibold text-[#0a0a0c] shadow-[0_2px_10px_rgba(0,0,0,0.25)] hover:bg-[#f1f1f2] md:bottom-auto md:right-5 md:top-5"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M21 3 3 10.5l7.5 3L13.5 21 21 3z"/></svg>
+        <span className="hidden md:inline">{t('nearMe')}</span>
+      </button>
     </div>
   );
 }

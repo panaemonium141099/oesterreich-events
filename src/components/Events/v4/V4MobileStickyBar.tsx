@@ -12,8 +12,10 @@
 
 import { useTranslations } from 'next-intl';
 import type { V4EventState } from '@/lib/v4/derive-event-state';
-import { V4Badge } from './V4Badge';
+import type { V4BadgeKind } from './V4Badge';
 import { V4SaveButton } from './V4SaveButton';
+import { ticketLabel } from './V4TicketBox';
+import { BTN_OUTLINE, BTN_PRIMARY } from './action-styles';
 import { hasFeature } from '@/lib/site/features';
 
 // „Abend planen“ gehört zu den Plänen (Säule social); ohne sie bleibt Merken.
@@ -36,6 +38,9 @@ interface V4MobileStickyBarProps {
 export function V4MobileStickyBar({ state, eventId, provider, priceFrom, ticketUrl, priceAtDoor, onPlanClick, bookedOut }: V4MobileStickyBarProps) {
   const t = useTranslations('EventDetail');
   return (
+    <>
+    {/* Platz am Ende, damit die Leiste nichts verdeckt. */}
+    <div className="h-[76px] md:hidden" aria-hidden="true"/>
     <div
       data-v4-event-sticky={state}
       className="md:hidden fixed left-0 right-0 z-[22] flex items-center gap-3 px-4 py-3 border-t border-[var(--v4-hairline-2)] bg-[rgba(10,10,12,0.96)] backdrop-blur"
@@ -53,10 +58,9 @@ export function V4MobileStickyBar({ state, eventId, provider, priceFrom, ticketU
         provider && ticketUrl ? (
           <>
             {priceFrom && (
-              <div className="flex flex-col">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--v4-ink-50)]">{t('from')}</span>
-                <span className="text-[17px] font-bold tracking-[-0.015em] text-[var(--v4-ink)]">{priceFrom.replace(/^ab\s*/i,'')}</span>
-              </div>
+              <strong className="whitespace-nowrap text-[20px] font-bold tracking-[-0.03em] text-[var(--v4-ink)]">
+                <span>{t('from')}</span> <span>{priceFrom.replace(/^ab\s*/i,'')}</span>
+              </strong>
             )}
             <div className="flex-1"/>
             <a
@@ -64,65 +68,74 @@ export function V4MobileStickyBar({ state, eventId, provider, priceFrom, ticketU
               target="_blank"
               rel="noopener noreferrer"
               data-track="ticket_click_mobile"
-              className="press-haptic inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[var(--v4-ticket)] text-[#1a1208] text-sm font-semibold"
+              className={'inline-flex ' + BTN_PRIMARY}
             >
-              {t('toProvider', { provider })}
+              {ticketLabel(t, provider)}
             </a>
           </>
         ) : (
           <>
-            <V4Badge kind="unknown">{t('badgeNoTicket')}</V4Badge>
+            <StickyState kind="unknown">{t('badgeNoTicket')}</StickyState>
             <div className="flex-1"/>
             {eventId
-              ? <V4SaveButton eventId={eventId}/>
-              : <a href="/saved" className="press-haptic px-5 py-3 rounded-full border border-[var(--v4-hairline-3)] text-sm font-semibold text-[var(--v4-ink)]">{t('save')}</a>}
+              ? <V4SaveButton eventId={eventId} variant="outline"/>
+              : <a href="/saved" className={'inline-flex ' + BTN_OUTLINE}>{t('save')}</a>}
           </>
         )
       ) : state === 'free' ? (
         <>
-          <V4Badge kind="free">{t('badgeFree')}</V4Badge>
+          <StickyState kind="free">{t('badgeFree')}</StickyState>
           <div className="flex-1"/>
-          {!CAN_PLAN ? (eventId ? <V4SaveButton eventId={eventId}/> : null) : onPlanClick ? (
-            <button type="button" onClick={onPlanClick} data-track="plan_started_mobile" className="press-haptic px-5 py-3 rounded-full bg-[var(--v4-go)] text-[#062417] text-sm font-semibold">{t('planEvening')}</button>
+          {!CAN_PLAN ? (eventId ? <V4SaveButton eventId={eventId} variant="primary"/> : null) : onPlanClick ? (
+            <button type="button" onClick={onPlanClick} data-track="plan_started_mobile" className={'inline-flex ' + BTN_PRIMARY}>{t('planEvening')}</button>
           ) : (
-            <a href="/saved" data-track="plan_started_mobile" className="press-haptic px-5 py-3 rounded-full bg-[var(--v4-go)] text-[#062417] text-sm font-semibold">{t('planEvening')}</a>
+            <a href="/saved" data-track="plan_started_mobile" className={'inline-flex ' + BTN_PRIMARY}>{t('planEvening')}</a>
           )}
         </>
       ) : state === 'doorsale' ? (
         <>
-          <V4Badge kind="doorsale">{priceAtDoor ? t('badgeDoorsaleWithPrice', { price: priceAtDoor }) : t('badgeDoorsale')}</V4Badge>
+          <StickyState kind="doorsale">{priceAtDoor ? t('badgeDoorsaleWithPrice', { price: priceAtDoor }) : t('badgeDoorsale')}</StickyState>
           <div className="flex-1"/>
-          {!CAN_PLAN ? (eventId ? <V4SaveButton eventId={eventId}/> : null) : onPlanClick ? (
-            <button type="button" onClick={onPlanClick} data-track="plan_started_mobile" className="press-haptic px-5 py-3 rounded-full bg-[var(--v4-ink)] text-[#0a0a0c] text-sm font-semibold">{t('planEvening')}</button>
+          {!CAN_PLAN ? (eventId ? <V4SaveButton eventId={eventId} variant="primary"/> : null) : onPlanClick ? (
+            <button type="button" onClick={onPlanClick} data-track="plan_started_mobile" className={'inline-flex ' + BTN_PRIMARY}>{t('planEvening')}</button>
           ) : (
-            <a href="/saved" data-track="plan_started_mobile" className="press-haptic px-5 py-3 rounded-full bg-[var(--v4-ink)] text-[#0a0a0c] text-sm font-semibold">{t('planEvening')}</a>
+            <a href="/saved" data-track="plan_started_mobile" className={'inline-flex ' + BTN_PRIMARY}>{t('planEvening')}</a>
           )}
         </>
       ) : state === 'inplan' ? (
         <>
-          <V4Badge kind="inplan">{t('badgeInPlan')}</V4Badge>
+          <StickyState kind="inplan">{t('badgeInPlan')}</StickyState>
           <div className="flex-1"/>
           {onPlanClick ? (
-            <button type="button" onClick={onPlanClick} data-track="plan_opened_mobile" className="press-haptic px-5 py-3 rounded-full bg-[var(--v4-go)] text-[#062417] text-sm font-semibold">{t('openPlan')}</button>
+            <button type="button" onClick={onPlanClick} data-track="plan_opened_mobile" className={'inline-flex ' + BTN_PRIMARY}>{t('openPlan')}</button>
           ) : (
-            <a href="/saved" data-track="plan_opened_mobile" className="press-haptic px-5 py-3 rounded-full bg-[var(--v4-go)] text-[#062417] text-sm font-semibold">{t('openPlan')}</a>
+            <a href="/saved" data-track="plan_opened_mobile" className={'inline-flex ' + BTN_PRIMARY}>{t('openPlan')}</a>
           )}
         </>
       ) : state === 'soldout' ? (
         <>
-          <V4Badge kind="soldout">{bookedOut ? t('badgeBookedOut') : t('badgeSoldout')}</V4Badge>
+          <StickyState kind="soldout">{bookedOut ? t('badgeBookedOut') : t('badgeSoldout')}</StickyState>
           <div className="flex-1"/>
-          <a href="#similar-events" className="press-haptic px-5 py-3 rounded-full border border-[var(--v4-hairline-3)] text-sm font-semibold text-[var(--v4-ink)]">{t('similarEvents')}</a>
+          <a href="#similar-events" className={'inline-flex ' + BTN_OUTLINE}>{t('similarEvents')}</a>
         </>
       ) : (
         <>
-          <V4Badge kind="unknown">{t('badgeNoTicket')}</V4Badge>
+          <StickyState kind="unknown">{t('badgeNoTicket')}</StickyState>
           <div className="flex-1"/>
           {eventId
-            ? <V4SaveButton eventId={eventId}/>
-            : <a href="/saved" data-track="event_saved_mobile" className="press-haptic px-5 py-3 rounded-full bg-[var(--v4-ink)] text-[#0a0a0c] text-sm font-semibold">{t('save')}</a>}
+            ? <V4SaveButton eventId={eventId} variant="outline"/>
+            : <a href="/saved" data-track="event_saved_mobile" className={'inline-flex ' + BTN_PRIMARY}>{t('save')}</a>}
         </>
       )}
     </div>
+    </>
+  );
+}
+
+function StickyState({ kind, children }: { kind: V4BadgeKind; children: React.ReactNode }) {
+  return (
+    <strong data-v4-badge data-kind={kind} className="min-w-0 truncate text-[16px] font-bold tracking-[-0.01em] text-[var(--v4-ink)]">
+      {children}
+    </strong>
   );
 }

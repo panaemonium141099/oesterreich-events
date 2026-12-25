@@ -11,7 +11,7 @@
  * Smart-Tab: <V4EntdeckenSmartMode> — NLP semantic search (Phase-4).
  */
 
-import { useCallback, Suspense } from 'react';
+import { useCallback, useState, Suspense } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
@@ -91,6 +91,9 @@ function EntdeckenInner() {
   const search = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  // Region und Tage gehören zum Filterstand der Liste, stehen aber im Kopf:
+  // der Listen-Modus zeichnet sie per Portal hierher.
+  const [controls, setControls] = useState<HTMLElement | null>(null);
 
   // Der Modus kommt aus der URL, nicht aus lokalem State (2026-10-11).
   // Vorher wurde ?mode nur beim Mount gelesen: eine Suche aus der Top-Nav
@@ -148,12 +151,15 @@ function EntdeckenInner() {
 
   return (
     <div className="min-h-screen bg-[var(--v4-surface)] text-[var(--v4-ink)]">
-      <V4EntdeckenHero mode={mode} onModeChange={onModeChange}/>
+      <V4EntdeckenHero mode={mode} onModeChange={onModeChange}>
+        {mode === 'list' && <div ref={setControls} className="contents"/>}
+      </V4EntdeckenHero>
       {mode === 'list' ? (
         <V4EntdeckenListMode
           key={listModeKey}
           initialBundeslandIds={initialBundeslandIds}
           initialFilters={initialFilters}
+          controlsSlot={controls}
         />
       ) : (
         <V4EntdeckenSmartMode initialQuery={initialQuery}/>

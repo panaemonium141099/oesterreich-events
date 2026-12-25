@@ -1,40 +1,36 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { V4EntdeckenTabs, type V4EntdeckenMode } from '@/components/Events/v4';
-import { EVENT_TZ } from '@/lib/utils/event-time';
-import { DE_LOCALE } from '@/lib/site/intl';
+import { anton } from '@/lib/fonts-landing';
 
 interface V4EntdeckenHeroProps {
   mode: V4EntdeckenMode;
   onModeChange: (next: V4EntdeckenMode) => void;
+  /** Region und Tage der Liste (V4EntdeckenControls), im Smart-Modus leer. */
+  children?: ReactNode;
 }
 
 /**
- * Kopf von /entdecken (Variante „Regale", 2026-10-22): Titel, heutiges
- * Datum mit Geltungsbereich und der Modus-Umschalter Liste / Smart-Suche.
- * Die Region-Chips und die Regale folgen im Listen-Modus darunter.
+ * Kopf von /entdecken (2026-12, docs/design/seiten-2026-12/entdecken-1.jpg):
+ * Markenfarbe, Titel in Plakatschrift, Umschalter Liste/Smart-Suche. Region
+ * und Tagesleiste kommen als `children` aus dem Listen-Modus; sie sitzen im
+ * selben Raster (`.lt-disc-head` in globals.css), damit die Region am Desktop
+ * neben dem Titel und am Handy darunter steht.
  */
-export function V4EntdeckenHero({ mode, onModeChange }: V4EntdeckenHeroProps) {
+export function V4EntdeckenHero({ mode, onModeChange, children }: V4EntdeckenHeroProps) {
   const t = useTranslations('Discover');
-  const locale = useLocale();
-  const fmt = locale === 'de' ? DE_LOCALE : 'en-GB';
-  const dateLine = new Date().toLocaleDateString(fmt, {
-    weekday: 'long', day: 'numeric', month: 'long', timeZone: EVENT_TZ,
-  });
   return (
-    <section className="pt-7 pb-3 md:pt-9">
-      <div className="max-w-[1180px] mx-auto px-4 md:px-14 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div>
-          <h1 className="m-0 text-[34px] md:text-[40px] font-extrabold tracking-[-0.035em] text-[var(--v4-ink)] leading-[1.05]">
-            {t('title')}
-          </h1>
-          {/* Server und Browser können um Mitternacht verschiedene Tage sehen. */}
-          <p suppressHydrationWarning className="mt-1.5 mb-0 text-[14px] text-[var(--v4-ink-50)]">
-            {dateLine} · {t('scopeAll')}
-          </p>
+    <section className="bg-[var(--v4-brand)] text-[#0a0a0c] pt-5 pb-3.5 md:pt-[34px] md:pb-[22px]">
+      <div className="lt-disc-head max-w-[1180px] mx-auto px-5 md:px-14">
+        <h1 className={`${anton.className} m-0 text-[64px] md:text-[104px] font-normal leading-none text-[#0a0a0c]`}>
+          {t('title')}
+        </h1>
+        <div className="lt-disc-mode">
+          <V4EntdeckenTabs current={mode} onChange={onModeChange}/>
         </div>
-        <V4EntdeckenTabs current={mode} onChange={onModeChange}/>
+        {children}
       </div>
     </section>
   );

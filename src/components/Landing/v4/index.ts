@@ -1,6 +1,6 @@
 /**
  * Bausteine der Startseite als Tagesausgabe (fn-30): Kopf und Bühne
- * (Masthead, TipOfDay, SeasonCard, MapTile, ArtistsLive) sowie der
+ * (Masthead, DayLinks, TipOfDay, SeasonCard, MapTile, ArtistsLive) sowie der
  * Unterbau (ProgramList, WeekendShelf, DorffesteShelf, RegionShelf, FestivalsBlog,
  * ActivitiesShelf, NewsletterRow, OrganizerRow, DevNotice).
  */

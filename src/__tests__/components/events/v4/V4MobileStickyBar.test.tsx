@@ -3,10 +3,10 @@ import { render, screen } from '@testing-library/react';
 import { V4MobileStickyBar } from '@/components/Events/v4/V4MobileStickyBar';
 
 describe('V4MobileStickyBar', () => {
-  it('state=ticket renders "Zu {provider}" + price', () => {
+  it('state=ticket nennt Ticketshop und Preis', () => {
     render(<V4MobileStickyBar state="ticket" provider="Eventim" priceFrom="€ 48" ticketUrl="x"/>);
     expect(screen.getByText('€ 48')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /zu eventim/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /tickets bei eventim/i })).toBeInTheDocument();
   });
 
   it('state=free renders "Abend planen"', () => {

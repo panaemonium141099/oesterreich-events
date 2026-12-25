@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Newsletter als eine Zeile (fn-30.6, Mockup D `.rowline`): links Titel und
- * Satz, rechts E-Mail, Region und Knopf, darunter der Datenschutzhinweis
+ * Newsletter auf dem Schlussband in Markenfarbe (page.tsx): Titel und
+ * Satz, darunter E-Mail, Region und Knopf, dann der Datenschutzhinweis
  * (DSGVO, bleibt). Logik wie der frühere NewsletterSignup: POST
  * /api/newsletter/subscribe, Double-Opt-in-Mail, Erfolg ersetzt das Formular.
  *
@@ -21,7 +21,7 @@ export const NEWSLETTER_REGION_IDS = [
   'salzburg', 'tirol', 'kaernten', 'vorarlberg', 'burgenland',
 ] as const;
 
-const FIELD = 'h-11 min-w-0 rounded-[10px] border border-[var(--v4-hairline-2)] bg-[var(--v4-surface-elevated)] px-3.5 text-[var(--v4-ink)] focus:border-[var(--v4-hairline-3)] focus:outline-none';
+const FIELD = 'h-12 min-w-0 rounded-[10px] border-0 bg-white px-3.5 text-[#0a0a0c] focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#0a0a0c]';
 
 export function NewsletterRow() {
   const t = useTranslations('Landing.Newsletter');
@@ -57,16 +57,16 @@ export function NewsletterRow() {
 
   return (
     <section
-      className="mt-11 grid gap-3.5 border-t border-[var(--v4-hairline-2)] py-[22px] md:grid-cols-[1.1fr_1fr] md:items-center md:gap-6"
+      className="grid content-start gap-5"
       data-testid="newsletter-row"
     >
       <div>
-        <h2 className="m-0 mb-1 text-[19px] font-extrabold tracking-[-0.03em] text-[var(--v4-ink)]">{t('title')}</h2>
-        <p className="m-0 text-[13.5px] text-[var(--v4-ink-50)]">{t('text')}</p>
+        <h2 className="m-0 max-w-[13em] text-[30px] font-bold leading-[1.08] tracking-[-0.03em] text-[#0a0a0c] md:text-[38px]">{t('title')}</h2>
+        <p className="m-0 mt-2.5 text-[16px] font-medium text-[#0a0a0c]">{t('text')}</p>
       </div>
       <div>
         {state === 'done' ? (
-          <div className="rounded-[10px] border border-[rgba(122,196,144,0.35)] bg-[rgba(122,196,144,0.10)] px-4 py-3 text-[13.5px] text-[var(--v4-ink)]" role="status">
+          <div className="rounded-[10px] bg-white px-4 py-3 text-[15px] font-semibold text-[#0a0a0c]" role="status">
             ✓ {message}
           </div>
         ) : (
@@ -78,30 +78,30 @@ export function NewsletterRow() {
               onChange={e => setEmail(e.target.value)}
               placeholder={t('emailPlaceholder')}
               aria-label={t('emailPlaceholder')}
-              className={`${FIELD} flex-[1_1_160px] text-[16px] placeholder-[var(--v4-ink-30)] md:text-[14px]`}
+              className={`${FIELD} flex-[1_1_100%] sm:flex-[1_1_160px] text-[16px] placeholder-[#5a5a60]`}
             />
             <select
               value={region}
               onChange={e => setRegion(e.target.value)}
               aria-label={t('regionAria')}
-              className={`${FIELD} flex-[1_1_120px] text-[14px] sm:flex-[0_0_150px]`}
+              className={`${FIELD} flex-[1_1_120px] text-[16px] sm:flex-[0_0_170px]`}
             >
               {NEWSLETTER_REGION_IDS.map(id => (
-                <option key={id} value={id}>{id === 'oesterreich' ? t('regionAll') : bundeslandDisplayName(id, locale)}</option>
+                <option key={id} value={id} className="bg-white text-[#0a0a0c]">{id === 'oesterreich' ? t('regionAll') : bundeslandDisplayName(id, locale)}</option>
               ))}
             </select>
             <button
               type="submit"
               disabled={state === 'loading' || !email}
               data-track="newsletter_subscribe"
-              className="press-haptic h-11 whitespace-nowrap rounded-[10px] bg-white px-[18px] text-[14px] font-bold text-[#0a0a0c] disabled:cursor-not-allowed disabled:opacity-40"
+              className="press-haptic h-12 whitespace-nowrap rounded-[10px] bg-[#0a0a0c] px-5 text-[15.5px] font-semibold text-white disabled:cursor-not-allowed"
             >
               {state === 'loading' ? t('submitting') : t('submit')}
             </button>
           </form>
         )}
-        {state === 'error' && <p className="mb-0 mt-2 text-[13px] text-[var(--v4-alert)]">{message}</p>}
-        <p className="mb-0 mt-2 text-[11px] leading-relaxed text-[var(--v4-ink-30)]" data-testid="newsletter-privacy">
+        {state === 'error' && <p className="mb-0 mt-2.5 text-[15px] font-semibold text-[#0a0a0c]">{message}</p>}
+        <p className="mb-0 mt-3 max-w-[52em] text-[13px] leading-normal text-[#0a0a0c]" data-testid="newsletter-privacy">
           {t('privacyNote')}{' '}
           <a href="/datenschutz" className="underline underline-offset-2">{t('privacyLink')}</a>.
         </p>

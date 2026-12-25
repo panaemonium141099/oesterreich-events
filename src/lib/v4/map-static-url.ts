@@ -38,8 +38,23 @@ function siteCamera(): { lng: number; lat: number; zoom: number } {
   if (getSite().country === 'AT') return AUSTRIA_CAMERA;
   return { lng: SITE_OVERVIEW.center[0], lat: SITE_OVERVIEW.center[1], zoom: Math.max(3, SITE_OVERVIEW.zoom - 1.6) };
 }
+
+/**
+ * Ausschnitt für die beiden Kartenbilder der Startseite. Das Land liegt neben
+ * dem Text, nie darunter: auf dem breiten Band (`wide`) rechts, auf dem Handy
+ * (`compact`) in der oberen Hälfte.
+ */
+export function landingMapCamera(format: 'wide' | 'compact'): { lng: number; lat: number; zoom: number } {
+  if (getSite().country === 'AT') {
+    return format === 'wide' ? { lng: 11, lat: 47.6, zoom: 5.85 } : { lng: 13.35, lat: 46.35, zoom: 4.95 };
+  }
+  return format === 'wide' ? { lng: 5.2, lat: 51.15, zoom: 4.7 } : { lng: 10.4, lat: 46.8, zoom: 3.3 };
+}
+
 export const DEFAULT_PIN_COLOR = 'd4b896';
 export const MAP_STYLE = 'mapbox/dark-v11';
+/** Heller Stil der großen Karte, auch für den Ortsausschnitt der Event-Seite. */
+export const MAP_STYLE_LIGHT = 'mapbox/outdoors-v12';
 
 export const MAPBOX_ATTRIBUTION_LINKS = {
   mapbox: 'https://www.mapbox.com/about/maps/',
@@ -85,6 +100,7 @@ export interface MapStaticOptions {
   retina?: boolean;
   pinColor?: string;
   camera?: { lng: number; lat: number; zoom: number };
+  style?: string;
 }
 
 function buildUrl(pins: MapPin[], o: MapStaticOptions): string {
@@ -94,7 +110,7 @@ function buildUrl(pins: MapPin[], o: MapStaticOptions): string {
     : '';
   const position = `${camera.lng},${camera.lat},${camera.zoom},0`;
   const size = `${Math.round(o.width)}x${Math.round(o.height)}${o.retina ? '@2x' : ''}`;
-  return `https://api.mapbox.com/styles/v1/${MAP_STYLE}/static/${overlay}${position}/${size}?access_token=${encodeURIComponent(o.token)}&attribution=false`;
+  return `https://api.mapbox.com/styles/v1/${o.style ?? MAP_STYLE}/static/${overlay}${position}/${size}?access_token=${encodeURIComponent(o.token)}&attribution=false`;
 }
 
 /**

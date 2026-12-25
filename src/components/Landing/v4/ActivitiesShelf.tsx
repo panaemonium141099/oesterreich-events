@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
+import { LANDING_SHELF } from './LandingShelves';
 import { Shelf } from '@/components/Discover/v4/shelf-ui';
 import { ActivityCardImage } from '@/components/Activities/ActivityCardImage';
 import { activityTagLabel } from '@/lib/activities/tag-labels';
@@ -35,7 +36,7 @@ export function ActivitiesShelf({ activities }: { activities: LandingActivity[] 
   if (activities.length === 0) return null;
 
   return (
-    <div data-testid="activities-shelf">
+    <div className={LANDING_SHELF} data-testid="activities-shelf">
       <Shelf title={rain ? t('rainTitle') : t('title')} sub={t('sub')} allHref={ACTIVITIES_HREF} allLabel={t('all')}>
         {activities.map(a => {
           const tag = a.tags?.[0];

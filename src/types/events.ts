@@ -55,6 +55,7 @@ export interface Event {
     status?: string;
     precision?: string;
     reasons?: string[];
+    gemeinde?: { name?: string | null; bundesland?: string | null } | null;
   } | null;
   /** fn-25: Herkunft je Ortsfeld. */
   location_provenance?: Record<string, string> | null;
@@ -279,6 +280,11 @@ export interface EventFilters {
   sort?: 'date' | 'score' | 'relevance';
   /** Bounding box filter: [south_lat, west_lng, north_lat, east_lng] */
   bbox?: [number, number, number, number];
+  /** Gewählte Gemeinde der Karte: ihre Fläche ([lng, lat]) schränkt ein, der
+   *  Name steht im Filter-Knopf. */
+  area?: { key: string; label: string; bbox: [number, number, number, number]; polygons: [number, number][][][] };
+  /** Nur Anzeige: Ort hinter `bbox`, wenn es zu ihm keine Fläche gibt. */
+  bboxLabel?: string;
   /** Compound place-scope filter from gemeinde click. Matches events
    *  where postal_code = placePostalCode OR location_name/address ILIKE
    *  %placeName%. Combined with bundesland to give "all events for THIS

@@ -9,7 +9,7 @@
  *
  * Caller (the route page.tsx) provides a pre-derived V4EventState
  * plus optional ticket fields. Layout is two-col on desktop, single
- * column on mobile with the sticky-bar fixed at bottom.
+ * column on mobile with the sticky bar fixed at bottom.
  *
  * Personal overlay (saved / artist-match / lineup-match badges + the
  * matched artist name on V4TicketBox) is loaded client-side from
@@ -20,6 +20,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { useLocale } from 'next-intl';
 import type { Event } from '@/types/events';
 import type { DeriveCtx, V4EventState } from '@/lib/v4/derive-event-state';
 import { resolveSourceAttribution } from '@/lib/source-attribution-overrides';
@@ -33,6 +34,11 @@ import { V4NotifyBox } from './V4NotifyBox';
 import { V4MobileStickyBar } from './V4MobileStickyBar';
 import { V4PlanWizard } from '@/components/Plans/v4';
 import { resolvePrimaryEventImage } from '@/lib/event-images';
+import { bundeslandDisplayName, placeDisplayName } from '@/lib/i18n/bundesland-names';
+import { DE_LOCALE } from '@/lib/site/intl';
+
+/** Ab dieser Breite trägt das Bild der Quelle das Quadrat im Kopf (330 px). */
+const MIN_HERO_IMAGE_WIDTH = 200;
 
 interface V4EventDetailProps {
   event: Event;
@@ -63,12 +69,18 @@ export function V4EventDetail({
   provider, priceFrom, priceAtDoor, artistName: initialArtistName,
   similar, duplicateSources, belowContent,
 }: V4EventDetailProps) {
+  const locale = useLocale();
   const ticketUrl = event.ticket_url ?? undefined;
+  const priceLabel = event.price_min != null && event.price_min > 0
+    ? `${event.price_min.toLocaleString(locale === 'de' ? DE_LOCALE : 'en-GB', { minimumFractionDigits: Number.isInteger(event.price_min) ? 0 : 2, maximumFractionDigits: 2 })} €`
+    : priceFrom;
+  const municipality = event.location_resolution?.gemeinde?.name;
+  const city = municipality ? placeDisplayName(municipality, locale) : event.bundesland ? bundeslandDisplayName(event.bundesland, locale) : null;
   // Gate the Route affordance: only emit a Maps URL when the coordinates are
   // trustworthy (specific address OR venue-level geocoding confidence). For the
   // ~30% of events that sit on a town/gemeinde-center fallback coord, we pass
-  // `locationApprox=true` instead so the side-box renders an "Ortsangabe
-  // ungefähr" pill — never a routing link that would send users into the void.
+  // `locationApprox=true` instead so the venue section says "Ortsangabe
+  // ungefähr" — never a routing link that would send users into the void.
   const coordsTrusted = isLocationTrusted(event);
   const coordsApproximate = isLocationApproximate(event);
   const mapsUrl = coordsTrusted
@@ -104,12 +116,12 @@ export function V4EventDetail({
   const sourceAttribution = resolveSourceAttribution(event);
   // Dubletten-Quellen: der Dedup hat ihre Inhalte in diese Zeile übernommen.
   const alsoListedSources = buildAlsoListedSources(sourceAttribution, duplicateSources ?? []);
-  // SEO-Bilder-Fix: Mini-Bilder (<600px, vermessen in image_width)
-  // durch große Kategorie-Fallbacks ersetzen — konsistent mit dem
-  // JSON-LD-Bild, damit Googles Thumbnail nie Pixelmatsch zeigt.
+  // Das Bild der Quelle, sobald es für das Quadrat reicht (Eventim liefert
+  // 222 px); nur kleinere weichen dem Kategoriebild. Das Bild für Google
+  // (JSON-LD) verlangt weiter 600 px.
   const heroImage = resolvePrimaryEventImage({
     imageUrl: event.image_url,
-    imageWidth: event.image_width,
+    imageWidth: event.image_width != null && event.image_width >= MIN_HERO_IMAGE_WIDTH ? null : event.image_width,
     sourceId: event.source_id,
     category: event.category,
     title: event.title,
@@ -126,40 +138,26 @@ export function V4EventDetail({
       <V4EventDetailHero
         title={event.title}
         startDate={event.start_date}
+        endDate={event.end_date}
         locationName={event.location_name}
-        city={event.bundesland}
+        city={city}
         imageUrl={heroImage}
         images={event.images}
         imageCredit={heroImageCredit}
       />
 
-      <div className="max-w-[1180px] mx-auto px-5 md:px-14 py-8 md:py-12 grid grid-cols-1 md:grid-cols-[1fr_400px] gap-8 md:gap-12 pb-[120px] md:pb-12">
-        <V4EventDetailContent
-          description={event.description}
-          category={event.category}
-          tags={event.tags}
-          locationName={event.location_name}
-          address={event.address}
-          organizer={event.organizer}
-          hasSimilar={Boolean(similar)}
-          similarChildren={similar}
-          sourceName={sourceAttribution.name}
-          sourceUrl={sourceAttribution.url}
-          alsoListedSources={alsoListedSources}
-          belowContent={belowContent}
-        />
-
-        <aside className="order-first md:order-last md:sticky md:top-[88px] md:self-start">
+      <div className="mx-auto max-w-[1180px] px-5 pb-6 md:px-14">
+        {/* Rechts ragt das Bild des Kopfes herein. */}
+        <div className="md:min-h-[84px] md:pr-[316px] lg:pr-[386px]">
           <V4SideBox
             eventId={event.id}
             state={state}
             provider={provider}
-            priceFrom={priceFrom}
+            priceFrom={priceLabel}
             ticketUrl={ticketUrl}
             priceAtDoor={priceAtDoor}
             artistName={artistName}
             mapsUrl={mapsUrl}
-            locationApprox={coordsApproximate}
             onPlanClick={() => setPlanSheetOpen(true)}
             priceText={event.price_text}
             priceMin={event.price_min}
@@ -167,21 +165,36 @@ export function V4EventDetail({
             priceTier={event.price_tier}
             bookedOut={isFreeAdmission(event)}
           />
-          {/* Direkt unter der Zustands-Box: Erinnerung ohne Konto fuer
-              anonyme Besucher, Merken fuer eingeloggte. Vorher war der
-              E-Mail-Weg nur im Dialog hinter „Merken" erreichbar — man
-              musste also erst auf einen Button klicken, der fuer Anonyme
-              gar nichts speichert, um zu erfahren, dass es auch ohne
-              Konto geht. */}
-          <V4NotifyBox eventId={event.id} startDate={event.start_date} endDate={event.end_date} />
-        </aside>
+        </div>
+
+        <V4EventDetailContent
+          description={event.description}
+          category={event.category}
+          tags={event.tags}
+          locationName={event.location_name}
+          address={event.address}
+          organizer={event.organizer}
+          position={coordsTrusted ? { lat: event.latitude!, lng: event.longitude! } : null}
+          mapsUrl={mapsUrl}
+          locationApprox={coordsApproximate}
+          // Erinnerung ohne Konto für anonyme Besucher, Merken für
+          // eingeloggte: offen auf der Seite, nicht nur im Dialog hinter
+          // „Merken".
+          reminder={<V4NotifyBox eventId={event.id} startDate={event.start_date} endDate={event.end_date} />}
+          hasSimilar={Boolean(similar)}
+          similarChildren={similar}
+          sourceName={sourceAttribution.name}
+          sourceUrl={sourceAttribution.url}
+          alsoListedSources={alsoListedSources}
+          belowContent={belowContent}
+        />
       </div>
 
       <V4MobileStickyBar
         state={state}
         eventId={event.id}
         provider={provider}
-        priceFrom={priceFrom}
+        priceFrom={priceLabel}
         ticketUrl={ticketUrl}
         priceAtDoor={priceAtDoor}
         onPlanClick={() => setPlanSheetOpen(true)}

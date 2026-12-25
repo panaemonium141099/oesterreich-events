@@ -25,6 +25,8 @@ export interface ProgramItem {
   id: string;
   /** start_date des Events (ISO). */
   start: string;
+  /** Beginnzeit als Text („19:30"). */
+  time: string;
   node: ReactNode;
 }
 
@@ -44,9 +46,18 @@ export function programHref(day: string): string {
   return `/entdecken?von=${day}&bis=${day}`;
 }
 
-const ROW_RULES = '[&>a]:border-t [&>a]:border-[var(--v4-hairline-2)] [&>a:first-child]:border-t-0 md:[&>a:nth-child(2)]:border-t-0';
+/** Aufeinanderfolgende Zeilen gleicher Beginnzeit zusammenfassen (die Liste ist nach Zeit sortiert). */
+export function groupByTime(rows: ProgramItem[]): { time: string; rows: ProgramItem[] }[] {
+  const groups: { time: string; rows: ProgramItem[] }[] = [];
+  for (const row of rows) {
+    const last = groups[groups.length - 1];
+    if (last && last.time === row.time) last.rows.push(row);
+    else groups.push({ time: row.time, rows: [row] });
+  }
+  return groups;
+}
 
-export function ProgramListIsland({ today, items }: { today: string; items: ProgramItem[] }) {
+export function ProgramListIsland({ today, items, className }: { today: string; items: ProgramItem[]; className?: string }) {
   const t = useTranslations('Landing.Program');
   const locale = useLocale();
   const day = useViennaDay(today);
@@ -67,24 +78,33 @@ export function ProgramListIsland({ today, items }: { today: string; items: Prog
   if (rows.length === 0) return null;
 
   return (
-    <section className="mt-10" data-testid="program-list">
-      <div className="mb-2.5 flex items-baseline gap-3">
-        <h2 className="m-0 whitespace-nowrap text-[21px] font-extrabold tracking-[-0.03em] text-[var(--v4-ink)]">
+    <section className={`grid gap-x-10 gap-y-7 lg:grid-cols-[230px_minmax(0,1fr)] ${className ?? ''}`} data-testid="program-list">
+      <div>
+        <h2 className="m-0 text-[36px] font-bold leading-none tracking-[-0.04em] text-[var(--v4-ink)] lg:text-[52px]">
           {t('title')}
         </h2>
-        <span className="hidden text-[13.5px] text-[var(--v4-ink-50)] md:inline" data-testid="program-sub">
+        <p className="m-0 mt-3 text-[15.5px] text-[var(--v4-ink-70)]" data-testid="program-sub">
           {t('sub', { day: weekdayLabel(day, locale) })}
-        </span>
+        </p>
         <Link
           href={programHref(day)}
-          className="press-haptic ml-auto whitespace-nowrap text-[13px] font-bold text-[var(--v4-ink-70)] hover:text-[var(--v4-ink)]"
+          className="press-haptic mt-3 inline-block text-[15px] font-semibold text-[var(--v4-brand-soft)] hover:text-white"
           data-track="landing_program_all"
         >
-          {t('all')} ›
+          {t('all')}
         </Link>
       </div>
-      <div className={`grid gap-x-10 md:grid-cols-2 ${ROW_RULES}`}>
-        {rows.map(i => i.node)}
+      <div className="flex flex-col gap-y-8">
+        {groupByTime(rows).map(g => (
+          <div key={g.time} className="grid gap-x-9 gap-y-3 md:grid-cols-[124px_minmax(0,1fr)]" data-testid="program-group">
+            <h3 className="m-0 text-[32px] font-light leading-none tracking-[-0.04em] tabular-nums text-[var(--v4-brand-soft)] md:text-[44px]">
+              {g.time}
+            </h3>
+            <div className="grid content-start gap-x-9 gap-y-[18px] md:grid-cols-2 md:pt-1.5">
+              {g.rows.map(i => i.node)}
+            </div>
+          </div>
+        ))}
       </div>
     </section>
   );

@@ -11,7 +11,7 @@
  * trotzdem im Server-HTML, die Links bleiben für Google sichtbar.
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
@@ -49,12 +49,12 @@ export function Shelf({ title, sub, onAll, allHref, allLabel, children }: {
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: 'smooth' });
   };
   const hasAll = !!(onAll || allHref);
-  const allClass = 'press-haptic ml-auto text-[13px] font-bold text-[var(--v4-ink-70)] hover:text-[var(--v4-ink)]';
+  const allClass = 'press-haptic ml-auto whitespace-nowrap text-[15px] font-semibold text-[var(--v4-brand-soft)] hover:text-white';
   return (
-    <section className="mt-9">
-      <div className="flex items-baseline gap-3 mb-3">
-        <h2 className="m-0 text-[21px] font-extrabold tracking-[-0.03em] text-[var(--v4-ink)]">{title}</h2>
-        {sub && <span className="hidden md:inline text-[13.5px] text-[var(--v4-ink-50)]">{sub}</span>}
+    <section className="mt-12 md:mt-16">
+      <div className="flex items-baseline gap-3.5 mb-3.5">
+        <h2 className="m-0 text-[25px] md:text-[28px] font-bold leading-[1.1] tracking-[-0.03em] text-[var(--v4-ink)]">{title}</h2>
+        {sub && <span className="hidden md:inline text-[15px] text-[var(--v4-ink-50)]">{sub}</span>}
         {allHref ? (
           <Link href={allHref} className={allClass}>{allLabel ?? t('showAll')}</Link>
         ) : onAll ? (
@@ -107,7 +107,7 @@ export function ShelfTrack({ trackRef, label, children }: {
       aria-label={label}
       data-more={more || undefined}
       onScroll={update}
-      className="v4-shelf-track flex gap-3.5 overflow-x-auto thin-scroll snap-x pt-1 pb-1.5"
+      className="v4-shelf-track flex gap-3.5 md:gap-5 overflow-x-auto thin-scroll snap-x pt-1 pb-1.5"
     >
       {children}
     </div>
@@ -165,7 +165,7 @@ export function ShelfChip({ label, count, href, onClick }: {
 
 /* ─── Karten ───────────────────────────────────────────────────────────── */
 
-/** „Do 22. Okt." (de) bzw. „Thu 22 Oct" (en) für das Karten-Badge. */
+/** „Do 22. Okt." (de) bzw. „Thu 22 Oct" (en). */
 function shortDay(d: Date, fmt: string): string {
   const parts = new Intl.DateTimeFormat(fmt, { weekday: 'short', day: 'numeric', month: 'short', timeZone: EVENT_TZ }).formatToParts(d);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
@@ -174,13 +174,32 @@ function shortDay(d: Date, fmt: string): string {
   return fmt.startsWith('de') ? `${weekday} ${get('day')}. ${month}` : `${weekday} ${get('day')} ${month}`;
 }
 
-function useCardFields(ev: Event, fmt: string) {
+const noSubscription = () => () => {};
+
+/**
+ * „Heute" und „Morgen" kennt nur der Browser: das Server-HTML (ISR) kann von
+ * gestern sein und nennt deshalb das Datum. null = noch Server-Stand.
+ */
+export function useToday(): string | null {
+  return useSyncExternalStore(noSubscription, () => viennaToday(), () => null);
+}
+
+/** Anzeige-Felder einer Karte; `when` ist „Heute, 20:30" oder „Sa 26. Dez., 20:30". */
+export function useCardFields(ev: Event) {
   const t = useTranslations('Discover');
   const tMap = useTranslations('MapPage');
   const locale = useLocale();
+  const fmt = locale === 'de' ? DE_LOCALE : 'en-GB';
+  const today = useToday();
   const title = ev.title != null ? decodeEntities(ev.title) : null;
   const time = ev.title != null ? formatTime(ev.start_date) : null;
-  const day = shortDay(new Date(ev.start_date), fmt);
+  const start = new Date(ev.start_date);
+  const isoDay = toViennaDate(start);
+  const day = today != null && isoDay === today
+    ? tMap('groupHeute')
+    : today != null && isoDay === addViennaDays(today, 1)
+      ? tMap('groupMorgen')
+      : shortDay(start, fmt);
   const price = ev.title != null
     ? priceBadge(ev, { free: t('chipFree'), from: (p) => tMap('priceFrom', { price: p }) }, fmt)
     : null;
@@ -189,71 +208,76 @@ function useCardFields(ev: Event, fmt: string) {
     : ev.bundesland
       ? bundeslandDisplayName(ev.bundesland, locale)
       : '';
-  const place = [ev.location_name, region].filter(Boolean).join(' · ');
-  return { title, time, day, price, place };
+  const place = [ev.location_name, region].filter(Boolean).join(', ');
+  return { title, time, day, when: time ? `${day}, ${time}` : day, price, place };
 }
 
 /**
- * Poster-Karte: quadratisches Bild mit Datum/Uhrzeit oben links und Preis
- * unten rechts, darunter Titel und Ort. `grid` füllt die Rasterzelle
- * (.v4-poster-grid), sonst feste Breite für die Regal-Spur.
+ * Event-Bild als Quadrat ohne Aufschrift. Ohne Bild (oder wenn es nicht lädt)
+ * steht die Kategorie auf ihrem Farbverlauf.
  */
-export function ShelfCard({ ev, grid = false }: { ev: Event; grid?: boolean }) {
+export function EventSquare({ ev, sizes, className = '', small = false, priority = false }: {
+  ev: Event;
+  sizes: string;
+  className?: string;
+  /** Kleine Kachel einer Zeile: zu schmal für den Kategorienamen. */
+  small?: boolean;
+  priority?: boolean;
+}) {
   const [imgFailed, setImgFailed] = useState(false);
   const tCat = useTranslations('Categories');
-  const locale = useLocale();
-  const fmt = locale === 'de' ? DE_LOCALE : 'en-GB';
-  const { title, time, day, price, place } = useCardFields(ev, fmt);
   const showImage = !!ev.image_url && !imgFailed;
   const [g1, g2] = gradientFor(ev.category);
-  const pending = title == null;
+  return (
+    <span
+      className={'relative block aspect-square overflow-hidden rounded-[12px] ' + className}
+      style={{ background: showImage ? 'var(--v4-surface-elevated)' : `linear-gradient(135deg, ${g1}, ${g2})` }}
+    >
+      {showImage ? (
+        <Image src={ev.image_url!} alt="" fill sizes={sizes} unoptimized priority={priority} onError={() => setImgFailed(true)} className="object-cover" />
+      ) : !small && ev.title != null && (
+        <span className="absolute inset-0 flex items-center justify-center p-3 text-center text-[15px] font-semibold leading-tight text-white">
+          {categoryLabel(tCat, ev.category || 'Sonstiges')}
+        </span>
+      )}
+    </span>
+  );
+}
 
+/**
+ * Event-Karte: Bild ohne Aufschrift, darunter Zeit, Titel, Ort und Preis.
+ * `grid` füllt die Rasterzelle (.v4-poster-grid), sonst feste Breite für die
+ * Regal-Spur (fünf Karten je Zeile auf dem Desktop).
+ */
+export function ShelfCard({ ev, grid = false }: { ev: Event; grid?: boolean }) {
+  const { title, when, price, place } = useCardFields(ev);
+  const pending = title == null;
   return (
     <Link
       href={pending ? '#' : buildEventUrlV2(ev)}
       aria-disabled={pending || undefined}
-      className={'press-haptic block ' + (grid ? 'min-w-0' : 'shrink-0 snap-start w-[212px]')}
+      className={'press-haptic block ' + (grid ? 'min-w-0' : 'shrink-0 snap-start w-[190px] md:w-[197px]')}
     >
-      <div
-        className="relative aspect-square rounded-xl overflow-hidden"
-        style={{ background: showImage ? 'var(--v4-surface-inset)' : `linear-gradient(135deg, ${g1}, ${g2})` }}
-      >
-        {showImage ? (
-          <Image
-            src={ev.image_url!}
-            alt=""
-            fill
-            sizes={grid ? '(max-width: 720px) 50vw, 220px' : '212px'}
-            unoptimized
-            onError={() => setImgFailed(true)}
-            className="object-cover"
-          />
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center p-3 text-center text-[11px] font-bold uppercase tracking-[0.08em] text-white/95 leading-tight">
-            {pending ? '' : categoryLabel(tCat, ev.category || 'Sonstiges')}
-          </div>
-        )}
-        <span className="absolute left-2 top-2 rounded-md bg-white text-[#0a0a0c] px-[7px] py-1 text-[11.5px] font-extrabold">
-          {day}{time ? ` · ${time}` : ''}
-        </span>
-        {price && (
-          <span className="absolute right-2 bottom-2 rounded-md bg-[#0a0a0c]/80 backdrop-blur px-[7px] py-1 text-[11.5px] font-bold text-white">
-            {price}
-          </span>
-        )}
-      </div>
-      {pending ? (
-        <div className="mt-2.5 space-y-1.5 animate-pulse">
-          <div className="h-[14px] w-4/5 rounded bg-[var(--v4-surface-elevated)]" />
-          <div className="h-[12px] w-3/5 rounded bg-[var(--v4-surface-elevated)]" />
-        </div>
-      ) : (
+      <EventSquare ev={ev} sizes={grid ? '(max-width: 720px) 50vw, 220px' : '197px'} />
+      {pending ? <CardTextSkeleton /> : (
         <>
-          <h3 className="mt-2.5 mb-0.5 text-[14px] font-bold tracking-[-0.01em] leading-[1.3] text-[var(--v4-ink)] line-clamp-2">{title}</h3>
-          <p className="m-0 text-[12.5px] text-[var(--v4-ink-50)] truncate">{place}</p>
+          <p className="mt-3 mb-0.5 text-[14px] font-semibold text-[var(--v4-brand-soft)]">{when}</p>
+          <h3 className="m-0 text-[16px] font-semibold leading-[1.25] text-[var(--v4-ink)] line-clamp-2">{title}</h3>
+          <p className="mt-0.5 mb-0 text-[14px] text-[var(--v4-ink-70)] truncate">{place}</p>
+          {price && <p className="mt-0.5 mb-0 text-[14px] font-semibold text-[var(--v4-ink)]">{price}</p>}
         </>
       )}
     </Link>
+  );
+}
+
+export function CardTextSkeleton() {
+  return (
+    <span className="mt-3 block space-y-2 animate-pulse motion-reduce:animate-none">
+      <span className="block h-[13px] w-2/5 rounded bg-[var(--v4-surface-elevated)]" />
+      <span className="block h-[15px] w-4/5 rounded bg-[var(--v4-surface-elevated)]" />
+      <span className="block h-[13px] w-3/5 rounded bg-[var(--v4-surface-elevated)]" />
+    </span>
   );
 }
 
@@ -263,10 +287,10 @@ export function PickTile({ ev, big }: { ev: Event; big: boolean }) {
   const tMap = useTranslations('MapPage');
   const locale = useLocale();
   const fmt = locale === 'de' ? DE_LOCALE : 'en-GB';
-  const { title, time, price, place } = useCardFields(ev, fmt);
+  const { title, time, price, place } = useCardFields(ev);
   const [g1, g2] = gradientFor(ev.category);
   const dayLabel = formatRelativeDay(ev.start_date, fmt, tMap('groupHeute'), tMap('groupMorgen'));
-  const meta = [`${dayLabel}${time ? ` ${time}` : ''}`, place, price].filter(Boolean).join(' · ');
+  const meta = [`${dayLabel}${time ? `, ${time}` : ''}`, place, price].filter(Boolean).join(' · ');
   return (
     <Link
       href={buildEventUrlV2(ev)}

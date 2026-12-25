@@ -43,8 +43,28 @@ export function formatViennaDay(day: string, locale: string): string {
   );
 }
 
-export function weatherIcon(precipMm: number): string {
-  return precipMm >= RAIN_MM ? '🌧' : precipMm > 0 ? '⛅' : '☀️';
+/** Wettersymbol in der Schriftfarbe: Sonne, Wolke (etwas Niederschlag) oder Regen. */
+function WeatherIcon({ precipMm }: { precipMm: number }) {
+  const icon = precipMm >= RAIN_MM ? 'rain' : precipMm > 0 ? 'cloud' : 'sun';
+  return (
+    <svg
+      viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icon={icon}
+      className="inline-block align-[-4px] text-[var(--v4-ink)]"
+    >
+      {icon === 'sun' ? (
+        <>
+          <circle cx="12" cy="12" r="4.4" fill="currentColor"/>
+          <path d="M12 2.2v2M12 19.8v2M2.2 12h2M19.8 12h2M5.1 5.1l1.4 1.4M17.5 17.5l1.4 1.4M5.1 18.9l1.4-1.4M17.5 6.5l1.4-1.4"/>
+        </>
+      ) : (
+        <>
+          <path d="M7 16.5a4.2 4.2 0 0 1 .3-8.4 5.4 5.4 0 0 1 10.3 1.3 3.6 3.6 0 0 1-.6 7.1Z" fill="currentColor"/>
+          {icon === 'rain' && <path d="M8.5 19.5l-.8 2M12.5 19.5l-.8 2M16.5 19.5l-.8 2"/>}
+        </>
+      )}
+    </svg>
+  );
 }
 
 const SEPARATOR = <span aria-hidden="true" className="px-1.5">·</span>;
@@ -80,22 +100,23 @@ export function DateLine({ today, countryTotal }: { today: string; countryTotal:
   const count = roundCountryTotal(countryTotal);
 
   return (
-    <p className="m-0 mb-2.5 text-[13.5px] leading-snug text-[var(--v4-ink-50)]" data-testid="date-line">
-      <b className="font-semibold text-[var(--v4-ink)]" data-testid="date-line-day">
-        {formatViennaDay(day, locale)}
-      </b>
-      <span className="inline-block min-w-[9ch] whitespace-nowrap" data-testid="date-line-weather">
-        {weather && (
-          <>
-            {SEPARATOR}
-            <span aria-hidden="true">{weatherIcon(weather.precipMm)}</span>{' '}
-            {t('weatherVienna', { temp: weather.tempMax })}
-          </>
-        )}
+    <p className="m-0 flex flex-wrap items-baseline justify-between gap-x-6 text-[14.5px] font-medium leading-snug text-[var(--v4-ink-50)] md:text-[16px]" data-testid="date-line">
+      <span>
+        <b className="font-semibold text-[var(--v4-ink)]" data-testid="date-line-day">
+          {formatViennaDay(day, locale)}
+        </b>
+        <span className="inline-block min-w-[9ch] whitespace-nowrap" data-testid="date-line-weather">
+          {weather && (
+            <>
+              {SEPARATOR}
+              <WeatherIcon precipMm={weather.precipMm}/>{' '}
+              {t('weatherVienna', { temp: weather.tempMax })}
+            </>
+          )}
+        </span>
       </span>
       {count != null && (
         <span className="whitespace-nowrap" data-testid="date-line-count">
-          {SEPARATOR}
           <b className="font-semibold text-[var(--v4-ink)]">{t('over', { count: formatThousands(count, locale) })}</b>
           {' '}
           {t('eventsCount')}

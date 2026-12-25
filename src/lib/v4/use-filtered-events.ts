@@ -30,6 +30,7 @@ import { displayDistrictName } from '@/lib/districtsAT';
 import { bundeslandDisplayName } from '@/lib/i18n/bundesland-names';
 import { fetchMapPointEvents, pointsEligible } from '@/lib/v4/map-points';
 import { parseEventDate, toViennaDate } from '@/lib/utils/event-time';
+import { inArea } from '@/lib/map/area';
 
 export interface UseFilteredEventsOptions {
   /**
@@ -97,6 +98,11 @@ export interface UseFilteredEventsReturn {
   bundesland: Bundesland;          // current bundesland object (primary)
 }
 
+/** Rahmen der gewählten Fläche in der Reihenfolge der API: Süd, West, Nord, Ost. */
+function areaBbox({ area }: EventFilters): EventFilters['bbox'] {
+  return area && [area.bbox[1], area.bbox[0], area.bbox[3], area.bbox[2]];
+}
+
 // ── Reine Helfer (Liste und Vorschau teilen sie) ─────────────────────────
 
 /** Seitengröße der Liste (Edge-Cache-Parität mit warm-cache, siehe unten). */
@@ -126,7 +132,9 @@ export function buildEventParams(filters: EventFilters, blIds: string[]): URLSea
   if (filters.priceMin !== undefined) params.set('priceMin', String(filters.priceMin));
   if (filters.priceMax !== undefined) params.set('priceMax', String(filters.priceMax));
   if (filters.search) params.set('search', filters.search);
-  if (filters.bbox) params.set('bbox', filters.bbox.join(','));
+  // Die Fläche selbst filtert narrowEvents; der Server bekommt ihren Rahmen.
+  const bbox = filters.bbox ?? areaBbox(filters);
+  if (bbox) params.set('bbox', bbox.join(','));
   if (filters.placeName) params.set('placeName', filters.placeName);
   if (filters.placePostalCode) params.set('placePostalCode', filters.placePostalCode);
   if (filters.eveningOnly) params.set('eveningOnly', 'true');
@@ -180,6 +188,8 @@ export function dedupeEvents(events: Event[]): Event[] {
 /** Bezirk, Kategorie, Preisstufe, Datum, Zielgruppe (client-seitig). */
 export function narrowEvents(events: Event[], filters: EventFilters): Event[] {
   let out = events;
+  const { area } = filters;
+  if (area) out = out.filter((e) => inArea(area, e.longitude, e.latitude));
   // Multi-district takes precedence; fall back to legacy single field.
   const districtList = filters.districts && filters.districts.length > 0
     ? filters.districts
@@ -571,6 +581,7 @@ export function useFilteredEvents(
   // Without (1) the headline of a kirtag-search read "Niederösterreich"
   // because of a stale scope — confusing.
   const scopeLabel = useMemo(() => {
+    if (filters.area) return filters.area.label;
     if (filters.search && filters.search.trim()) return tScope('scopeSearch', { term: filters.search.trim() });
     if (filters.topicLabel && filters.tags && filters.tags.length > 0) return tScope('scopeSearch', { term: filters.topicLabel });
     const districtList = filters.districts && filters.districts.length > 0
@@ -585,7 +596,7 @@ export function useFilteredEvents(
       return locale === 'de' ? name : bundeslandDisplayName(concrete[0], locale);
     }
     return tScope('scopeRegions', { count: concrete.length });
-  }, [bundeslandIds, filters.search, filters.topicLabel, filters.tags, filters.districts, filters.district, locale, tScope]);
+  }, [bundeslandIds, filters.area, filters.search, filters.topicLabel, filters.tags, filters.districts, filters.district, locale, tScope]);
 
   const previewCount = useCallback(
     async (draft: EventFilters, blIds: string[], signal?: AbortSignal): Promise<EventPreview | null> => {

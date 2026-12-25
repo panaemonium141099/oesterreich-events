@@ -53,11 +53,10 @@
     "ogAlt": "LassTreffen.de: Entdecke, was in Deutschland los ist"
   },
   "Discover": {
-    "scopeAll": "ganz Deutschland"
+    "allRegions": "Ganz Deutschland"
   },
   "MapPage": {
     "srTitle": "Event-Karte Deutschland: Konzerte, Feste, Märkte und Veranstaltungen auf der Karte",
-    "searchPlaceholderAll": "Suche · Deutschland",
     "austria": "Deutschland"
   },
   "HubFAQ": {

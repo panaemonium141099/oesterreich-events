@@ -410,8 +410,11 @@ node / next.js
   (GeoNames-Ort in der VG250-Gemeindefläche). Gemeinde-Adapter für DE stehen
   in `src/lib/scrapers/de/` (nicht im Nachtlauf vor bestandenem Prüfstand,
   `npm run pruefstand:de`, Befunde `docs/research/de-gemeinden/adapter-*.md`).
-- `src/app/[locale]/page.tsx` — Landing als Tagesausgabe (fn-30, Mockup D in
-  `docs/design/landing-redesign/`): statische ISR-Shell (`revalidate = 3600`,
+- `src/app/[locale]/page.tsx` — Landing als Tagesausgabe (fn-30, Inhalt aus
+  `docs/design/landing-redesign/`; Gestaltung seit 2026-12 Entwurf A
+  „Silhouette“, `docs/design/landing-silhouette/`: Slogan in Anton und ein
+  Wahrzeichen vor der Markenfarbe `--v4-brand`, je Tag ein Motiv aus
+  `src/lib/landing/landmark.ts`, keine Kästen, Schlussband in Markenfarbe): statische ISR-Shell (`revalidate = 3600`,
   KEIN cookies()/auth im RSC-Pfad, Datenqueries über den cookie-freien
   Anon-Client in `src/lib/v4/get-landing-data.ts`). Kopf `Masthead` mit
   `DateLine` (Client-Insel: Wetter heute in Wien aus `loadTodayWeather()` in
@@ -424,8 +427,10 @@ node / next.js
   `src/lib/v4/map-static-url.ts`, Attributionszeile), `ArtistsLive` (drei
   Eventim-Künstler aus `event_artists`, stündliche Rotation; einziger Leser
   von `/api/me/landing`, nur mit sb-Cookie; Folgen über `/api/artists/follow`);
-  darunter in fester Reihenfolge `ProgramList` (Heute Abend), `WeekendShelf`,
-  `RegionShelf`, `FestivalsBlog`, `ActivitiesShelf`, `NewsletterRow`,
+  Reihenfolge der Seite: Bühne mit Suche und `DayLinks`, Tipp und Saison,
+  `ProgramList` (Heute Abend, nach Beginnzeit gruppiert), `WeekendShelf`,
+  `MapTile`, `ArtistsLive`, `DorffesteShelf`, `RegionShelf` (Raster),
+  `FestivalsBlog`, `ActivitiesShelf`, Schlussband mit `NewsletterRow` und
   `OrganizerRow`, Footer mit `DevNotice` (alle in `src/components/Landing/v4/`,
   Regale über `shelf-ui.tsx` von /entdecken). Auswahl pur und getestet in
   `src/lib/v4/landing-picks.ts` (Reihenfolge Tipp → Saison → Programm →
@@ -433,7 +438,7 @@ node / next.js
   rechnet den Tag client-seitig nach, der Cron `revalidate-landing` baut die
   Seite um 00:05 Wien neu (siehe Betrieb). `data-track`: `landing_tip_click`
   (mit `data-track-kind` → `data.kind`), `landing_tip_book`,
-  `landing_map_open`, `landing_artist_follow`.
+  `landing_map_open`, `landing_day_link`, `landing_artist_follow`.
 - `src/app/[locale]/artists/page.tsx` — Künstler-Tab als Plakatwand (2026-11,
   Mockup B in `docs/design/kuenstler-redesign/`): offen für alle, ISR-Shell
   wie die Startseite. Verzeichnis aus `event_artists` (Eventim, Termine in
@@ -559,7 +564,20 @@ node / next.js
   mit `PUSH_IOS=on`. Plan-Erinnerungen legt derselbe Lauf an. Regeln pur in
   `src/lib/push/rules.ts`, Vertrag `docs/app-api-push.md`. Neue Mitteilungsarten
   brauchen nur eine Zeile in `notifications`, kein eigener Push-Code.
-- `src/app/entdecken/page.tsx` — Liste + Smart-Suche (Tabs)
+- `src/app/[locale]/entdecken/page.tsx` — Liste + Smart-Suche. Entdecken,
+  Event-Seite und Karte tragen seit 2026-12 dieselbe Sprache wie die Startseite
+  (Entwürfe `docs/design/seiten-2026-12/`): Kopf in Markenfarbe, Titel bzw.
+  Termin in Anton, keine Kästen.
+- `src/app/[locale]/map/page.tsx` — Karte (immer hell) mit Liste daneben, am
+  Handy als Leiste mit drei Höhen. Gewählte Bundesländer, Bezirke und
+  Gemeinden sind umrandet, der Rest abgedunkelt, und die Events werden auf
+  dieselbe Fläche beschnitten (`src/lib/map/area.ts`, `use-map-area.ts`).
+  Bezirk und Gemeinde liefert `/api/map/area` aus
+  `data/gemeinde-grenzen-at.json` (nur AT; die Zeile „Grenzen: Statistik
+  Austria“ ist Pflicht). Unter Zoom 11 zählt ein Kreis alle Events, darüber
+  stehen die mit ungefährem Ort in eigenen gestrichelten Ringen
+  (`OVERVIEW_ZOOM` in `EventMap.tsx`); Punkt, Datum oder Schild je Markierung
+  entscheidet `src/lib/map/marker-stage.ts`.
 - **Freizeitaktivitäten (fn-18, zweite Inhaltssäule neben Events):**
   `src/app/[locale]/aktivitaeten/page.tsx` (Übersicht),
   `src/app/[locale]/aktivitaet/[slug]/page.tsx` (Detail, Slug→shortid-Resolver),

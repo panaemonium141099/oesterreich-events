@@ -61,19 +61,18 @@ export function ApproxEventsList({ events, onClose }: ApproxEventsListProps) {
       role="dialog"
       aria-label={title}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
-      className="w-[min(320px,calc(100vw-48px))] overflow-hidden rounded-[18px] border border-white/10 bg-[#141416] text-white shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
-      style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
+      className="w-[min(320px,calc(100vw-48px))] overflow-hidden rounded-[14px] bg-white text-[#0a0a0c] shadow-[0_6px_24px_rgba(0,0,0,0.25)]"
     >
-      <div className="flex items-start gap-3 border-b border-white/10 px-4 pb-3 pt-3.5">
+      <div className="flex items-start gap-3 border-b border-black/10 px-4 pb-3 pt-3.5">
         <div className="min-w-0 flex-1">
-          <div className="text-[15px] font-semibold leading-tight">{title}</div>
-          <p className="mt-1 text-[12px] leading-snug text-white/60">{t('approxHint')}</p>
+          <div className="text-[17px] font-bold leading-tight">{title}</div>
+          <p className="mt-1 text-[14px] leading-snug text-[#5a5a60]">{t('approxHint')}</p>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label={t('approxClose')}
-          className="-mr-1.5 -mt-1 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+          className="-mr-1.5 -mt-1 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[9px] transition-colors hover:bg-black/5"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
@@ -97,7 +96,7 @@ export function ApproxEventsList({ events, onClose }: ApproxEventsListProps) {
             <button
               type="button"
               onClick={showMore}
-              className="mt-1 w-full cursor-pointer rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-white/10"
+              className="mt-1 w-full cursor-pointer rounded-[9px] border border-black/20 px-3 py-2.5 text-[14px] font-semibold transition-colors hover:border-black/50"
             >
               {t('approxMore')}
             </button>
@@ -115,10 +114,10 @@ function ApproxRow({ ev, fmt }: { ev: Event; fmt: string }) {
   if (ev.title == null) {
     return (
       <div className="flex items-center gap-3 p-2" aria-hidden="true">
-        <div className="h-11 w-11 shrink-0 animate-pulse rounded-lg bg-white/10 motion-reduce:animate-none" />
+        <div className="h-11 w-11 shrink-0 animate-pulse rounded-lg bg-black/10 motion-reduce:animate-none" />
         <div className="flex-1">
-          <div className="h-3 w-4/5 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
-          <div className="mt-2 h-2.5 w-3/5 animate-pulse rounded bg-white/10 motion-reduce:animate-none" />
+          <div className="h-3 w-4/5 animate-pulse rounded bg-black/10 motion-reduce:animate-none" />
+          <div className="mt-2 h-2.5 w-3/5 animate-pulse rounded bg-black/10 motion-reduce:animate-none" />
         </div>
       </div>
     );
@@ -128,7 +127,7 @@ function ApproxRow({ ev, fmt }: { ev: Event; fmt: string }) {
   const meta = [
     `${dateLabel(ev.start_date, fmt)}${time ? `, ${time}` : ''}`,
     ev.location_name ? decodeEntities(ev.location_name) : '',
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(', ');
   const src = imgFailed
     ? getCategoryFallbackImage(ev.category, ev.title, ev.bundesland)
     : getEventImage(ev.image_url, ev.category, ev.title, ev.bundesland);
@@ -140,11 +139,11 @@ function ApproxRow({ ev, fmt }: { ev: Event; fmt: string }) {
         alt=""
         loading="lazy"
         onError={() => setImgFailed(true)}
-        className="h-11 w-11 shrink-0 rounded-lg bg-white/10 object-cover"
+        className="h-11 w-11 shrink-0 rounded-[9px] bg-black/10 object-cover"
       />
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-[13px] font-semibold leading-snug">{decodeEntities(ev.title)}</span>
-        <span className="mt-0.5 block truncate text-[11.5px] text-white/60">{meta}</span>
+        <span className="line-clamp-2 text-[15px] font-semibold leading-snug">{decodeEntities(ev.title)}</span>
+        <span className="mt-0.5 block truncate text-[13.5px] text-[#5a5a60]">{meta}</span>
       </span>
     </>
   );
@@ -156,7 +155,7 @@ function ApproxRow({ ev, fmt }: { ev: Event; fmt: string }) {
   return (
     <Link
       href={buildEventUrlV2(ev)}
-      className="flex items-center gap-3 rounded-xl p-2 text-white no-underline transition-colors hover:bg-white/[0.06] focus-visible:bg-white/[0.06] focus-visible:outline-none"
+      className="flex items-center gap-3 rounded-[9px] p-2 text-[#0a0a0c] no-underline transition-colors hover:bg-black/5 focus-visible:bg-black/5 focus-visible:outline-none"
     >
       {body}
     </Link>

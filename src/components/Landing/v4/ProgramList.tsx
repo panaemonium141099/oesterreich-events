@@ -1,17 +1,15 @@
 /**
- * „Heute Abend" (fn-30.6, Mockup D `.prog`): Programmliste der Events des
- * heutigen Wiener Tags ab 17:00, nach Uhrzeit. Desktop zwei Spalten, je
- * Zeile Uhrzeit (tabular-nums), 46-px-Bild, Titel, Ort, Preis.
+ * „Heute Abend": Programmheft der Events des heutigen Wiener Tags ab 17:00.
+ * Die Beginnzeit steht einmal groß, daneben alle Events dieser Zeit mit Ort
+ * und Preis. Ohne Bilder: in 46 px sah man vor allem Kategorie-Ersatzfotos.
  *
- * Server-Komponente: die Zeilen entstehen hier (EventImage löst das Bild
- * serverseitig auf) und gehen fertig an die Client-Insel
- * `ProgramListIsland`, die abgelaufene Zeilen ausblendet und den Abschnitt
- * bei leer entfernt.
+ * Server-Komponente: die Zeilen gehen fertig an die Client-Insel
+ * `ProgramListIsland`, die abgelaufene Zeilen ausblendet, nach Zeit gruppiert
+ * und den Abschnitt bei leer entfernt.
  */
 
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { EventImage } from '@/components/Events/EventImage';
 import { bundeslandDisplayName } from '@/lib/i18n/bundesland-names';
 import { districtDisplayName } from '@/lib/districtsAT';
 import { decodeEntities } from '@/lib/utils/decode-entities';
@@ -29,7 +27,6 @@ function ProgramRow({ ev }: { ev: Event }) {
   const tMap = useTranslations('MapPage');
   const locale = useLocale();
   const intl = locale === 'de' ? DE_LOCALE : 'en-GB';
-  const { time } = formatEventDate(ev, intl);
   const badge = priceBadge(ev, { free: FREE, from: p => tMap('priceFrom', { price: p }) }, intl);
   const free = badge === FREE;
   const region = ev.district
@@ -42,38 +39,30 @@ function ProgramRow({ ev }: { ev: Event }) {
   return (
     <Link
       href={buildEventUrlV2(ev)}
-      className="press-haptic grid grid-cols-[44px_46px_minmax(0,1fr)_auto] items-center gap-3 py-[9px]"
+      className="press-haptic group grid grid-cols-[minmax(0,1fr)_auto] content-start items-baseline gap-x-4"
       data-track="landing_program_click"
       data-track-id={ev.id}
       data-testid="program-row"
     >
-      <span className="text-[13px] font-bold tabular-nums text-[var(--v4-ink-70)]">{time}</span>
-      <EventImage
-        src={ev.image_url}
-        category={ev.category}
-        title={ev.title}
-        bundesland={ev.bundesland}
-        imageWidth={ev.image_width}
-        sourceId={ev.source_id}
-        alt=""
-        wrapperClassName="relative h-[46px] w-[46px] shrink-0 overflow-hidden rounded-lg"
-        sizes="46px"
-      />
-      <span className="min-w-0">
-        <b className="block truncate text-[14px] font-bold tracking-[-0.01em] text-[var(--v4-ink)]">
-          {decodeEntities(ev.title ?? '')}
-        </b>
-        <small className="block truncate text-[12px] text-[var(--v4-ink-50)]">{place}</small>
-      </span>
-      <span className={`whitespace-nowrap text-[12.5px] font-bold ${free ? 'text-[var(--v4-go)]' : 'text-[var(--v4-ink-70)]'}`}>
+      <b className="line-clamp-2 text-[17px] font-semibold leading-[1.25] tracking-[-0.01em] text-[var(--v4-ink)] group-hover:text-[var(--v4-brand-soft)]">
+        {decodeEntities(ev.title ?? '')}
+      </b>
+      <span className={`whitespace-nowrap text-[14.5px] font-semibold ${free ? 'text-[var(--v4-go)]' : 'text-[var(--v4-ink)]'}`}>
         {free ? t('chipFree') : badge ?? ''}
       </span>
+      <small className="col-start-1 mt-0.5 block truncate text-[14px] text-[var(--v4-ink-70)]">{place}</small>
     </Link>
   );
 }
 
-export function ProgramList({ events, today }: { events: Event[]; today: string }) {
+/** Beginnzeit der Zeile („19:30"), Schlüssel der Gruppe. */
+function programTime(ev: Event, locale: string): string {
+  return formatEventDate(ev, locale === 'de' ? DE_LOCALE : 'en-GB').time ?? '';
+}
+
+export function ProgramList({ events, today, className }: { events: Event[]; today: string; className?: string }) {
+  const locale = useLocale();
   if (events.length === 0) return null;
-  const items = events.map(ev => ({ id: ev.id, start: ev.start_date, node: <ProgramRow key={ev.id} ev={ev}/> }));
-  return <ProgramListIsland today={today} items={items}/>;
+  const items = events.map(ev => ({ id: ev.id, start: ev.start_date, time: programTime(ev, locale), node: <ProgramRow key={ev.id} ev={ev}/> }));
+  return <ProgramListIsland today={today} items={items} className={className}/>;
 }

@@ -86,7 +86,7 @@ describe('lasstreffen.de', () => {
 
   it('lädt Basis plus Überlagerung', async () => {
     const loaded = await loadMessages('de', SITES.DE);
-    expect((loaded.Discover as Messages).scopeAll).toBe('ganz Deutschland');
+    expect((loaded.Discover as Messages).allRegions).toBe('Ganz Deutschland');
   });
 });
 
