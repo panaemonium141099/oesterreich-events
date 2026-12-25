@@ -8,8 +8,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { adsServiceClient, loadAdSettings, parseFlags, type AdFlags } from '@/lib/ads/server/settings';
-import { evaluateAds, parseThresholds, warningsHtml, type AdDailyRow } from '@/lib/ads/monitor';
+import { adsServiceClient, parseFlags, type AdFlags } from '@/lib/ads/server/settings';
+import { evaluateAds, limitedOn, parseThresholds, warningsHtml, type AdDailyRow } from '@/lib/ads/monitor';
 import { fetchAllRows } from '@/lib/db/fetch-all';
 import { notifyOperator } from '@/lib/notify-operator';
 
@@ -44,9 +44,8 @@ export async function GET(request: NextRequest) {
     const thresholds = parseThresholds(config?.value);
     if (!thresholds) throw new Error("ops_private_config 'ads_monitor' fehlt oder ist unvollständig");
 
-    const [{ accountLimited }, versions, audit] = await Promise.all([
-      loadAdSettings(),
-      fetchAllRows<{ id: number; flags: unknown }>((from, to) => db.from('ad_config_versions').select('id, flags').order('id').range(from, to)),
+    const [versions, audit] = await Promise.all([
+      fetchAllRows<{ id: number; flags: unknown; account: unknown; valid_from: string }>((from, to) => db.from('ad_config_versions').select('id, flags, account, valid_from').order('id').range(from, to)),
       db.from('ops_private_config').select('updated_at').eq('key', 'traffic_audit_lauf').maybeSingle(),
     ]);
     if (audit.error) throw new Error(audit.error.message);
@@ -60,7 +59,7 @@ export async function GET(request: NextRequest) {
       .order('device').order('country').order('source').order('bot_class')
       .range(from, to));
 
-    const warnings = evaluateAds(rows, day, { flagsById, accountLimited, auditAgeHours }, thresholds);
+    const warnings = evaluateAds(rows, day, { flagsById, accountLimited: limitedOn(day, versions), auditAgeHours }, thresholds);
     let mailed = false;
     if (warnings.length > 0 && !dry) {
       const serious = warnings.filter((w) => w.severity === 'warnung').length;

@@ -142,7 +142,7 @@ export default function UsersPage() {
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, ads_disabled: body.ads_disabled === true } : u)),
       );
-      toast.success(next ? 'Account ist jetzt werbefrei' : 'Anzeigen wieder aktiv');
+      toast.success(next ? 'Account ist jetzt werbefrei' : 'Konto nicht mehr werbefrei. Geräte, die schon werbefrei waren, bleiben es.');
     } catch (err) {
       console.error('[admin/users] ads toggle failed:', err);
       toast.error(err instanceof Error ? err.message : 'Speichern fehlgeschlagen');

@@ -154,7 +154,7 @@ function ReleasedAdSlot({ unit, tone }: { unit: AdUnitKey; tone: 'dark' | 'light
       const blocked = clientBlockReason(unit, readAdEnvironment());
       if (blocked) return drop(blocked);
       if (Date.now() - decidedAt.current > DECISION_TTL_MS) {
-        const again = await fetchAdDecision(unit, window.location.pathname, signal);
+        const again = await fetchAdDecision(unit, window.location.pathname, signal, true);
         if (signal.aborted) return;
         if (!again.allowed) return drop(again.reason);
       }

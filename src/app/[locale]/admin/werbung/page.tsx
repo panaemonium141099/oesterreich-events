@@ -75,12 +75,14 @@ export default function WerbungPage() {
     void load();
   }, [load]);
 
+  const savedLimit = status?.current?.account?.limit === 'eingeschraenkt';
   const save = async (next: Flags, text: string) => {
     setBusy(true);
     setMessage(null);
     const res = await fetch('/api/admin/ads', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, 
-      body: JSON.stringify({ flags: next, note: text, limited }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      // Der Kontostand geht nur mit, wenn er hier geändert wurde.
+      body: JSON.stringify({ flags: next, note: text, ...(limited !== savedLimit && { limited }) }),
     });
     const body = await res.json().catch(() => ({}));
     setMessage(res.ok ? 'Gespeichert. Gilt binnen einer Minute.' : body.error ?? `Fehler ${res.status}`);
@@ -143,7 +145,7 @@ export default function WerbungPage() {
           <button
             type="button" disabled={busy || status.current?.flags.global === false}
             className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium hover:bg-red-500 disabled:opacity-50"
-            onClick={() => save({ ...flags, global: false }, note.trim() || 'Notaus über /admin/werbung')}
+            onClick={() => save({ ...(status.current?.flags ?? flags), global: false }, note.trim() || 'Notaus über /admin/werbung')}
           >
             Alle Anzeigen sofort aus
           </button>

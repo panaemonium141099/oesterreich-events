@@ -13,7 +13,7 @@ const ok: EligibilityInput = {
   builtIn: true, host: HOST, unit: 'blog', path: '/blog/x', userAgent: CHROME, country: 'AT', referrer: 'google',
   devicePass: false, account: null, addressCount: 0,
   settings: {
-    configId: 9, accountLimited: false, flags: { global: true, units: { blog: true, aktivitaet: true, event: false } },
+    configId: 9, flags: { global: true, units: { blog: true, aktivitaet: true, event: false } },
     signatures: [{ ua: LINUX, country: '*', ref_mode: 'alle' }], maxPerAddressHour: 5,
   },
 };
@@ -42,6 +42,7 @@ describe('decideEligibility', () => {
     ['Konto', { account: { adFree: true } }, 'konto'],
     ['Playwright', { userAgent: 'HeadlessChrome/160' }, 'automation'],
     ['ohne Kennung', { userAgent: '' }, 'automation'],
+    ['aufgeblähte Kennung', { userAgent: CHROME + 'x'.repeat(500) }, 'automation'],
     ['Datenbank weg', { settings: null }, 'fehler'],
     ['Häufigkeit', { addressCount: 5 }, 'haeufigkeit'],
   ])('%s: Nein', (_name, over, expected) => {
@@ -95,7 +96,8 @@ describe('Prüfungen im Browser', () => {
   it('erkennt Kennungen und Adressen', () => {
     expect(isDeclaredAutomation('Mozilla/5.0 (compatible; Googlebot/2.1)')).toBe(true);
     expect(isDeclaredAutomation(CHROME)).toBe(false);
-    // „Cubot" ist ein Telefonhersteller, der Verlust eines Aufrufs ist egal.
+    // CUBOT ist eine Handymarke.
+    expect(isDeclaredAutomation('Mozilla/5.0 (Linux; Android 13; CUBOT) Chrome/160')).toBe(false);
     expect(isProductionHost('127.0.0.1')).toBe(false);
   });
 });

@@ -23,11 +23,11 @@ import { GET } from '@/app/api/me/ads/route';
 import { GET as openLink } from '@/app/api/werbefrei/route';
 
 let address = 0;
-function request(query: string, cookies: Record<string, string> = {}) {
+function request(query: string, cookies: Record<string, string> = {}, ip = `10.0.0.${(address += 1)}`) {
   const req = new NextRequest(`https://${getSite().domain}/api/me/ads?${query}`, {
     headers: {
       host: getSite().domain, 'user-agent': 'Mozilla/5.0 Chrome/160', 'cf-ipcountry': 'AT',
-      'x-forwarded-for': `10.0.0.${(address += 1)}`,
+      'x-forwarded-for': ip,
     },
   });
   for (const [k, v] of Object.entries(cookies)) req.cookies.set(k, v);
@@ -42,7 +42,7 @@ beforeEach(() => {
   vi.stubEnv('CRON_SECRET', 'geheim');
   Object.assign(m, { user: null, authError: null, profile: { ads_disabled: false, role: 'user' }, profileError: null });
   m.settings.mockReset().mockResolvedValue({
-    configId: 9, accountLimited: false, flags: { global: true, units: { blog: true, aktivitaet: true, event: false } }, signatures: [], maxPerAddressHour: 5,
+    configId: 9, flags: { global: true, units: { blog: true, aktivitaet: true, event: false } }, signatures: [], maxPerAddressHour: 5,
   });
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -75,6 +75,18 @@ describe('GET /api/me/ads', () => {
     const res = await GET(request('sync=1', SESSION));
     expect(res.cookies.get(DEVICE_COOKIE)).toBeDefined();
     expect(m.settings).not.toHaveBeenCalled();
+  });
+
+  it('?sync=1 bei einer Störung gilt nicht als erledigt', async () => {
+    Object.assign(m, { user: { id: 'u' }, profile: null, profileError: { message: 'timeout' } });
+    expect((await GET(request('sync=1', SESSION))).status).toBe(503);
+  });
+
+  it('Grenze je Adresse: die Nachfrage zum selben Aufruf zählt nicht noch einmal', async () => {
+    const ask = async (query: string) => (await GET(request(query, {}, '192.0.2.1'))).json();
+    for (let i = 0; i < 5; i += 1) await expect(ask(BLOG)).resolves.toMatchObject({ allowed: true });
+    await expect(ask(`${BLOG}&again=1`)).resolves.toMatchObject({ allowed: true });
+    await expect(ask(BLOG)).resolves.toMatchObject({ allowed: false, reason: 'haeufigkeit' });
   });
 
   it('gewöhnliches Konto: Werbung, kein Cookie', async () => {

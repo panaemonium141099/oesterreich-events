@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createDeviceLinkCode, createDevicePass, deviceCookieOptions, isValidDeviceLinkCode, isValidDevicePass,
 } from '@/lib/ads/server/device-pass';
-import { addForAddress, countForAddress } from '@/lib/ads/server/address-counter';
+import { addForAddress, countForAddress, sweepAddresses } from '@/lib/ads/server/address-counter';
 
 describe('Gerätecookie', () => {
   beforeEach(() => vi.stubEnv('CRON_SECRET', 'geheim'));
@@ -48,5 +48,14 @@ describe('Zähler je Adresse', () => {
     expect(countForAddress('a', 20)).toBe(2);
     expect(countForAddress('b', 20)).toBe(0);
     expect(countForAddress('a', 3_600_001)).toBe(0);
+  });
+});
+
+describe('Zähler je Adresse', () => {
+  it('löscht abgelaufene Adressen, statt sie nur zu übergehen', () => {
+    const t = Date.parse('2030-01-01T00:00:00Z');
+    addForAddress('192.0.2.9', t);
+    expect(sweepAddresses(t + 1000)).toBeGreaterThan(0);
+    expect(sweepAddresses(t + 60 * 60 * 1000 + 1)).toBe(0);
   });
 });

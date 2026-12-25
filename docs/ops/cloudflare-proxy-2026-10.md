@@ -289,7 +289,7 @@ Anlass: AdSense meldete 5.683 Seitenaufrufe aus den USA bei 5 Impressionen.
    Eine rotierende Kennung (Signatur R), die die Challenge löst (mehrfach und mit einem Mindestanteil), bekommt eine Sperre statt einer Challenge, in einer
    zweiten auto-Regel an erster Stelle des Rulesets. Weiter hinten erreichte
    sie /en nie: dort beendet die Challenge-Regel die Auswertung, und wer sie
-   löst, kommt mit Referer zurück. Gesperrte Kennungen verfallen nach 30 Tagen
+   löst, kommt mit Referer zurück. Gesperrte Kennungen verfallen nach einer Frist
    (im Tracker sind sie nicht mehr zu sehen), Kennungen mit „google“ im Namen
    (Mediapartners-Google) werden nie bewertet.
 3. `cf-setup.py`: Chrome-Build und China in einer Managed-Challenge-Regel, damit
@@ -386,6 +386,11 @@ beurteilt Kennungen außerhalb von AT, DE und CH deshalb nach dem Verhalten
 Cloudflare-Regel nötig wird (`docs/ADS.md`). Die Challenge für Stufe G gilt wie
 alle anderen nur ohne Referer: Wer aus der Suche kommt, kommt immer durch und
 sieht höchstens keine Werbung.
+
+Neue Einträge der Stufe S gelten seither ebenfalls nur außerhalb AT/DE/CH. Im
+Trockenlauf stand die neueste Chrome-Version am Mac kurz vor einer weltweiten
+Sperre, obwohl sie hier nur noch nicht angekommen war; Direktbesucher von hier
+hätten dann 403 bekommen. Große Wellen (Stufen R und F) gelten weiter überall.
 
 Dazu abgesichert: Zustand und Grenzwerte werden atomar geschrieben und geprüft,
 parallele Läufe schließen sich aus, ein Abbruch kommt per Mail und lässt die

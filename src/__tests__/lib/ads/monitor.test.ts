@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateAds, median, parseThresholds, warningsHtml, type AdDailyRow, type MonitorContext, type MonitorThresholds } from '@/lib/ads/monitor';
+import { evaluateAds, limitedOn, median, parseThresholds, warningsHtml, type AdDailyRow, type MonitorContext, type MonitorThresholds } from '@/lib/ads/monitor';
 
 // Erfundene Werte: die echten stehen nur in der Datenbank.
 const T: MonitorThresholds = {
@@ -59,9 +59,18 @@ describe('evaluateAds', () => {
     }
     expect(html).toContain('&lt;b&gt;');
   });
+  it('der Kontostand gilt für den geprüften Tag, nicht für heute', () => {
+    const v = [
+      { valid_from: '2026-11-01T10:00:00Z', account: { limit: 'eingeschraenkt' } },
+      { valid_from: '2026-11-03T10:00:00Z', account: { limit: 'frei' } },
+    ];
+    expect(['2026-10-31', '2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04'].map((d) => limitedOn(d, v)))
+      .toEqual([false, true, true, true, false]);
+  });
   it('unvollständige Grenzwerte gelten nicht', () => {
     expect(parseThresholds({ ...T })).not.toBeNull();
     expect(parseThresholds({ ...T, spikeFactor: undefined })).toBeNull();
+    expect(parseThresholds({ ...T, spikeFactor: 0 })).toBeNull();
     expect(parseThresholds(null)).toBeNull();
     expect(median([3, 1, 2, 10])).toBe(2.5);
   });

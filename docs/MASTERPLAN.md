@@ -616,8 +616,7 @@ Rate-Limit-Key `{client_ip}`. Plan, Rückwege und Skripte:
 
 **Belege nach dem Cutover (21.10., 13:05 bis 13:20 UTC):** `cf-ray` und
 `server: cloudflare` auf jeder Antwort; Caddy-Log zeigt `remote_ip` aus dem
-Cloudflare-Netz und `client_ip` = echte Client-IP (82.218.41.127 über
-172.68.50.203); `/api/health` 200 über den Edge auch mit curl-UA (IP-Allow);
+Cloudflare-Netz und `client_ip` = echte Client-IP (nicht die von Cloudflare); `/api/health` 200 über den Edge auch mit curl-UA (IP-Allow);
 Chrome/99-UA 403 schon am Edge, Chrome/124 Managed Challenge
 (`cf-mitigated: challenge`), Headless-Signatur weiterhin 403 von Caddy;
 statische Assets `cf-cache-status` MISS dann HIT, HTML DYNAMIC; Rate-Limit
@@ -658,8 +657,8 @@ besteht es, Menschen stört es. Belege und Rückwege:
 `docs/ops/cloudflare-proxy-2026-10.md` Abschnitt 6.
 
 **Nachtrag 2026-12-12, die Welle verteilt sich:** Einen Tag nach der Sperre
-kam dasselbe Muster über Chrome/150 bis 153 Windows wieder, je Version 12 bis
-34 Pageviews am Tag und damit zu wenig für die erste Stufe des Audits. Das Audit
+kam dasselbe Muster über Chrome/150 bis 153 Windows wieder, je Version
+zu wenig für die erste Stufe des Audits. Das Audit
 hat seither eine zweite Stufe S: für kleine, verteilte Wellen. Anzeigen
 rief die neue Welle nicht ab (0 `ad_request` bei 91 Pageviews), Schicht 1
 hielt. Eine Routine in der Desktop-App prüft den Traffic zusätzlich täglich

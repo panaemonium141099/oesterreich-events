@@ -149,7 +149,7 @@ BEGIN
       CASE WHEN a.ref = '' THEN 'leer'
            WHEN a.ref ~* '^(https?://([a-z0-9-]+\.)*google\.[a-z.]+|android-app://com\.google)' THEN 'google'
            WHEN a.ref ~* '^https?://([a-z0-9-]+\.)*lasstreffen\.(at|de)' THEN 'intern' ELSE 'andere' END AS source,
-      CASE WHEN a.ua = '' OR a.ua ~* 'HeadlessChrome|Playwright|Puppeteer|Electron|Claude/|bot\y|crawler|spider' THEN 'automation'
+      CASE WHEN a.ua = '' OR a.ua ~* 'HeadlessChrome|Playwright|Puppeteer|Electron|Claude/|(^|[^u])bot\y|crawler|spider' THEN 'automation'
            WHEN EXISTS (SELECT 1 FROM traffic_signatures s WHERE s.ua = a.ua AND s.stage <> 'beobachtung'
                           AND (s.country = a.land OR (s.country = '*' AND a.land NOT IN ('AT', 'DE', 'CH')))
                           AND a.created_at >= s.first_seen - interval '14 days'

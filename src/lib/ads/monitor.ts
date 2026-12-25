@@ -47,7 +47,7 @@ const THRESHOLD_KEYS: ReadonlyArray<keyof MonitorThresholds> = [
 
 export function parseThresholds(raw: unknown): MonitorThresholds | null {
   const src = (raw ?? {}) as Record<string, unknown>;
-  const ok = THRESHOLD_KEYS.every((k) => typeof src[k] === 'number' && Number.isFinite(src[k]) && (src[k] as number) >= 0);
+  const ok = THRESHOLD_KEYS.every((k) => typeof src[k] === 'number' && Number.isFinite(src[k]) && (src[k] as number) >= (k === 'misplacedAttempts' ? 0 : Number.MIN_VALUE));
   return ok ? (src as unknown as MonitorThresholds) : null;
 }
 
@@ -83,10 +83,22 @@ const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((100 * p
 export interface MonitorContext {
   /** Schalter je Zeile aus ad_config_versions: jede Zahl zählt gegen die Schalter ihrer Zeit. */
   flagsById: ReadonlyMap<number, AdFlags>;
-  /** Google schränkt laut letztem Eintrag gerade ein: wenig Auslieferung ist dann erwartet. */
+  /** Google schränkte laut Eintrag an diesem Tag ein: wenig Auslieferung ist dann erwartet. */
   accountLimited: boolean;
   /** Stunden seit dem letzten vollständigen Lauf des Traffic-Audits, null: nie. */
   auditAgeHours: number | null;
+}
+
+/** Galt am Tag (UTC-Tagesende als Grenze) zeitweise eine Einschränkung? */
+export function limitedOn(day: string, versions: ReadonlyArray<{ valid_from: string; account: unknown }>): boolean {
+  const start = Date.parse(`${day}T00:00:00Z`);
+  const end = start + 86_400_000;
+  const known = versions
+    .map((v) => ({ at: Date.parse(v.valid_from), limited: (v.account as { limit?: unknown } | null)?.limit === 'eingeschraenkt' }))
+    .filter((v) => v.at < end)
+    .sort((a, b) => a.at - b.at);
+  const before = known.filter((v) => v.at <= start).at(-1);
+  return [before, ...known.filter((v) => v.at > start)].some((v) => v?.limited === true);
 }
 
 /** Der Audit läuft alle zwei Stunden. */
@@ -136,7 +148,7 @@ export function evaluateAds(
     add({
       id: 'falsche_seite', severity: 'warnung', area: 'Positivliste', metric: 'Versuche auf ausgeschalteten Seitentypen',
       value: String(misplaced), comparison: 'Sollwert 0', deviation: `+${misplaced}`, sample: `${misplaced} Versuche`,
-      explanation: 'Browser mit einem alten Bundle kurz nach einem Deploy, sonst ein Fehler in der Positivliste.',
+      explanation: 'Browser mit einem alten Bundle kurz nach einem Deploy, offene Seiten in den ersten Minuten nach dem Ausschalten, sonst ein Fehler in der Positivliste.',
       action: 'Hält es länger als einen Tag nach dem letzten Deploy an: Werbung unter /admin/werbung ausschalten.',
     });
   }

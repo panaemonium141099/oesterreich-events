@@ -93,6 +93,8 @@ export async function GET(request: NextRequest) {
   }
 
   const address = clientAddress(request.headers);
+  // Nachfrage nach längerer Lesezeit: ihr eigenes erstes Ja steht schon im Zähler.
+  const again = params.get('again') === '1';
   const settings = await loadAdSettings().catch(() => null);
   const result = decideEligibility({
     builtIn: adsBuiltIn(),
@@ -104,10 +106,10 @@ export async function GET(request: NextRequest) {
     referrer: referrerKind(params.get('ref')),
     devicePass,
     account,
-    addressCount: countForAddress(address),
+    addressCount: countForAddress(address) - (again ? 1 : 0),
     settings,
   });
-  if (result.allowed) addForAddress(address);
+  if (result.allowed && !again) addForAddress(address);
 
   return respond({
     allowed: result.allowed,

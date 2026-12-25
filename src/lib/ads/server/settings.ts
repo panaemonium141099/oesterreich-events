@@ -27,8 +27,6 @@ export interface TrafficSignature {
 
 export interface AdSettings {
   configId: number | null;
-  /** Letzter eingetragener Kontostand: Google schränkt gerade ein. */
-  accountLimited: boolean;
   flags: AdFlags;
   signatures: TrafficSignature[];
   /** Höchstzahl erlaubter Entscheidungen je Adresse und Stunde. */
@@ -58,7 +56,7 @@ async function readSettings(): Promise<AdSettings> {
   if (!db) throw new Error('SUPABASE_SERVICE_ROLE_KEY fehlt');
   const now = new Date().toISOString();
   const [config, signatures, guard] = await Promise.all([
-    db.from('ad_config_versions').select('id, flags, account').lte('valid_from', now)
+    db.from('ad_config_versions').select('id, flags').lte('valid_from', now)
       .order('valid_from', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle(),
     db.from('traffic_signatures').select('ua, country, ref_mode').eq('restrict_ads', true).gt('expires_at', now).limit(500),
     db.from('ops_private_config').select('value').eq('key', 'ads_guard').maybeSingle(),
@@ -69,7 +67,6 @@ async function readSettings(): Promise<AdSettings> {
   if (!Number.isFinite(max) || max <= 0) throw new Error("ops_private_config 'ads_guard' fehlt oder ist unvollständig");
   return {
     configId: config.data ? Number(config.data.id) : null,
-    accountLimited: (config.data?.account as { limit?: unknown } | null)?.limit === 'eingeschraenkt',
     flags: parseFlags(config.data?.flags),
     signatures: (signatures.data ?? []) as TrafficSignature[],
     maxPerAddressHour: max,

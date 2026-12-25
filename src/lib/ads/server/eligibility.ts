@@ -13,6 +13,9 @@ import type { AdSettings, TrafficSignature } from './settings';
 /** Hier leben die Besucher der Website; Wellen-Muster ohne Land gelten hier nicht. */
 export const HOME_COUNTRIES: ReadonlySet<string> = new Set(['AT', 'DE', 'CH']);
 
+/** Länger schreibt kein Browser seine Kennung, und der Traffic-Audit beurteilt sie dann nicht. */
+const MAX_USER_AGENT = 512;
+
 export type ReferrerKind = 'leer' | 'google' | 'andere';
 
 export interface EligibilityInput {
@@ -54,7 +57,7 @@ export function decideEligibility(input: EligibilityInput): EligibilityResult {
   // Werbefreiheit vor allem anderen, damit sie auch bei Störungen gilt.
   if (input.devicePass) return no('geraet');
   if (input.account?.adFree) return no('konto');
-  if (isDeclaredAutomation(input.userAgent)) return no('automation');
+  if (input.userAgent.length > MAX_USER_AGENT || isDeclaredAutomation(input.userAgent)) return no('automation');
   const { settings } = input;
   if (!settings) return no('fehler');
   if (!settings.flags.global || !settings.flags.units[input.unit]) return no('schalter');

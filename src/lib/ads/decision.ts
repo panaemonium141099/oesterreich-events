@@ -4,7 +4,7 @@
  * Fragt den Server, ob dieser Seitenaufruf Werbung zeigen darf.
  *
  * Bewusst ohne Zwischenspeicher: jede Seite fragt neu, damit eine Anmeldung,
- * eine Abmeldung oder ein umgelegter Schalter sofort gilt. Fehler, Zeitablauf
+ * eine Abmeldung oder ein umgelegter Schalter schnell gilt. Fehler, Zeitablauf
  * und unverständliche Antworten sind ein Nein.
  */
 
@@ -35,13 +35,17 @@ export function referrerKind(referrer: string): 'leer' | 'google' | 'andere' {
   }
 }
 
-export async function fetchAdDecision(unit: AdUnitKey, path: string, signal: AbortSignal): Promise<AdDecision> {
+/** `again`: Nachfrage zum selben Seitenaufruf, sie zählt nicht noch einmal gegen die Adresse. */
+export async function fetchAdDecision(
+  unit: AdUnitKey, path: string, signal: AbortSignal, again = false,
+): Promise<AdDecision> {
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal.addEventListener('abort', abort, { once: true });
   const timer = setTimeout(abort, TIMEOUT_MS);
   try {
     const query = new URLSearchParams({ unit, path, ref: referrerKind(document.referrer) });
+    if (again) query.set('again', '1');
     const res = await fetch(`/api/me/ads?${query}`, {
       credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
     });

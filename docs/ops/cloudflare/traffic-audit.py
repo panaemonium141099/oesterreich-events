@@ -36,8 +36,8 @@ gehören diesem Skript (Beschreibung beginnt mit "auto:").
   block      Sperre für Kennungen, die die Challenge nachweislich lösen; steht
              im Ruleset vor allen Challenge-Regeln
 Alle Einträge gelten nur ohne Referer, damit Besucher aus der Suche nie
-betroffen sind; die der Stufe G nur außerhalb der Heimatländer. Von Cloudflare
-bestätigte Bots (Suchmaschinen, AdSense-Prüfer) sind immer ausgenommen.
+betroffen sind; die der Stufen G und S nur außerhalb der Heimatländer (S-Einträge
+von vor dem 25.12.2026 noch überall, bis sie verfallen). Von Cloudflare bestätigte Bots (Suchmaschinen, AdSense-Prüfer) sind immer ausgenommen.
 
 Wer eine Challenge löst, kommt mit der eigenen Seite als Referrer zurück.
 Solche Pageviews zählen als "ohne Referrer" und als bestandene Challenge.
@@ -164,9 +164,10 @@ def write_atomic(path, text):
 
 
 def check_config(config):
-    """Jeder Grenzwert ist eine Zahl über null, sonst träfe eine Regel jeden."""
+    """Jeder Grenzwert ist eine Zahl über null, Anteile höchstens 1, sonst träfe eine Regel jeden."""
     bad = [k for k in CONFIG_KEYS
-           if isinstance(config.get(k), bool) or not isinstance(config.get(k), (int, float)) or config[k] <= 0]
+           if isinstance(config.get(k), bool) or not isinstance(config.get(k), (int, float)) or config[k] <= 0
+           or (config[k] > 1 and ("SHARE" in k or k.endswith(("IPS_PER_PV", "SESS_PER_PV"))))]
     if bad:
         raise ValueError("Grenzwerte fehlen oder sind ungültig: " + ", ".join(bad))
     return config
@@ -183,16 +184,19 @@ def load_state():
 
 
 def load_config():
-    """Setzt die Grenzwerte aus der Datenbank; bei einem Lesefehler gilt die
+    """Setzt die Grenzwerte aus der Datenbank und gibt ein Problem zurück; bei einem Lesefehler gilt die
     letzte gültige Kopie auf dem Server, ohne die gibt es keinen Lauf."""
+    problem = ""
     try:
         rows = psql("select value from ops_private_config where key = 'traffic_audit';")
         config = check_config(json.loads(rows[0][0]))
         write_atomic(CONFIG_FILE, json.dumps(config))
     except Exception as e:
-        log(f"Grenzwerte nicht aus der Datenbank lesbar ({str(e)[:120]}), nehme {CONFIG_FILE}")
+        problem = f"Grenzwerte aus der Datenbank nicht brauchbar ({str(e)[:120]}), es gilt {CONFIG_FILE}"
+        log(problem)
         config = check_config(json.load(open(CONFIG_FILE, encoding="utf-8")))
     globals().update({k: config[k] for k in CONFIG_KEYS})
+    return problem
 
 
 def load_abroad(hours):
@@ -395,7 +399,10 @@ select x->>'ua', x->>'country', 'alle', x->>'stage', (x->>'restrict')::boolean, 
        now() + make_interval(days => (x->>'days')::int)
 from jsonb_array_elements(:'payload'::jsonb) x
 on conflict (ua, country, ref_mode) do update set stage = excluded.stage, restrict_ads = excluded.restrict_ads,
-  evidence = excluded.evidence, last_seen = now(), expires_at = excluded.expires_at;
+  evidence = excluded.evidence, last_seen = now(), expires_at = excluded.expires_at
+  -- Eine abklingende Welle fällt auf 'beobachtung' zurück: ihre laufende
+  -- Einschränkung bleibt trotzdem bis zum Ablauf.
+  where excluded.restrict_ads or not traffic_signatures.restrict_ads or traffic_signatures.expires_at <= now();
 """, payload=json.dumps(rows, ensure_ascii=True))
     return len(rows)
 
@@ -406,8 +413,8 @@ def state_key(r):
 
 
 def rule_entry(key, s):
-    """(Kennung, Land oder None) eines state-Eintrags für die Cloudflare-Regel."""
-    return (s.get("ua", key), s.get("country"))
+    """(Kennung, Land, "*" oder None) eines state-Eintrags für die Cloudflare-Regel."""
+    return (s.get("ua", key), "*" if s.get("abroad") else s.get("country"))
 
 
 def solves_challenge(r):
@@ -459,11 +466,11 @@ def cf(method, path, body=None):
 
 def cf_expression(entries):
     """entries: [(Kennung, Land oder None oder "*")]. Ohne Land gilt die Kennung
-    überall, mit Land nur aus diesem Land, mit "*" (Stufe G) überall außerhalb
-    LAND_HOME. Immer nur ohne Referer."""
+    überall, mit Land nur aus diesem Land, mit "*" (Stufen G und S) überall
+    außerhalb LAND_HOME. Immer nur ohne Referer."""
     def q(text):
         return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
-    abroad = [ua for ua, country in entries if country == "*"]
+    abroad = list(dict.fromkeys(ua for ua, country in entries if country == "*"))
     entries = [(ua, country) for ua, country in entries if country != "*"]
     plain = [ua for ua, country in entries if not country]
     by_ua = {}
@@ -481,6 +488,12 @@ def cf_expression(entries):
                      + " ".join(q(c) for c in sorted(LAND_HOME)) + "})")
     who = "(" + " or ".join(parts) + ")" if len(parts) > 1 else parts[0]
     return f'({who} and http.referer eq "" and not cf.client.bot and http.request.uri.path ne "/robots.txt")'
+
+
+def cf_auto_active():
+    """Steht in Cloudflare noch eine eingeschaltete auto-Regel?"""
+    ruleset = cf("GET", f"/zones/{ZONE}/rulesets/phases/http_request_firewall_custom/entrypoint")
+    return any(r.get("enabled") and r.get("description", "").startswith(AUTO_PREFIX) for r in ruleset.get("rules", []))
 
 
 def cf_sync_rules(by_action, dry_run):
@@ -548,7 +561,7 @@ def run():
     ap.add_argument("--auto", action="store_true")
     ap.add_argument("--hours", type=int, default=24)
     args = ap.parse_args()
-    load_config()
+    problems = [p for p in [load_config()] if p]
     today = dt.date.today().isoformat()
 
     rows = load_rows(args.hours)
@@ -558,6 +571,9 @@ def run():
     night_all = sum(r["night"] for r in rows)
 
     state = load_state()
+    if not state and cf_auto_active():
+        raise RuntimeError(f"{STATE_FILE} fehlt oder ist leer, in Cloudflare gilt aber noch eine auto-Regel. "
+                           "Sicherung zurückspielen oder die Regeln dort von Hand abschalten.")
     known = set(state)
 
     # Stufe S liest ein eigenes, längeres Fenster; wen die erste Stufe schon
@@ -590,6 +606,12 @@ def run():
         s.update(last=today, pv_max=max(s.get("pv_max", 0), r["pv"]), sig=sig)
         if r.get("country"):
             s.update(ua=r["ua"], country=r["country"])
+        # Ein paar Dutzend Aufrufe belegen keine Sperre daheim: oft ist es die
+        # neueste Browser-Version, die hier erst ankommt. Große Wellen schon.
+        if sig == "S" and key not in state:
+            s["abroad"] = True
+        elif sig in ("R", "F"):
+            s.pop("abroad", None)
         # Einmal gesperrt bleibt gesperrt, bis die Kennung verfällt.
         if sig in ("R", "S", "L") and solves_challenge(r):
             s["action"] = "block"
@@ -618,23 +640,28 @@ def run():
         del state[ua]
     active = sorted(state.items(), key=lambda kv: kv[1].get("last", ""), reverse=True)
     by_action = {
-        "block": [rule_entry(key, s) for key, s in active if s.get("action") == "block"][:MAX_UAS],
-        "challenge": [rule_entry(key, s) for key, s in active if s.get("action") != "block"][:MAX_UAS],
+        "block": [rule_entry(key, s) for key, s in active if s.get("action") == "block"],
+        "challenge": [rule_entry(key, s) for key, s in active if s.get("action") != "block"],
     }
-    for entries in by_action.values():  # älteste zuerst fallen lassen
-        while entries and len(cf_expression(entries)) > MAX_EXPRESSION:
-            entries.pop()
+    # Reicht der Platz nicht, fallen zuerst ungewöhnlich lange Kennungen, dann
+    # die am längsten nicht gesehenen: aufgeblähte sollen keine wirksame Sperre
+    # verdrängen.
+    for entries in by_action.values():
+        while entries and (len(entries) > MAX_UAS or len(cf_expression(entries)) > MAX_EXPRESSION):
+            long = [e for e in entries if len(e[0]) > 256]
+            entries.remove(long[-1] if long else entries[-1])
     kept = set(by_action["block"]) | set(by_action["challenge"])
     active = [(key, s) for key, s in active if rule_entry(key, s) in kept]
     active_uas = [key for key, _ in active]
 
+    # Erst der Zustand, dann die Regeln: Schlägt das Schreiben fehl (Platte
+    # voll), hat sich in Cloudflare noch nichts geändert.
+    if not args.dry_run:
+        write_atomic(STATE_FILE, json.dumps(state, indent=1, ensure_ascii=False))
     try:
         action = cf_sync_rules(by_action, args.dry_run)
     except Exception as e:  # Bericht trotzdem schicken
         action = f"FEHLER Cloudflare: {e}"
-
-    if not args.dry_run:
-        write_atomic(STATE_FILE, json.dumps(state, indent=1, ensure_ascii=False))
     try:
         ads_line = ("Trockenlauf, nichts geschrieben" if args.dry_run
                     else f"{store_signatures(abroad, state)} Kennungen gemeldet")
@@ -702,7 +729,7 @@ def run():
     for key, s in active:
         lines.append(f"  {'Sperre' if s.get('action') == 'block' else 'Challenge'} · seit {s.get('first')} · zuletzt {s.get('last')}"
                      f" · max {s.get('pv_max')} pv · [{s.get('sig')}] {s.get('ua', key)[:100]}"
-                     + (" · außerhalb AT/DE/CH" if s.get("country") == "*"
+                     + (" · außerhalb AT/DE/CH" if rule_entry(key, s)[1] == "*"
                         else f" · nur aus {s['country']}" if s.get("country") else ""))
     if expired:
         lines.append(f"Verfallen: {len(expired)}")
@@ -737,9 +764,17 @@ def run():
             last_mail = ""
         now = dt.datetime.now(dt.timezone.utc)
         args.mail = bool(new) or (last_mail != today and now.hour >= 5)
+    problems += [p for p in (action if action.startswith("FEHLER") else "",
+                             f"Werbung {ads_line}" if ads_line.startswith("FEHLER") else "",
+                             f"Stufe G: {abroad_error}" if abroad_error else "",
+                             f"Stufe L: {land_error}" if land_error else "") if p]
+    if problems:
+        report = "UNVOLLSTÄNDIGER LAUF:\n  " + "\n  ".join(problems) + "\n\n" + report
     if args.mail:
         subject = (f"🛡️ Traffic-Audit: {len(flagged) + len(waves)} Kennung(en) auffällig" if flagged or waves
                    else "✅ Traffic-Audit: sauber") + f" · ad_request {total_adreq}"
+        if problems:
+            subject = "⚠️ Traffic-Audit: Lauf unvollständig"
         try:
             ok = send_mail(subject, report)
             log(f"mail={'ok' if ok else 'fehlgeschlagen'}")
@@ -748,7 +783,7 @@ def run():
                     f.write(today)
         except Exception as e:
             log(f"mail FEHLER: {e}")
-    if not args.dry_run and not action.startswith("FEHLER") and not ads_line.startswith("FEHLER"):
+    if not args.dry_run and not problems:
         psql("""insert into ops_private_config (key, value) values ('traffic_audit_lauf', '{}')
                 on conflict (key) do update set updated_at = now();""")
     return 0

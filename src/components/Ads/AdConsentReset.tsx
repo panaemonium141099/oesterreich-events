@@ -37,7 +37,7 @@ export function AdConsentReset() {
       >
         Werbe-Einwilligung widerrufen
       </button>
-      {done && <span role="status" className="ml-3">Widerrufen. Vor der nächsten Anzeige wirst du neu gefragt.</span>}
+      {done && <span role="status" className="ml-3">Widerrufen. Vor der nächsten Anzeige werden Sie neu gefragt.</span>}
     </p>
   );
 }

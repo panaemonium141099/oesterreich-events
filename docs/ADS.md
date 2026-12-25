@@ -66,7 +66,7 @@ eine spätere Werbung dort: eigene Slots, eigene Freigabe, `HOME_COUNTRIES` prü
 Jede Änderung ergibt eine Zeile mit Notiz, Kontostand und Softwarestand; die
 Tagessummen verweisen darauf. Änderungen im AdSense-Konto deshalb ebenfalls als
 Zeile eintragen; ob Google gerade einschränkt, ist dort ein eigenes Kästchen.
-Offene Seiten folgen einem Schalter nach höchstens zwei Minuten. Fehlt die Tabelle, läuft keine Werbung.
+Offene Seiten folgen einem Schalter nach rund drei Minuten. Fehlt die Tabelle, läuft keine Werbung.
 
 Notaus ohne Website:
 
@@ -113,8 +113,8 @@ Zeitzone der AdSense-Berichte beim Vergleichen beachten.
 - `docs/ops/cloudflare/traffic-audit.py` läuft alle zwei Stunden und stuft
   Kennungen ein: Beobachtung, Werbung aus, Schutz. Die ersten beiden sperren
   niemanden aus. Erst „Schutz" legt eine Cloudflare-Regel an. Verifizierte
-  Suchmaschinen sind immer ausgenommen, und wer mit Referer kommt, also aus der
-  Suche, wird nie aufgehalten. Die Tabelle `traffic_signatures` liest
+  Suchmaschinen sind immer ausgenommen, und Besucher aus der Suche werden nie
+  aufgehalten. Die Tabelle `traffic_signatures` liest
   auch die Werbeentscheidung.
 - `/api/cron/ads-monitor` (Timer `lt-cron@ads-monitor`, täglich) vergleicht den
   Vortag mit den Tagen davor und mailt nur bei Auffälligkeiten. Alle Schwellen
