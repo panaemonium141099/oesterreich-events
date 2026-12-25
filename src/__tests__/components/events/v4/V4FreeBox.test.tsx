@@ -3,10 +3,9 @@ import { render, screen } from '@testing-library/react';
 import { V4FreeBox } from '@/components/Events/v4/V4FreeBox';
 
 describe('V4FreeBox', () => {
-  it('shows free badge + headline + plan-CTA', () => {
+  it('zeigt „Eintritt frei“ und den Weg zum Plan', () => {
     render(<V4FreeBox eventId="test-id"/>);
-    expect(document.querySelector('[data-v4-badge][data-kind="free"]')).toBeTruthy();
-    expect(screen.getByText(/plane deinen abend/i)).toBeInTheDocument();
+    expect(document.querySelector('[data-kind="free"]')).toHaveTextContent('Eintritt frei');
     expect(screen.getByRole('link', { name: /abend planen/i })).toBeInTheDocument();
   });
 

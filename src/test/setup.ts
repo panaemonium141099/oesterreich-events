@@ -119,3 +119,6 @@ vi.mock('@/i18n/navigation', async () => {
     getPathname: ({ href }: { href: string }) => href,
   };
 });
+
+// Die Plakatschrift lädt erst der Next-Compiler.
+vi.mock('next/font/local', () => ({ default: () => ({ className: 'font-plakat', variable: '' }) }));

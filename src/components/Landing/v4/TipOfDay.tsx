@@ -1,14 +1,15 @@
 /**
- * Tipp des Tages (fn-30.5, Mockup D `.tip`): genau ein Event, zwei Zeilen
- * hoch, Bild als LCP-Element mit `preload`.
+ * Tipp des Tages: genau ein Event, Bild oben, Text darunter. Der Text liegt
+ * nie auf dem Bild: Veranstalter liefern oft Logos oder Plakate, darauf war
+ * der Titel nicht lesbar (2026-12). Das größte Element der Seite ist die
+ * Bühne (Masthead), das Bild hier lädt sofort, aber ohne Preload.
  *
- * Kennzeichnung: bei `kind = 'sponsored'` steht „Anzeige" (§ 26 MedienG,
- * § 6 ECG) neben dem Label und der Sponsorname oben rechts; zweite Zeile
- * dann der Sponsorname, sonst der Veranstaltungsort, nie die Quelle. Der
- * Knopf führt zur Detailseite (die TicketBox dort trägt den Affiliate-
- * Link). Ohne Buchung (`auto`) wirbt eine kleine Zeile unten rechts für den
- * Boost-Platz (/fuer-firmen); sie steht neben dem Event-Link, nicht darin
- * (keine verschachtelten Links).
+ * Kennzeichnung: bei `kind = 'sponsored'` stehen „Anzeige" (§ 26 MedienG,
+ * § 6 ECG) und der Sponsorname neben dem Label; die Ortszeile nennt dann den
+ * Sponsor, sonst den Veranstaltungsort, nie die Quelle. Der Knopf führt zur
+ * Detailseite (die TicketBox dort trägt den Affiliate-Link). Ohne Buchung
+ * (`auto`) wirbt eine Zeile für den Platz (/fuer-firmen); sie steht unter dem
+ * Event-Link, nicht darin (keine verschachtelten Links).
  */
 
 import Link from 'next/link';
@@ -49,76 +50,66 @@ export function TipOfDay({ tip, className }: { tip: LandingTip; className?: stri
   // führte der Link ins Leere (lasstreffen.de bis 12.12.2026).
   const showBook = !sponsored && hasFeature('business');
 
+  const image = {
+    src: ev.image_url,
+    category: ev.category,
+    title: ev.title,
+    bundesland: ev.bundesland,
+    imageWidth: ev.image_width,
+    sourceId: ev.source_id,
+    alt: '',
+  };
+
   return (
-    <article
-      className={`relative overflow-hidden rounded-[18px] bg-[var(--v4-surface-elevated)] ${className ?? ''}`}
-      data-testid="tip-of-day"
-    >
+    <article className={className} data-testid="tip-of-day">
       <Link
         href={buildEventUrlV2(ev)}
-        className="press-haptic absolute inset-0 block"
+        className="press-haptic group block"
         data-track="landing_tip_click"
         data-track-id={ev.id}
         data-track-kind={tip.kind}
       >
-        <EventImage
-          src={ev.image_url}
-          category={ev.category}
-          title={ev.title}
-          bundesland={ev.bundesland}
-          imageWidth={ev.image_width}
-          sourceId={ev.source_id}
-          alt=""
-          wrapperClassName="absolute inset-0"
-          sizes="(max-width: 1023px) 100vw, 480px"
-          loading="eager"
-          fetchPriority="high"
-          preload
-        />
-        <div
-          className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.05)_30%,rgba(5,5,6,0.96)_100%)]"
-          aria-hidden="true"
-        />
-
-        <div className="absolute left-4 top-3.5 flex items-center gap-1.5">
-          <b className="rounded-md bg-[var(--v4-ticket)] px-2 py-1 text-[11.5px] font-extrabold text-[#0a0a0c]">
-            {t('label')}
-          </b>
-          {sponsored && (
-            <span className="rounded-md bg-[rgba(10,10,12,0.55)] px-2 py-1 text-[11px] text-white/75 backdrop-blur-[6px]">
-              {t('ad')}
-            </span>
-          )}
-        </div>
-        {sponsored && tip.sponsorName && (
-          <span className="absolute right-4 top-3.5 max-w-[45%] truncate text-[11.5px] text-white/70">
-            {tip.sponsorName}
-          </span>
-        )}
-
-        <div className={`absolute left-5 right-5 ${showBook ? 'bottom-[44px]' : 'bottom-[18px]'}`}>
-          <h2 className="m-0 line-clamp-3 text-[26px] font-extrabold leading-[1.05] tracking-[-0.03em] text-white md:text-[34px]">
-            {ev.title}
-          </h2>
-          <p className="mt-2 line-clamp-1 text-[14px] text-white/80">
-            {place ? `${when} · ${place}` : when}
-          </p>
-          <div className="mt-3.5 flex items-center gap-3.5">
-            <span className="whitespace-nowrap rounded-full bg-white px-4 py-2.5 text-[13.5px] font-bold text-[#0a0a0c]">
-              {tipCtaLabel(ev, t, intl)}
-            </span>
-          </div>
-        </div>
+        {/* Ganzes Bild statt Zuschnitt: Quellen liefern Quadrate, Hochformate
+            und Logos. Die Ränder füllt eine kleine, weichgezeichnete Kopie. */}
+        <span className="relative block aspect-[16/9] overflow-hidden rounded-[14px] bg-[var(--v4-surface-elevated)]">
+          <EventImage
+            {...image}
+            wrapperClassName="absolute inset-0"
+            className="scale-125 object-cover opacity-60 blur-2xl"
+            sizes="64px"
+          />
+          <EventImage
+            {...image}
+            wrapperClassName="absolute inset-0"
+            objectFit="contain"
+            sizes="(max-width: 1023px) 100vw, 660px"
+            loading="eager"
+          />
+        </span>
+        <p className="m-0 mt-5 flex flex-wrap items-baseline gap-x-3 text-[15px]">
+          <b className="font-semibold text-[var(--v4-brand-soft)]">{t('label')}</b>
+          {sponsored && <span className="rounded-[5px] border border-white/40 px-1.5 text-[12.5px] text-white">{t('ad')}</span>}
+          {sponsored && tip.sponsorName && <span className="min-w-0 truncate text-[var(--v4-ink-70)]">{tip.sponsorName}</span>}
+        </p>
+        <h2 className="m-0 mt-1.5 line-clamp-3 max-w-[18em] pb-1 text-[28px] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--v4-ink)] md:text-[38px]">
+          {ev.title}
+        </h2>
+        <p className="m-0 mt-1.5 line-clamp-1 text-[16px] text-[var(--v4-ink-70)]">
+          {place ? `${when} · ${place}` : when}
+        </p>
+        <span className="mt-5 inline-block whitespace-nowrap rounded-[11px] bg-[var(--v4-brand)] px-5 py-3 text-[15.5px] font-bold text-[#0a0a0c] transition-colors group-hover:bg-[var(--v4-brand-soft)]">
+          {tipCtaLabel(ev, t, intl)}
+        </span>
       </Link>
 
       {showBook && (
         <LocaleLink
           href="/fuer-firmen"
-          className="absolute bottom-3.5 right-5 max-w-[calc(100%-40px)] truncate text-[11.5px] text-white/70 hover:text-white"
+          className="mt-4 inline-block text-[14px] text-[var(--v4-ink-70)] hover:text-white"
           data-track="landing_tip_book"
         >
           {t('bookHint')}{' '}
-          <span className="font-bold underline underline-offset-2">{t('book')}</span>
+          <span className="font-semibold underline underline-offset-[3px]">{t('book')}</span>
         </LocaleLink>
       )}
     </article>

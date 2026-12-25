@@ -4,7 +4,7 @@
  * V4EntdeckenShelves: der kuratierte Einstieg auf /entdecken (Variante
  * „Regale", 2026-10-22, Vorbild Netflix/Airbnb).
  *
- *   Top-Picks (fünf Kacheln, eine groß) → „Heute Abend" → „Dieses
+ *   Tipp und beliebte Events von heute (TodayPicks) → „Heute Abend" → „Dieses
  *   Wochenende" → „Nach Region" (Bundesland-Kacheln) → drei Kategorie-
  *   Regale → „Gratis" → Kategorie-Chips.
  *
@@ -24,7 +24,9 @@ import { categoryLabel } from '@/lib/i18n/category-labels';
 import { EVENT_TZ, viennaDayStart } from '@/lib/utils/event-time';
 import { useDetailHydration } from '@/lib/v4/use-detail-hydration';
 import { planShelves } from './shelves-select';
-import { PICKS_GRID_CLASS, PickTile, RegionTile, Shelf, ShelfCard, ShelfChip } from './shelf-ui';
+import { RegionTile, Shelf, ShelfCard, ShelfChip } from './shelf-ui';
+import { TodayPicks } from './TodayPicks';
+import { V4RegionRail } from './V4RegionRail';
 import { DE_LOCALE } from '@/lib/site/intl';
 
 export type ShelfPreset = 'heute' | 'wochenende';
@@ -58,8 +60,8 @@ export function V4EntdeckenShelves({ events, loading, onPreset, onCategory, onFr
         out.push(e);
       }
     };
-    push(plan.picksPool);
     push(plan.tonight);
+    push(plan.picksPool);
     push(plan.weekend);
     for (const c of plan.categories) push(c.events);
     push(plan.free);
@@ -69,9 +71,10 @@ export function V4EntdeckenShelves({ events, loading, onPreset, onCategory, onFr
   const byId = useMemo(() => new Map(hydrated.map((e) => [e.id, e])), [hydrated]);
   const h = (list: Event[]) => list.map((e) => byId.get(e.id) ?? e);
 
-  // Top-Picks: die ersten fünf Kandidaten, die ein Bild haben. Solange die
-  // Details fehlen, halten Platzhalter das Layout.
-  const picksPool = h(plan.picksPool);
+  // Die ersten fünf Kandidaten mit Bild, nur von heute. Erst wenn heute zu
+  // wenig los ist, kommt morgen dazu, und die Überschrift sagt es.
+  const onlyToday = plan.tonightCount >= PICKS;
+  const picksPool = h(onlyToday ? plan.tonight : plan.picksPool);
   const picks = picksPool.filter((e) => e.title != null && e.image_url).slice(0, PICKS);
   const picksPending = picksPool.some((e) => e.title == null) && picks.length < PICKS;
   const pickIds = new Set(picks.map((e) => e.id));
@@ -94,18 +97,9 @@ export function V4EntdeckenShelves({ events, loading, onPreset, onCategory, onFr
   if (events.length === 0) return null;
 
   return (
-    <div className="mb-10">
-      {/* Top-Picks */}
+    <div>
       {(picks.length > 0 || picksPending) && (
-        <section aria-label={t('picksAria')} className={PICKS_GRID_CLASS}>
-          {picks.map((e, i) => <PickTile key={e.id} ev={e} big={i === 0} />)}
-          {picksPending && Array.from({ length: PICKS - picks.length }).map((_, i) => (
-            <div
-              key={`s${i}`}
-              className={'rounded-2xl bg-[var(--v4-surface-elevated)] animate-pulse ' + (picks.length + i === 0 ? 'col-span-2 md:col-span-1 md:row-span-2' : '')}
-            />
-          ))}
-        </section>
+        <TodayPicks events={picks} pending={picksPending ? PICKS - picks.length : 0} onlyToday={onlyToday} />
       )}
 
       <Shelf
@@ -131,6 +125,7 @@ export function V4EntdeckenShelves({ events, loading, onPreset, onCategory, onFr
           <RegionTile key={b.id} href={`/${b.id}`} name={b.name} image={siteRegionImage(b.id)} count={regionCounts.get(b.id)} />
         ))}
       </Shelf>
+      <V4RegionRail />
 
       {plan.categories.map((c) => (
         <Shelf

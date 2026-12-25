@@ -33,6 +33,9 @@ export default function BildnachweisPage() {
           Die Vorschaubilder der Bundesländer und Regionen stammen aus Wikimedia
           Commons und wurden über Openverse bezogen. Alle stehen unter einer
           Creative-Commons-Lizenz — Urheber und Lizenz sind je Bild gelistet.
+          Die Motive im Kopf der Startseite sind bearbeitete Fassungen dieser
+          Fotos (Himmel entfernt, auf zwei Farben reduziert) und stehen unter
+          derselben Lizenz wie das jeweilige Original.
         </p>
         <ul className="space-y-3">
           {items.map((c) => (

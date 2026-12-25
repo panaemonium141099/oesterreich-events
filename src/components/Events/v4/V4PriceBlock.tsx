@@ -101,27 +101,13 @@ export function V4PriceBlock(props: V4PriceBlockProps) {
   if (items.length === 0) return null;
 
   return (
-    <div className="mt-3 rounded-[10px] px-3.5 py-2.5 border border-[var(--v4-hairline-2)] bg-[var(--v4-surface)]">
-      <div className="text-[11px] uppercase tracking-[0.16em] font-semibold text-[var(--v4-ink-50)] mb-1.5">
-        {t('priceHeading')}
-      </div>
-      <div className="flex flex-col gap-1">
-        {items.map((item, i) => (
-          <div key={i} className="flex justify-between items-baseline gap-3">
-            {item.label && (
-              <span className="text-[12.5px] text-[var(--v4-ink-70)]">{item.label}</span>
-            )}
-            <span
-              className={
-                'text-[14px] font-bold tracking-[-0.015em] text-[var(--v4-ink)] ' +
-                (item.label ? '' : 'flex-1')
-              }
-            >
-              {item.value}
-            </span>
-          </div>
-        ))}
-      </div>
+    <div className="mt-2 flex flex-wrap items-baseline gap-x-6 gap-y-1.5">
+      {items.map((item, i) => (
+        <p key={i} className="m-0 flex flex-wrap items-baseline gap-x-2 text-[16px] text-[var(--v4-ink-70)]">
+          {item.label && <span>{item.label}</span>}
+          <span className="text-[20px] font-bold tracking-[-0.02em] text-[var(--v4-ink)]">{item.value}</span>
+        </p>
+      ))}
     </div>
   );
 }

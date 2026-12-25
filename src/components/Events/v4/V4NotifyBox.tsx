@@ -1,36 +1,31 @@
 'use client';
 
 /**
- * V4NotifyBox — „Nicht verpassen": Erinnerung zu diesem Event.
+ * V4NotifyBox: Erinnerung zu diesem Event, als Streifen unter dem Inhalt.
  *
- * Sitzt unter der jeweiligen Zustands-Box (Ticket / Frei / Abendkasse / …)
- * und deckt beide Nutzergruppen ab:
+ *   nicht eingeloggt: E-Mail eintragen, doppeltes Opt-in per
+ *     Bestätigungsmail (POST /api/event-reminder/subscribe), kein Konto
+ *     nötig. Die Zeitpunkte erscheinen, sobald jemand das Feld benutzt.
+ *   eingeloggt: merken, Erinnerungen laufen über die Profil-Einstellungen.
  *
- *   nicht eingeloggt → E-Mail eintragen, Zeitpunkte waehlen, doppeltes
- *     Opt-in per Bestaetigungsmail (POST /api/event-reminder/subscribe).
- *     Kein Konto noetig; genau das war bisher im V4AnonSaveDialog vergraben
- *     und damit nur zu finden, wenn man auf „Merken" geklickt hat.
- *   eingeloggt → der normale Weg: merken, Erinnerungen laufen ueber die
- *     Profil-Einstellungen. Hier steht dann der V4SaveButton statt eines
- *     zweiten, konkurrierenden E-Mail-Formulars.
- *
- * Die Zeitpunkte entsprechen den Fenstern, die der Cron send-reminders
- * kennt (Spalte event_email_reminders.windows): eine Woche vorher, zwei
- * Tage vorher, am Tag des Events.
+ * Die Zeitpunkte sind die Fenster des Crons send-reminders (Spalte
+ * event_email_reminders.windows).
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { hasFeature } from '@/lib/site/features';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { V4SaveButton } from './V4SaveButton';
 import { trackEvent } from '@/lib/analytics';
+import { BTN_OUTLINE, BTN_PRIMARY } from './action-styles';
 
 /** Muss mit ALLOWED_WINDOWS in /api/event-reminder/subscribe uebereinstimmen. */
 const WINDOWS = [
-  { key: '7d', label: 'Eine Woche vorher' },
-  { key: '2d', label: 'Zwei Tage vorher' },
-  { key: 'day', label: 'Am Tag des Events' },
+  { key: '7d', label: 'notify7d' },
+  { key: '2d', label: 'notify2d' },
+  { key: 'day', label: 'notifyDay' },
 ] as const;
 
 // Erinnerung per E-Mail ohne Konto: Säule newsletter (/api/event-reminder).
@@ -50,19 +45,18 @@ interface V4NotifyBoxProps {
 }
 
 export function V4NotifyBox({ eventId, startDate, endDate }: V4NotifyBoxProps) {
+  const t = useTranslations('EventDetail');
   const { user, loading: authLoading } = useAuth();
   const pathname = usePathname();
   const [email, setEmail] = useState('');
   const [picked, setPicked] = useState<string[]>(['2d', 'day']);
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Frueher stand hier `return null`. Das riss ein Loch in die Seite: der
-  // grosse "Event vorbei"-Hinweis der Detailseite greift erst 24 h NACH dem
-  // Ende (isPast in page.tsx), die Box verschwand aber schon beim Start.
-  // Dazwischen fehlte jede Erklaerung, waehrend daneben weiter
-  // "Tickets sichern" stand. Jetzt tritt ein Hinweis an ihre Stelle.
+  // Vorbei schon ab dem Ende des Termins; der große Hinweis der Seite kommt
+  // erst 24 Stunden später (isPast in page.tsx).
   const over = endDate ?? startDate;
   const isOver = !!over && new Date(over) < new Date();
 
@@ -73,7 +67,7 @@ export function V4NotifyBox({ eventId, startDate, endDate }: V4NotifyBoxProps) {
     e.preventDefault();
     if (busy) return;
     if (picked.length === 0) {
-      setError('Bitte waehle mindestens einen Zeitpunkt.');
+      setError(t('notifyPick'));
       return;
     }
     setBusy(true);
@@ -86,13 +80,13 @@ export function V4NotifyBox({ eventId, startDate, endDate }: V4NotifyBoxProps) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error ?? 'Eintragen fehlgeschlagen — bitte später erneut versuchen.');
+        setError(data.error ?? t('notifyError'));
         return;
       }
       trackEvent('event_reminder_subscribe', { id: eventId, windows: picked.join(',') });
-      setDone(data.message ?? 'Fast geschafft — bitte bestätige den Link in deinem Postfach.');
+      setDone(data.message ?? t('notifyDone'));
     } catch {
-      setError('Eintragen fehlgeschlagen — bitte später erneut versuchen.');
+      setError(t('notifyError'));
     } finally {
       setBusy(false);
     }
@@ -103,30 +97,11 @@ export function V4NotifyBox({ eventId, startDate, endDate }: V4NotifyBoxProps) {
   // Der Vorbei-Hinweis haengt nicht an der Session und wird davor gerendert.
   if (isOver) {
     return (
-      <div
-        data-v4-side-box="notify-past"
-        className="mt-4 rounded-[18px] overflow-hidden bg-[var(--v4-surface-elevated)]"
-        style={{ border: '1px solid var(--v4-hairline-2)' }}
-      >
-        <div className="h-[3px]" style={{ background: 'var(--v4-hairline-3)' }} />
-        <div className="p-[20px_22px_22px]">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[var(--v4-ink-50)]">
-            Termin vorbei
-          </p>
-          <p className="mt-2 text-[13px] text-[var(--v4-ink-70)] leading-snug">
-            Dieser Termin liegt in der Vergangenheit — eine Erinnerung ist dafür
-            nicht mehr möglich.
-          </p>
-          <a
-            href="#similar-events"
-            data-track="past_event_similar"
-            data-track-id={eventId}
-            className="press-haptic mt-3.5 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12.5px] font-semibold text-[var(--v4-ink)] border border-[var(--v4-hairline-3)] hover:bg-[var(--v4-surface)] transition-colors"
-          >
-            Ähnliche Events ansehen →
-          </a>
-        </div>
-      </div>
+      <Strip state="notify-past" title={t('pastTitle')} text={t('pastText')}>
+        <a href="#similar-events" data-track="past_event_similar" data-track-id={eventId} className={'inline-flex max-md:w-full ' + BTN_OUTLINE}>
+          {t('similarEvents')}
+        </a>
+      </Strip>
     );
   }
 
@@ -134,112 +109,80 @@ export function V4NotifyBox({ eventId, startDate, endDate }: V4NotifyBoxProps) {
   // Weder E-Mail-Erinnerung noch Konto: nichts anzubieten.
   if (!user && !CAN_REMIND && !HAS_ACCOUNT) return null;
 
+  if (user) {
+    // Der Cron send-reminders schickt für gemerkte Events zwei Erinnerungen,
+    // 7 Tage und 1 Tag vorher (notification_preferences).
+    return (
+      <Strip state="notify" title={t('notifyTitle')} text={t('notifyUser')}>
+        <V4SaveButton eventId={eventId} variant="outline"/>
+        <a href="/settings/notifications" className="text-[14px] text-[var(--v4-ink-70)] underline underline-offset-2 hover:text-white">{t('notifySettings')}</a>
+      </Strip>
+    );
+  }
+
+  if (!CAN_REMIND) {
+    return (
+      <Strip state="notify" title={t('notifyTitle')} text={t('notifyLoginText')}>
+        <a href={`/auth/login?redirect=${encodeURIComponent(pathname ?? '/')}`} data-track="notify_login" data-track-id={eventId} className={'inline-flex max-md:w-full ' + BTN_PRIMARY}>
+          {t('notifyLogin')}
+        </a>
+      </Strip>
+    );
+  }
+
+  if (done) return <Strip state="notify" title={t('notifyTitle')} text={done}/>;
+
   return (
-    <div
-      data-v4-side-box="notify"
-      className="mt-4 rounded-[18px] overflow-hidden bg-[var(--v4-surface-elevated)]"
-      style={{ border: '1px solid var(--v4-hairline-2)' }}
-    >
-      <div className="h-[3px]" style={{ background: 'var(--v4-accent, #c8553d)' }} />
-      <div className="p-[20px_22px_22px]">
-        <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[var(--v4-ink-50)]">
-          Nicht verpassen
-        </p>
-
-        {user ? (
+    <Strip state="notify" title={t('notifyTitle')} text={t('notifyText')}>
+      <form onSubmit={submit} className="w-full md:w-[470px]">
+        <div className="flex flex-col gap-2.5 md:flex-row md:gap-3">
+          <label htmlFor="notify-email" className="sr-only">{t('notifyEmail')}</label>
+          <input
+            id="notify-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onFocus={() => setTouched(true)}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder={t('anonEmailPlaceholder')}
+            /* 16px: alles darunter löst auf iOS den Auto-Zoom aus. */
+            className="h-[50px] min-w-0 shrink-0 md:flex-1 md:shrink rounded-[11px] border-0 bg-white px-4 text-[16px] text-[#0a0a0c] outline-none placeholder:text-[#5a5a60] focus-visible:ring-[3px] focus-visible:ring-[var(--v4-brand)]"
+          />
+          <button type="submit" disabled={busy} data-track="event_reminder_submit" data-track-id={eventId} className={'inline-flex disabled:opacity-60 ' + BTN_PRIMARY}>
+            {busy ? t('notifyBusy') : t('notifySubmit')}
+          </button>
+        </div>
+        {touched && (
           <>
-            {/* Konkret statt vage: der Cron send-reminders schickt fuer
-                gemerkte Events genau zwei Erinnerungen — 7 Tage und 1 Tag
-                vorher, gesteuert ueber notification_preferences
-                (reminder_7d / reminder_1d, beide standardmaessig an). */}
-            <p className="mt-2 text-[13px] text-[var(--v4-ink-70)] leading-snug">
-              Merk dir das Event — wir erinnern dich eine Woche und einen Tag vorher.
-            </p>
-            <div className="mt-3.5">
-              <V4SaveButton eventId={eventId} fillRow />
-            </div>
-            <a
-              href="/settings/notifications"
-              className="mt-3 inline-block text-[11px] text-[var(--v4-ink-50)] underline underline-offset-2 hover:text-[var(--v4-ink-70)]"
-            >
-              Erinnerungen anpassen
-            </a>
-          </>
-        ) : !CAN_REMIND ? (
-          <>
-            <p className="mt-2 text-[13px] text-[var(--v4-ink-70)] leading-snug">
-              Melde dich an und merk dir das Event. Wir erinnern dich eine Woche und einen Tag vorher.
-            </p>
-            <a
-              href={`/auth/login?redirect=${encodeURIComponent(pathname ?? '/')}`}
-              data-track="notify_login"
-              data-track-id={eventId}
-              className="press-haptic mt-3.5 block w-full rounded-full px-4 py-2.5 text-center text-[13px] font-semibold bg-[var(--v4-ink)] text-[#0a0a0c]"
-            >
-              Anmelden oder registrieren
-            </a>
-          </>
-        ) : done ? (
-          <p className="mt-2 text-[13px] text-[var(--v4-ink-70)] leading-snug">{done}</p>
-        ) : (
-          <form onSubmit={submit} className="mt-2">
-            <p className="text-[13px] text-[var(--v4-ink-70)] leading-snug">
-              Lass dich per E-Mail erinnern — ganz ohne Konto.
-            </p>
-
-            <fieldset className="mt-3.5">
-              <legend className="text-[12px] font-semibold text-[var(--v4-ink-70)] mb-2">
-                Wann sollen wir dich erinnern?
-              </legend>
-              <div className="flex flex-col gap-1.5">
+            <fieldset className="m-0 mt-3 border-0 p-0">
+              <legend className="sr-only">{t('notifyWhen')}</legend>
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {WINDOWS.map((w) => (
-                  <label key={w.key} className="flex items-center gap-2.5 text-[13px] text-[var(--v4-ink)] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={picked.includes(w.key)}
-                      onChange={() => toggle(w.key)}
-                      className="h-4 w-4 shrink-0 accent-[#c8553d]"
-                    />
-                    {w.label}
+                  <label key={w.key} className="flex cursor-pointer items-center gap-2 text-[14.5px] text-[var(--v4-ink)]">
+                    <input type="checkbox" checked={picked.includes(w.key)} onChange={() => toggle(w.key)} className="h-[18px] w-[18px] shrink-0 accent-[#c8553d]"/>
+                    {t(w.label)}
                   </label>
                 ))}
               </div>
             </fieldset>
-
-            <label htmlFor="notify-email" className="sr-only">E-Mail-Adresse</label>
-            <input
-              id="notify-email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="deine@email.at"
-              /* 16px: alles darunter loest auf iOS den Auto-Zoom aus. */
-              className="mt-3.5 w-full rounded-full px-4 py-2.5 text-[16px] bg-[var(--v4-surface)] text-[var(--v4-ink)] border border-[var(--v4-hairline-3)] outline-none focus:border-[#c8553d]"
-            />
-
-            {error && (
-              <p role="alert" className="mt-2 text-[12px] text-[#e0705a]">{error}</p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy}
-              data-track="event_reminder_submit"
-              data-track-id={eventId}
-              className="press-haptic mt-3 w-full rounded-full px-4 py-2.5 text-[13px] font-semibold bg-[var(--v4-ink)] text-[#0a0a0c] disabled:opacity-60"
-            >
-              {busy ? 'Wird eingetragen …' : 'Erinnere mich'}
-            </button>
-
-            <p className="mt-2.5 text-[11px] text-[var(--v4-ink-50)] leading-snug">
-              Du bekommst eine Bestätigungsmail. Abmelden geht jederzeit über den Link
-              in jeder Erinnerung.
-            </p>
-          </form>
+            <p className="m-0 mt-2.5 text-[13px] leading-snug text-[var(--v4-ink-50)]">{t('notifySmall')}</p>
+          </>
         )}
+        {error && <p role="alert" className="m-0 mt-2 text-[14px] text-[var(--v4-brand-soft)]">{error}</p>}
+      </form>
+    </Strip>
+  );
+}
+
+function Strip({ state, title, text, children }: { state: string; title: string; text: string; children?: ReactNode }) {
+  return (
+    <div data-v4-side-box={state} className="mt-10 grid gap-4 border-y border-[var(--v4-hairline-2)] py-[26px] md:mt-[60px] md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-8">
+      <div>
+        <h2 className="m-0 text-[22px] font-bold leading-[1.15] tracking-[-0.03em] text-[var(--v4-ink)]">{title}</h2>
+        <p className="m-0 mt-1 text-[16px] leading-[1.5] text-[var(--v4-ink-70)]">{text}</p>
       </div>
+      {children && <div className="flex flex-wrap items-center gap-x-4 gap-y-3">{children}</div>}
     </div>
   );
 }

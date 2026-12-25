@@ -1,19 +1,14 @@
+'use client';
+
 /**
- * V4EventDetailContent — the main content column of the event detail.
- *
- * Phase 3 keeps the structure minimal and forward-compatible:
- *   • Description block (h3 "Worum geht's?" + paragraph)
- *   • Tag chips (neutral hairline pills)
- *   • #similar-events anchor + section header (caller renders the actual
- *     similar-event grid; we just provide the landing target for the
- *     soldout box scroll-CTA)
- *
- * Lineup grid + venue map snippet are explicit follow-ups (Phase 3.1)
- * since they need their own data wiring and would balloon this file.
+ * Inhalt der Event-Seite: „Worum geht's?" links, „Wo?" rechts mit kleinem
+ * Kartenausschnitt, darunter Erinnerung, Anzeige und ähnliche Events. Lange
+ * Texte sind gekürzt, stehen aber ganz im HTML.
  */
 
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { EventLocationMap } from './EventLocationMap';
 import { sourceLabelOf, type ListedSource } from '@/lib/events/also-listed-sources';
 
 interface V4EventDetailContentProps {
@@ -33,6 +28,13 @@ interface V4EventDetailContentProps {
   /** Veranstalter laut Zeile. Wird nur gezeigt, wenn er nicht ohnehin schon
    *  als Quelle unter dem Text steht — sonst stünde derselbe Name zweimal. */
   organizer?: string | null;
+  /** Position für den Kartenausschnitt, nur wenn sie belegt ist. */
+  position?: { lat: number; lng: number } | null;
+  mapsUrl?: string;
+  /** Position vorhanden, aber nur ungefähr: Hinweis statt Karte. */
+  locationApprox?: boolean;
+  /** Erinnerungsstreifen unter den beiden Spalten. */
+  reminder?: ReactNode;
   hasSimilar?: boolean;
   similarChildren?: ReactNode;
   /** Scraper provider name (e.g. "burgenland.info") — required by law as
@@ -96,10 +98,12 @@ function withLinks(text: string): ReactNode[] {
 }
 
 export function V4EventDetailContent({
-  description, category, tags, locationName, address, organizer,
+  description, category, tags, locationName, address, organizer, position, mapsUrl, locationApprox, reminder,
   hasSimilar, similarChildren, sourceName, sourceUrl, alsoListedSources, belowContent,
 }: V4EventDetailContentProps) {
   const t = useTranslations('EventDetail');
+  const [open, setOpen] = useState(false);
+  const isLong = !!description && (description.length > 420 || description.split('\n').length > 8);
   // Kategorie zuerst, danach die Tags — ohne Dublette, falls die Kategorie
   // zufällig auch als Tag gepflegt ist.
   const chips = [...new Set([category, ...(tags ?? [])].filter((c): c is string => Boolean(c)))];
@@ -118,93 +122,85 @@ export function V4EventDetailContent({
   const alsoListed = alsoListedSources ?? [];
   const showSource = Boolean(sourceLabel) || alsoListed.length > 0;
 
+  const heading = 'm-0 text-[25px] font-bold leading-[1.1] tracking-[-0.03em] text-[var(--v4-ink)] md:text-[28px]';
+  const small = 'm-0 text-[14px] leading-[1.5] text-[var(--v4-ink-50)]';
+  const hasAbout = Boolean(description) || chips.length > 0 || showSource;
+
   return (
-    <div className="max-w-[700px]">
-      {description && (
-        <section className="mt-7">
-          <h3 className="m-0 mb-3 text-[16px] font-bold tracking-[-0.02em] text-[var(--v4-ink)]">
-            {t('aboutHeading')}
-          </h3>
-          {/* whitespace-pre-line: Beschreibungen tragen ihre Absätze als
-              echte Zeilenumbrüche. HTML wirft die sonst weg und macht aus
-              einem gegliederten Text (Line-up, Uhrzeiten, Preise) eine
-              Textwand — genau so erschien am 2026-09-07 ein freigegebenes
-              Inserat, obwohl die Umbrüche in der DB standen.
-              `pre-line` (nicht `pre-wrap`) ist richtig: Umbrüche bleiben,
-              Leerzeichen-Ketten aus der Extraktion werden weiter
-              zusammengefasst. Gemessen: 13.669 künftige Events tragen
-              Umbrüche, davon nur 27 mit drei oder mehr am Stück — es
-              entstehen also keine klaffenden Lücken.
-              EventDetailV2 macht das seit jeher so; hier fehlte es. */}
-          <p
-            className="m-0 max-w-[640px] whitespace-pre-line text-[14.5px] leading-[1.6] text-[var(--v4-ink-70)]"
-            style={{ textWrap: 'pretty' }}
-          >
-            {withLinks(description)}
-          </p>
-        </section>
-      )}
+    <div>
+      <div className={'mt-10 grid gap-10 md:mt-[60px] ' + (hasAbout && showVenue ? 'md:grid-cols-[1.15fr_1fr] md:gap-16' : '')}>
+        {hasAbout && (
+          <section className="min-w-0 max-w-[700px]">
+            {description && (
+              <>
+                <h2 className={heading}>{t('aboutHeading')}</h2>
+                {/* whitespace-pre-line: Beschreibungen tragen ihre Absätze als
+                    Zeilenumbrüche, Leerzeichen-Ketten werden zusammengefasst. */}
+                <p className={'m-0 mt-3.5 whitespace-pre-line text-[17px] leading-[1.6] text-[#d6d6da] [overflow-wrap:break-word] ' + (isLong && !open ? 'line-clamp-[8]' : '')} style={{ textWrap: 'pretty' }}>
+                  {withLinks(description)}
+                </p>
+                {isLong && (
+                  <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="press-haptic mt-2 py-1 text-[16px] font-semibold text-[var(--v4-brand-soft)] hover:text-white">
+                    {open ? t('readLess') : t('readMore')}
+                  </button>
+                )}
+              </>
+            )}
 
-      {showVenue && (
-        <section className="mt-7">
-          <h3 className="m-0 mb-3 text-[16px] font-bold tracking-[-0.02em] text-[var(--v4-ink)]">
-            {t('venueHeading')}
-          </h3>
-          <p className="m-0 text-[14.5px] leading-[1.6] text-[var(--v4-ink-70)]">
-            {venueLine && <span className="text-[var(--v4-ink)] font-medium">{venueLine}</span>}
-            {venueLine && addressLine && <br />}
-            {addressLine}
-          </p>
-          {organizerLine && (
-            <p className="m-0 mt-2 text-[13px] text-[var(--v4-ink-50)]">
-              {t('organizerLabel')} <span className="text-[var(--v4-ink-70)]">{organizerLine}</span>
-            </p>
-          )}
-        </section>
-      )}
+            {chips.length > 0 && (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {chips.map((chip) => (
+                  <span key={chip} className="rounded-[8px] bg-[var(--v4-surface-elevated)] px-2.5 py-1 text-[13.5px] text-[var(--v4-ink-70)]">{chip}</span>
+                ))}
+              </div>
+            )}
 
-      {chips.length > 0 && (
-        <section className="mt-7 flex flex-wrap gap-2">
-          {chips.map(t => (
-            <span
-              key={t}
-              className="inline-flex items-center px-2.5 py-1 rounded-full border border-[var(--v4-hairline-2)] text-[11.5px] font-medium text-[var(--v4-ink-70)]"
-            >
-              {t}
-            </span>
-          ))}
-        </section>
-      )}
+            {showSource && (
+              <div className="mt-[22px] grid gap-1">
+                {sourceLabel && (
+                  <p className={small}>
+                    {t('sourceLabel')}{' '}
+                    <SourceLink label={sourceLabel} url={sourceUrl ?? null} />
+                  </p>
+                )}
+                {alsoListed.length > 0 && (
+                  <p className={small}>
+                    {t('alsoListedLabel')}{' '}
+                    {alsoListed.map((s, n) => (
+                      <span key={s.label}>
+                        {n > 0 && ', '}
+                        <SourceLink label={s.label} url={s.url} />
+                      </span>
+                    ))}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+        )}
 
-      {showSource && (
-        <section className="mt-8 pt-5 border-t border-[var(--v4-hairline-1)]">
-          {sourceLabel && (
-            <p className="m-0 text-[12px] text-[var(--v4-ink-50)] leading-[1.5]">
-              {t('sourceLabel')}{' '}
-              <SourceLink label={sourceLabel} url={sourceUrl ?? null} />
+        {showVenue && (
+          <section className="min-w-0">
+            <h2 className={heading}>{t('venueHeading')}</h2>
+            <p className="m-0 mt-3.5 text-[17px] leading-[1.6] text-[#d6d6da]">
+              {venueLine && <b className="font-semibold text-[var(--v4-ink)]">{venueLine}</b>}
+              {venueLine && addressLine && <br />}
+              {addressLine}
             </p>
-          )}
-          {alsoListed.length > 0 && (
-            <p className={`m-0 text-[12px] text-[var(--v4-ink-50)] leading-[1.5]${sourceLabel ? ' mt-1' : ''}`}>
-              {t('alsoListedLabel')}{' '}
-              {alsoListed.map((s, i) => (
-                <span key={s.label}>
-                  {i > 0 && ', '}
-                  <SourceLink label={s.label} url={s.url} />
-                </span>
-              ))}
-            </p>
-          )}
-        </section>
-      )}
+            {organizerLine && <p className={small + ' mt-1.5'}>{t('organizerLabel')} <span className="text-[var(--v4-ink-70)]">{organizerLine}</span></p>}
+            {locationApprox && <p className={small + ' mt-2'}>{t('locationApprox')}. {t('locationApproxHint')}</p>}
+            {position && <EventLocationMap lat={position.lat} lng={position.lng} mapsUrl={mapsUrl}/>}
+          </section>
+        )}
+      </div>
+
+      {reminder}
 
       {belowContent}
 
       {hasSimilar && (
         <section id="similar-events" className="mt-10">
-          <h3 className="m-0 mb-4 text-[16px] font-bold tracking-[-0.02em] text-[var(--v4-ink)]">
-            {t('similarEvents')}
-          </h3>
+          <h2 className={heading + ' mb-4'}>{t('similarEvents')}</h2>
           {similarChildren}
         </section>
       )}

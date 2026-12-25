@@ -1,25 +1,14 @@
 'use client';
 
 /**
- * MapTopBar — Variante A · Airbnb-clean header for the /map surface.
- *
- * Replaces the dark Header + 8-chip FilterBar. One row:
- *   [logo] · [search-pill: search · region · date hint] · [filter-button (badge)] · [bell] · [avatar]
- *
- * The search pill is the canonical entry point for autocomplete + Gemeinde
- * lookup (delegated to the parent via `onSearchSubmit` / `onGemeindeSelect`).
- * The filter button opens the FilterDrawer for everything else (Kategorie,
- * Region, Distanz, Enrichment …).
- *
- * Note: this is a deliberate light-mode rebrand of the discovery surface.
- * Other pages keep the existing dark Header. evening-mode is suppressed
- * here on purpose — Variante A is light by design.
+ * Suchfeld der Karte: Ort oder Event, mit Vorschlägen. Orte und Regionen
+ * werden zum Bereich (Umrandung), alles andere sucht als Text. Die Filter
+ * stehen darunter in MapFilterChips.
  */
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { createPortal } from 'react-dom';
-import { T, countActiveFilters } from './tokens';
-import { defaultDateTo } from './datePresets';
+import { T } from './tokens';
 import type { EventFilters } from '@/types/events';
 import type { Bundesland } from '@/lib/bundeslaender';
 import { resolveSearchIntent } from '@/lib/search-intent';
@@ -45,7 +34,6 @@ interface MapTopBarProps {
   filters: EventFilters;
   onFiltersChange: (f: EventFilters) => void;
   bundesland: Bundesland;
-  onOpenFilter: () => void;
   onGemeindeSelect?: (g: { name: string; bundeslandId: string; lat: number; lng: number; postalCode?: string }) => void;
   /** Apply a structured filter intent — Enter without a suggestion click
    *  routes through here when the typed text matches a Bundesland/Bezirk
@@ -58,16 +46,12 @@ interface MapTopBarProps {
    *  and sets filters.search. Without this, a previous Wien-scope would
    *  silently narrow the new "kirtag" query to Wien-only kirtage. */
   onKeywordSearch?: (q: string) => void;
-  /** Slot for the centered ViewToggle (Karte | Liste) — rendered by parent
-   *  so we can position it absolutely inside the map area below the bar. */
-  rightSlot?: React.ReactNode;
 }
 
 export function MapTopBar({
   filters,
   onFiltersChange,
   bundesland,
-  onOpenFilter,
   onGemeindeSelect,
   onBundeslandFilter,
   onDistrictFilter,
@@ -189,7 +173,8 @@ export function MapTopBar({
 
   const handleSelectGemeinde = (g: Gemeinde) => {
     closeSuggestions();
-    setSearchValue(g.n); // visual indicator only — actual filter is geo
+    setSearchValue(''); // der Ort steht danach als Filter unter dem Feld
+    inputRef.current?.blur(); // Tastatur am Handy zu
     // Note: we DO NOT set filters.search here. The parent's
     // onGemeindeSelect computes a bbox around (lat,lng) and applies it
     // as the geo filter. ILIKE-substring on a city name would silently
@@ -242,7 +227,7 @@ export function MapTopBar({
         break;
       case 'gemeinde':
         if (onGemeindeSelect) {
-          setSearchValue(intent.name);
+          setSearchValue('');
           onGemeindeSelect({
             name: intent.name,
             bundeslandId: intent.bundeslandId,
@@ -309,159 +294,56 @@ export function MapTopBar({
     return () => document.removeEventListener('mousedown', onDoc);
   }, []);
 
-  const dDefault = defaultDateTo();
-  const activeCount = countActiveFilters(filters, dDefault);
-
-  // Search-pill placeholder: shows current Bundesland scope as a hint.
-  const placeholder =
-    bundesland.id === 'all' ? t('searchPlaceholderAll') : t('searchPlaceholder', { region: bundesland.name });
-
   return (
-    <header
-      style={{ background: 'transparent' }}
-      className="z-50 sticky top-0 pointer-events-none"
-    >
-      <div className="flex items-center gap-3 lg:gap-4 px-4 lg:px-6 py-3 pointer-events-auto">
-        {/* Search pill — logo + profile already in the global V4TopNav */}
-        <div ref={inputWrapRef} className="flex-1 min-w-0 relative max-w-[760px] mx-auto">
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 9,
-              padding: '11px 14px',
-              background: '#fff',
-              borderRadius: 9999,
-              border: `1px solid ${T.border}`,
-              boxShadow: T.shadow,
-              minWidth: 0,
-              transition: 'border-color 0.15s, box-shadow 0.15s',
-              ...(searchFocused ? { borderColor: T.ink, boxShadow: T.shadowL } : {}),
-            }}
-          >
-            <SearchIcon size={16} color={T.ink60} />
-            <input
-              ref={inputRef}
-              type="text"
-              value={searchValue}
-              placeholder={placeholder}
-              autoComplete="off"
-              onFocus={() => {
-                setSearchFocused(true);
-                loadGemeinden();
-                if (searchValue.length >= 2) setShowSuggestions(true);
-              }}
-              onChange={(e) => {
-                isUserTypingRef.current = true;
-                setSearchValue(e.target.value);
-                setShowSuggestions(e.target.value.trim().length >= 2);
-              }}
-              onKeyDown={handleKey}
-              // text-[16px] unter md: iOS zoomt bei Input-Fokus < 16px
-              // automatisch rein und die Seite „springt" (Mobile-Audit
-              // 2026-07-15). Desktop behält die kompakten 14px.
-              className="text-[16px] md:text-[14px]"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                border: 'none',
-                outline: 'none',
-                background: 'transparent',
-                fontWeight: 500,
-                color: T.ink,
-                fontFamily: 'inherit',
-                letterSpacing: '-0.005em',
-              }}
-            />
-            {searchValue && (
-              <button
-                onClick={() => {
-                  setSearchValue('');
-                  // Clear free-text search AND any geo-radius set by a
-                  // previous gemeinde-suggestion click — both are
-                  // "location-scope" filters that should reset together.
-                  onFiltersChange({ ...filters, search: undefined, bbox: undefined });
-                  inputRef.current?.focus();
-                }}
-                aria-label={t('clearSearch')}
-                className="press-haptic"
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: '50%',
-                  background: T.panel,
-                  border: 'none',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <CloseIcon size={11} color={T.ink70} />
-              </button>
-            )}
-          </div>
-
-          {showSuggestions && totalSuggestions > 0 && typeof document !== 'undefined' && (
-            <SuggestionsDropdown
-              eventSuggestions={eventSuggestions}
-              gemeindeSuggestions={suggestions}
-              selectedIndex={selectedIndex}
-              onSelectEvent={handleSelectEvent}
-              onSelectGemeinde={handleSelectGemeinde}
-              onHover={setSelectedIndex}
-              anchor={inputWrapRef}
-            />
-          )}
-        </div>
-
-        {/* Filter button with active-count badge */}
+    <div ref={inputWrapRef} className="flex h-[52px] items-center gap-2.5 rounded-[11px] bg-white pl-4 pr-2 text-[#0a0a0c] max-md:shadow-[0_2px_10px_rgba(0,0,0,0.25)] focus-within:ring-[3px] focus-within:ring-[var(--v4-brand)]">
+      <SearchIcon size={18} color="#5a5a60" />
+      <input
+        ref={inputRef}
+        type="text"
+        value={searchValue}
+        placeholder={t('searchHint')}
+        aria-label={t('searchHint')}
+        autoComplete="off"
+        onFocus={() => {
+          setSearchFocused(true);
+          loadGemeinden();
+          if (searchValue.length >= 2) setShowSuggestions(true);
+        }}
+        onChange={(e) => {
+          isUserTypingRef.current = true;
+          setSearchValue(e.target.value);
+          setShowSuggestions(e.target.value.trim().length >= 2);
+        }}
+        onKeyDown={handleKey}
+        // 16px: iOS zoomt bei kleinerer Schrift beim Fokus hinein.
+        className="h-full min-w-0 flex-1 border-0 bg-transparent text-[16px] text-[#0a0a0c] outline-none placeholder:text-[#5a5a60]"
+      />
+      {searchValue && (
         <button
-          onClick={onOpenFilter}
-          aria-label={activeCount ? t('openFilterActive', { count: activeCount }) : t('openFilter')}
-          className="press-haptic shrink-0"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 7,
-            padding: '11px 14px',
-            background: '#fff',
-            border: `1px solid ${T.border}`,
-            borderRadius: 9999,
-            cursor: 'pointer',
-            fontSize: 13,
-            fontWeight: 600,
-            color: T.ink,
-            boxShadow: T.shadow,
-            fontFamily: 'inherit',
-            letterSpacing: '-0.005em',
-            minHeight: 44,
+          type="button"
+          onClick={() => {
+            setSearchValue('');
+            onFiltersChange({ ...filters, search: undefined });
+            inputRef.current?.focus();
           }}
+          aria-label={t('clearSearch')}
+          className="press-haptic flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] hover:bg-black/5"
         >
-          <SlidersIcon size={14} color={T.ink} />
-          <span className="hidden sm:inline">{t('filter')}</span>
-          {activeCount > 0 && (
-            <span
-              style={{
-                fontSize: 10,
-                fontWeight: 700,
-                background: T.ink,
-                color: '#fff',
-                padding: '1px 6px',
-                borderRadius: 9999,
-                minWidth: 18,
-                textAlign: 'center',
-                lineHeight: 1.4,
-              }}
-            >
-              {activeCount}
-            </span>
-          )}
+          <CloseIcon size={15} color="#0a0a0c" />
         </button>
-
-      </div>
-    </header>
+      )}
+      {showSuggestions && totalSuggestions > 0 && typeof document !== 'undefined' && (
+        <SuggestionsDropdown
+          eventSuggestions={eventSuggestions}
+          gemeindeSuggestions={suggestions}
+          selectedIndex={selectedIndex}
+          onSelectEvent={handleSelectEvent}
+          onSelectGemeinde={handleSelectGemeinde}
+          onHover={setSelectedIndex}
+          anchor={inputWrapRef}
+        />
+      )}
+    </div>
   );
 }
 
@@ -514,7 +396,7 @@ function SuggestionsDropdown({
         width: pos.width,
         background: '#fff',
         border: `1px solid ${T.border}`,
-        borderRadius: 14,
+        borderRadius: 11,
         boxShadow: T.shadowL,
         overflow: 'hidden',
         zIndex: 9999,
@@ -524,13 +406,10 @@ function SuggestionsDropdown({
         <>
           <div
             style={{
-              padding: '8px 14px',
-              fontSize: 10,
+              padding: '12px 16px 4px',
+              fontSize: 14,
               fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.16em',
-              color: T.ink50,
-              background: T.panel,
+              color: T.ink,
             }}
           >
             {t('suggestEvents')}
@@ -545,23 +424,19 @@ function SuggestionsDropdown({
                 display: 'flex',
                 alignItems: 'center',
                 gap: 10,
-                padding: '10px 14px',
+                padding: '11px 16px',
                 background: i === selectedIndex ? T.panel : '#fff',
                 border: 'none',
                 cursor: 'pointer',
                 textAlign: 'left',
-                borderBottom:
-                  i === eventSuggestions.length - 1 && gemeindeSuggestions.length === 0
-                    ? 'none'
-                    : `1px solid ${T.border}`,
-              }}
+                              }}
             >
               <SearchIcon size={14} color={T.ink40} />
-              <span style={{ flex: 1, fontSize: 13, color: T.ink, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span style={{ flex: 1, fontSize: 15.5, color: T.ink, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {ev.title}
               </span>
               {ev.category && (
-                <span style={{ fontSize: 10, color: T.ink50, fontWeight: 600 }}>{ev.category}</span>
+                <span style={{ fontSize: 13.5, color: '#5a5a60' }}>{ev.category}</span>
               )}
             </button>
           ))}
@@ -572,13 +447,10 @@ function SuggestionsDropdown({
         <>
           <div
             style={{
-              padding: '8px 14px',
-              fontSize: 10,
+              padding: '12px 16px 4px',
+              fontSize: 14,
               fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.16em',
-              color: T.ink50,
-              background: T.panel,
+              color: T.ink,
             }}
           >
             {t('suggestPlaces')}
@@ -595,18 +467,17 @@ function SuggestionsDropdown({
                   display: 'flex',
                   alignItems: 'center',
                   gap: 10,
-                  padding: '10px 14px',
+                  padding: '11px 16px',
                   background: flat === selectedIndex ? T.panel : '#fff',
                   border: 'none',
                   cursor: 'pointer',
                   textAlign: 'left',
-                  borderBottom: i === gemeindeSuggestions.length - 1 ? 'none' : `1px solid ${T.border}`,
                 }}
               >
                 <PinIcon size={14} color={T.ink40} />
-                <span style={{ fontSize: 13, color: T.ink, fontWeight: 500 }}>{g.n}</span>
-                <span style={{ fontSize: 11, color: T.ink50, fontWeight: 500 }}>{g.b}</span>
-                <span style={{ marginLeft: 'auto', fontSize: 11, color: T.ink40 }}>{g.p}</span>
+                <span style={{ fontSize: 15.5, color: T.ink, fontWeight: 500 }}>{g.n}</span>
+                <span style={{ fontSize: 13.5, color: '#5a5a60' }}>{g.b}</span>
+                <span style={{ marginLeft: 'auto', fontSize: 13.5, color: '#5a5a60' }}>{g.p}</span>
               </button>
             );
           })}
@@ -632,21 +503,6 @@ function CloseIcon({ size, color }: { size: number; color: string }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       <line x1="18" y1="6" x2="6" y2="18" />
       <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  );
-}
-function SlidersIcon({ size, color }: { size: number; color: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-      <line x1="4" y1="21" x2="4" y2="14" />
-      <line x1="4" y1="10" x2="4" y2="3" />
-      <line x1="12" y1="21" x2="12" y2="12" />
-      <line x1="12" y1="8" x2="12" y2="3" />
-      <line x1="20" y1="21" x2="20" y2="16" />
-      <line x1="20" y1="12" x2="20" y2="3" />
-      <line x1="1" y1="14" x2="7" y2="14" />
-      <line x1="9" y1="8" x2="15" y2="8" />
-      <line x1="17" y1="16" x2="23" y2="16" />
     </svg>
   );
 }

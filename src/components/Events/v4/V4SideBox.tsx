@@ -27,10 +27,6 @@ interface V4SideBoxProps {
   priceAtDoor?: string;
   artistName?: string;
   mapsUrl?: string;
-  /** True when coords exist but are too approximate to route to (town-center
-   *  fallback etc.). Side-boxes show an "Ortsangabe ungefähr" pill instead
-   *  of the Route link. mapsUrl will be undefined in this case. */
-  locationApprox?: boolean;
   onPlanClick?: () => void;
   /** Raw `event.price_text` + numeric range from the row — used by the
    *  planning-state side-boxes (Free, Unknown) to render a labelled
@@ -46,7 +42,7 @@ interface V4SideBoxProps {
 }
 
 export function V4SideBox(props: V4SideBoxProps) {
-  const { eventId, state, provider, priceFrom, ticketUrl, priceAtDoor, artistName, mapsUrl, locationApprox, onPlanClick,
+  const { eventId, state, provider, priceFrom, ticketUrl, priceAtDoor, artistName, mapsUrl, onPlanClick,
     priceText, priceMin, priceMax, priceTier, bookedOut } = props;
 
   // Variants of TicketBox.
@@ -57,7 +53,7 @@ export function V4SideBox(props: V4SideBoxProps) {
     // bekannt"), obwohl der Link vorhanden war. Den Preis schluesselt die
     // TicketBox jetzt selbst aus priceText/priceMin/priceMax auf.
     if (!provider || !ticketUrl) {
-      return <V4UnknownBox eventId={eventId} mapsUrl={mapsUrl} locationApprox={locationApprox} onPlanClick={onPlanClick} priceText={priceText} priceMin={priceMin} priceMax={priceMax} priceTier={priceTier}/>;
+      return <V4UnknownBox eventId={eventId} mapsUrl={mapsUrl} onPlanClick={onPlanClick} priceText={priceText} priceMin={priceMin} priceMax={priceMax} priceTier={priceTier}/>;
     }
     return (
       <V4TicketBox
@@ -75,9 +71,9 @@ export function V4SideBox(props: V4SideBoxProps) {
     );
   }
 
-  if (state === 'free')     return <V4FreeBox eventId={eventId} onPlanClick={onPlanClick} mapsUrl={mapsUrl} locationApprox={locationApprox} priceText={priceText} priceMin={priceMin} priceMax={priceMax}/>;
-  if (state === 'doorsale') return <V4DoorsaleBox eventId={eventId} priceAtDoor={priceAtDoor} mapsUrl={mapsUrl} locationApprox={locationApprox} onPlanClick={onPlanClick}/>;
+  if (state === 'free')     return <V4FreeBox eventId={eventId} onPlanClick={onPlanClick} mapsUrl={mapsUrl} priceText={priceText} priceMin={priceMin} priceMax={priceMax}/>;
+  if (state === 'doorsale') return <V4DoorsaleBox eventId={eventId} priceAtDoor={priceAtDoor} mapsUrl={mapsUrl} onPlanClick={onPlanClick}/>;
   if (state === 'inplan')   return <V4InPlanBox onPlanClick={onPlanClick}/>;
   if (state === 'soldout')  return <V4SoldoutBox bookedOut={bookedOut}/>;
-  return <V4UnknownBox eventId={eventId} mapsUrl={mapsUrl} locationApprox={locationApprox} onPlanClick={onPlanClick} priceText={priceText} priceMin={priceMin} priceMax={priceMax} priceTier={priceTier}/>;
+  return <V4UnknownBox eventId={eventId} mapsUrl={mapsUrl} onPlanClick={onPlanClick} priceText={priceText} priceMin={priceMin} priceMax={priceMax} priceTier={priceTier}/>;
 }

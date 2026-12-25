@@ -11,11 +11,9 @@
  * Karte/Liste is instant — no refetch, just a reflow.
  */
 import { useMemo, useState, useEffect, useRef } from 'react';
-import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
-import { Link } from '@/i18n/navigation';
 import type { Event } from '@/types/events';
-import { categoryLabel } from '@/lib/i18n/category-labels';
+import { CardTextSkeleton, ShelfCard } from '@/components/Discover/v4/shelf-ui';
 
 /**
  * v4 dark-theme tokens — used since Phase 4.2 (after EventListView wandered
@@ -30,21 +28,14 @@ const T = {
   ink: 'var(--v4-ink)',
   ink70: 'var(--v4-ink-70)',
   ink60: 'var(--v4-ink-50)',
-  ink50: 'var(--v4-ink-30)',
+  ink50: 'var(--v4-ink-50)',
   shadow: 'none',
 } as const;
-import { formatTime } from '@/lib/utils/date';
 import { distanceKm } from '@/lib/geolocation';
 import { locationOutputs } from '@/lib/location/gating';
-import { districtDisplayName } from '@/lib/districtsAT';
-import { bundeslandDisplayName } from '@/lib/i18n/bundesland-names';
-import { buildEventUrlV2 } from '@/lib/utils/slugify';
 import { useDetailHydration } from '@/lib/v4/use-detail-hydration';
-import { decodeEntities } from '@/lib/utils/decode-entities';
 import { EVENT_TZ, addViennaDays, toViennaDate, viennaDayStart, viennaToday, viennaWeekday } from '@/lib/utils/event-time';
 
-import { gradientFor } from '@/components/Discover/v4/category-gradient';
-import { priceBadge } from '@/lib/v4/price-badge';
 import { DE_LOCALE } from '@/lib/site/intl';
 
 export type ListSortMode = 'date' | 'distance' | 'score';
@@ -198,17 +189,17 @@ export function EventListView({
             alignItems: 'flex-end',
             justifyContent: 'space-between',
             gap: 16,
-            paddingBottom: 16,
-            borderBottom: `1px solid ${T.border}`,
+            paddingBottom: 4,
             flexWrap: 'wrap',
           }}
         >
           <div>
             <h2
               style={{
-                fontSize: 18,
+                fontSize: 28,
                 fontWeight: 700,
-                letterSpacing: '-0.02em',
+                lineHeight: 1.1,
+                letterSpacing: '-0.03em',
                 color: T.ink,
                 margin: 0,
               }}
@@ -232,15 +223,17 @@ export function EventListView({
               return (
                 <button
                   key={o.k}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => setSort(o.k)}
                   className="press-haptic"
                   style={{
-                    padding: '7px 14px',
-                    borderRadius: 9999,
-                    background: active ? 'var(--v4-ink)' : 'transparent',
-                    color: active ? '#0a0a0c' : 'var(--v4-ink-70)',
-                    border: active ? '1px solid transparent' : `1px solid ${T.border}`,
-                    fontSize: 12.5,
+                    padding: '8px 10px',
+                    borderRadius: 9,
+                    background: 'transparent',
+                    color: active ? 'var(--v4-ink)' : 'var(--v4-ink-50)',
+                    border: 'none',
+                    fontSize: 15,
                     fontWeight: 600,
                     cursor: 'pointer',
                     fontFamily: 'inherit',
@@ -276,13 +269,13 @@ export function EventListView({
         <div style={{ paddingTop: 22 }}>
           {/* Anzeige — geboostete Events, ganz oben gepinnt + klar gekennzeichnet */}
           {ads.length > 0 && (
-            <section style={{ marginBottom: 28 }}>
+            <section style={{ marginBottom: 44 }}>
               <header style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 12 }}>
-                <h2 style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.02em', color: T.ink, margin: 0 }}>
+                <h2 style={{ fontSize: 21, fontWeight: 700, letterSpacing: '-0.02em', color: T.ink, margin: 0 }}>
                   {t('adSection')}
                 </h2>
-                <span style={{ fontSize: 12.5, color: T.ink60, fontWeight: 500 }}>· {t('adSectionSub')}</span>
-                <span style={{ marginLeft: 'auto', fontSize: 12, color: T.ink50 }}>
+                <span style={{ fontSize: 15, color: T.ink60, fontWeight: 400 }}>{t('adSectionSub')}</span>
+                <span style={{ marginLeft: 'auto', fontSize: 14, color: T.ink60 }}>
                   {t(ads.length === 1 ? 'nEventsOne' : 'nEventsMany', { count: ads.length })}
                 </span>
               </header>
@@ -295,7 +288,7 @@ export function EventListView({
           )}
 
           {grouped.map((g) => (
-            <section key={g.id} style={{ marginBottom: 28 }}>
+            <section key={g.id} style={{ marginBottom: 44 }}>
               <header
                 style={{
                   display: 'flex',
@@ -306,7 +299,7 @@ export function EventListView({
               >
                 <h2
                   style={{
-                    fontSize: 17,
+                    fontSize: 21,
                     fontWeight: 700,
                     letterSpacing: '-0.02em',
                     color: T.ink,
@@ -316,9 +309,9 @@ export function EventListView({
                   {t(GROUP_MESSAGE_KEYS[g.id])}
                 </h2>
                 {g.sub && (
-                  <span style={{ fontSize: 12.5, color: T.ink60, fontWeight: 500 }}>· {new Date(g.sub.getTime() + 12 * 3600_000).toLocaleDateString(fmt, { day: 'numeric', month: 'short', timeZone: EVENT_TZ })}</span>
+                  <span style={{ fontSize: 15, color: T.ink60, fontWeight: 400 }}>{new Date(g.sub.getTime() + 12 * 3600_000).toLocaleDateString(fmt, { day: 'numeric', month: 'short', timeZone: EVENT_TZ })}</span>
                 )}
-                <span style={{ marginLeft: 'auto', fontSize: 12, color: T.ink50 }}>
+                <span style={{ marginLeft: 'auto', fontSize: 14, color: T.ink60 }}>
                   {t(g.events.length === 1 ? 'nEventsOne' : 'nEventsMany', { count: g.events.length })}
                 </span>
               </header>
@@ -347,12 +340,7 @@ export function EventListView({
 
 /* ─── Card ─────────────────────────────────────────────────────────────── */
 
-/**
- * Poster-Karte (Variante „Regale", 2026-10-22): quadratisches Bild mit
- * Datum/Uhrzeit oben links und Preis unten rechts, darunter Titel und Ort.
- * Vorher eine Querformat-Zeile mit 132-px-Bild und „Öffnen"-Knopf, deren
- * Textblock meist halb leer blieb.
- */
+/** Die Karte der Regale (shelf-ui.tsx), dazu Entfernung und Anzeigen-Kennzeichnung. */
 function BigRow({
   ev,
   userLocation,
@@ -362,176 +350,36 @@ function BigRow({
   userLocation?: { lat: number; lng: number } | null;
   isAd?: boolean;
 }) {
-  // Track image errors locally so a 404'd scraper image swaps to the
-  // category-gradient placeholder instead of leaving an empty box.
-  const [imgFailed, setImgFailed] = useState(false);
   const t = useTranslations('MapPage');
-  const tCat = useTranslations('Categories');
-  const tDisc = useTranslations('Discover');
   const locale = useLocale();
   const fmt = locale === 'de' ? DE_LOCALE : 'en-GB';
-
-  const pending = ev.title == null;
-  const time = pending ? null : formatTime(ev.start_date);
-  const cat = ev.category || 'Sonstiges';
-  const title = decodeEntities(ev.title || '');
   // fn-25 C5: keine Kilometerangabe aus einem Gemeinde-Mittelpunkt.
   const km =
     userLocation && ev.latitude != null && ev.longitude != null && locationOutputs(ev).distance
       ? Math.round(distanceKm(userLocation.lat, userLocation.lng, ev.latitude, ev.longitude) * 10) / 10
       : null;
-  const dateLabel = formatDateLabel(ev.start_date, fmt, t('groupHeute'), t('groupMorgen'));
-  const showImage = !!ev.image_url && !imgFailed;
-  const [g1, g2] = gradientFor(cat);
-  const price = pending
-    ? null
-    : priceBadge(ev, { free: tDisc('chipFree'), from: (p) => t('priceFrom', { price: p }) }, fmt);
-  const place = ev.district
-    ? districtDisplayName(ev.district)
-    : ev.bundesland
-      ? bundeslandDisplayName(ev.bundesland, locale)
-      : '';
-
   return (
-    <Link
-      href={buildEventUrlV2(ev)}
-      className="press-haptic mv3-list-card"
-      style={{ display: 'block', minWidth: 0, textDecoration: 'none', color: 'inherit', fontFamily: 'inherit' }}
-    >
-      <div
-        style={{
-          position: 'relative',
-          aspectRatio: '1',
-          borderRadius: 12,
-          overflow: 'hidden',
-          background: showImage ? T.panel : `linear-gradient(135deg, ${g1}, ${g2})`,
-        }}
-      >
-        {showImage ? (
-          <Image
-            src={ev.image_url!}
-            alt=""
-            fill
-            sizes="(max-width: 720px) 50vw, 220px"
-            unoptimized
-            onError={() => setImgFailed(true)}
-            style={{ objectFit: 'cover' }}
-          />
-        ) : (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'rgba(255,255,255,0.95)',
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              padding: 8,
-              textAlign: 'center',
-              lineHeight: 1.2,
-            }}
-          >
-            {pending ? '' : categoryLabel(tCat, cat)}
-          </div>
-        )}
-        <span
-          style={{
-            position: 'absolute',
-            top: 8,
-            left: 8,
-            padding: '4px 7px',
-            borderRadius: 6,
-            background: '#fff',
-            fontSize: 11.5,
-            fontWeight: 800,
-            color: '#0a0a0c',
-          }}
-        >
-          {dateLabel}{time ? ` · ${time}` : ''}
-        </span>
-        {price && (
-          <span
-            style={{
-              position: 'absolute',
-              bottom: 8,
-              right: 8,
-              padding: '4px 7px',
-              borderRadius: 6,
-              background: 'rgba(10,10,12,0.8)',
-              fontSize: 11.5,
-              fontWeight: 700,
-              color: '#fff',
-            }}
-          >
-            {price}
-          </span>
-        )}
-        {isAd && (
-          <span
-            style={{
-              position: 'absolute',
-              top: 8,
-              right: 8,
-              padding: '4px 8px',
-              borderRadius: 6,
-              background: '#7c3aed',
-              color: '#fff',
-              fontSize: 10,
-              fontWeight: 700,
-              letterSpacing: '0.04em',
-            }}
-          >
-            {t('adSection')}
-          </span>
-        )}
-      </div>
-
-      {pending ? (
-        <div style={{ marginTop: 10 }}>
-          <div style={{ height: 14, background: T.panel, borderRadius: 4, width: '80%' }} />
-          <div style={{ height: 12, background: T.panel, borderRadius: 4, width: '55%', marginTop: 6 }} />
-        </div>
-      ) : (
-        <div style={{ marginTop: 10, minWidth: 0 }}>
-          <div
-            style={{
-              fontSize: 14,
-              fontWeight: 700,
-              lineHeight: 1.3,
-              letterSpacing: '-0.01em',
-              color: T.ink,
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden',
-            }}
-          >
-            {title}
-          </div>
-          <div style={{ marginTop: 3, fontSize: 12.5, color: T.ink60, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {[ev.location_name, place].filter(Boolean).join(' · ')}
-          </div>
-          {km != null && (
-            <div style={{ marginTop: 2, fontSize: 12, color: T.ink60, fontWeight: 500 }}>
-              {t('kmAway', { km: km.toLocaleString(fmt), min: Math.round(km * 1.4) })}
-            </div>
-          )}
-        </div>
+    <div className="relative min-w-0">
+      <ShelfCard ev={ev} grid />
+      {km != null && ev.title != null && (
+        <p className="mt-0.5 mb-0 text-[14px] text-[var(--v4-ink-70)]">
+          {t('kmAway', { km: km.toLocaleString(fmt), min: Math.round(km * 1.4) })}
+        </p>
       )}
-    </Link>
+      {isAd && (
+        <span className="pointer-events-none absolute left-2 top-2 rounded-[7px] bg-[#0a0a0c] px-2 py-1 text-[12px] font-semibold text-white">
+          {t('adSection')}
+        </span>
+      )}
+    </div>
   );
 }
 
 function SkeletonRow() {
   return (
     <div>
-      <div style={{ aspectRatio: '1', borderRadius: 12, background: 'var(--v4-surface-elevated)' }} />
-      <div style={{ height: 14, background: T.panel, borderRadius: 4, width: '80%', marginTop: 10 }} />
-      <div style={{ height: 12, background: T.panel, borderRadius: 4, width: '55%', marginTop: 6 }} />
+      <div className="aspect-square rounded-[12px] bg-[var(--v4-surface-elevated)]" />
+      <CardTextSkeleton />
     </div>
   );
 }
@@ -603,15 +451,3 @@ export function groupEvents(events: Event[]): Group[] {
   return groups;
 }
 
-function formatDateLabel(dateStr: string, fmt: string, todayLabel: string, tomorrowLabel: string): string {
-  try {
-    const d = new Date(dateStr);
-    const day = toViennaDate(d);
-    const today = viennaToday();
-    if (day === today) return todayLabel;
-    if (day === addViennaDays(today, 1)) return tomorrowLabel;
-    return d.toLocaleDateString(fmt, { weekday: 'short', day: 'numeric', month: 'short', timeZone: EVENT_TZ });
-  } catch {
-    return dateStr.slice(0, 10);
-  }
-}

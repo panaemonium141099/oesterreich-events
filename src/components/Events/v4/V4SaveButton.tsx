@@ -1,12 +1,7 @@
 'use client';
 
 /**
- * V4SaveButton — pill-shaped "Merken / Gemerkt" toggle for V4 side-boxes.
- *
- * Replaces the legacy `<a href="/saved">Merken</a>` shortcuts that lived in
- * V4FreeBox / V4TicketBox / V4DoorsaleBox / V4UnknownBox / V4MobileStickyBar.
- * Those were nominal "save" affordances that did the opposite of save — they
- * just navigated to /saved without ever touching the saved_events table.
+ * V4SaveButton: Knopf „Merken / Gemerkt" der Event-Detailseite.
  *
  * Behaviour:
  *   - Mount: optimistic GET against saved_events to set initial state
@@ -15,10 +10,7 @@
  *   - Success: small pulse + label flips Merken ↔ Gemerkt
  *   - Failure: revert state, sonner toast
  *
- * Visual states — match the rust/cream brand palette via existing CSS vars:
- *   not-saved  → outline bookmark icon, hairline border, ink-50 fill
- *   saved      → filled bookmark icon, rust border + tint, ink fill
- *   loading    → opacity 50, no clicks
+ * Gemerkt: gefülltes Lesezeichen in der Markenfarbe.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -29,18 +21,15 @@ import { useAuth } from '@/lib/supabase/auth-context';
 import { toast } from 'sonner';
 import { trackEvent } from '@/lib/analytics';
 import { V4AnonSaveDialog } from './V4AnonSaveDialog';
+import { BTN_OUTLINE, BTN_PRIMARY, BTN_SQUARE } from './action-styles';
 
 interface V4SaveButtonProps {
   eventId: string;
-  /** When true: stretches to fill its grid column (Free/Doorsale row layout).
-   *  When false: compact pill (Ticket/Unknown three-up row). Default false. */
-  fillRow?: boolean;
-  /** Show the text label next to the icon. Default true; pass false in
-   *  ultra-tight slots that only fit the icon. */
-  withLabel?: boolean;
+  /** `icon`: Quadrat in der Handlungszeile. `outline`/`primary`: mit Beschriftung. */
+  variant?: 'icon' | 'outline' | 'primary';
 }
 
-export function V4SaveButton({ eventId, fillRow = false, withLabel = true }: V4SaveButtonProps) {
+export function V4SaveButton({ eventId, variant = 'icon' }: V4SaveButtonProps) {
   const t = useTranslations('EventDetail');
   const { user } = useAuth();
   const pathname = usePathname();
@@ -123,30 +112,13 @@ export function V4SaveButton({ eventId, fillRow = false, withLabel = true }: V4S
     }
   }, [user, saved, loading, supabase, eventId, t]);
 
-  const baseClasses = [
-    'press-haptic',
-    'inline-flex items-center justify-center gap-1.5',
-    'px-3 py-2 rounded-full',
-    'text-[12.5px] font-semibold',
-    'border transition-all duration-200',
-    fillRow ? 'flex-1' : '',
+  const className = [
+    'inline-flex',
+    variant === 'primary' ? BTN_PRIMARY : variant === 'outline' ? BTN_OUTLINE : BTN_SQUARE,
+    saved && variant !== 'primary' ? '!border-[var(--v4-brand)] !text-[var(--v4-brand-soft)]' : '',
     loading ? 'opacity-60 pointer-events-none' : '',
     pulse ? 'scale-[1.06]' : '',
   ].filter(Boolean).join(' ');
-
-  // Brand-aligned style switch instead of arbitrary new colors. Saved uses
-  // a soft rust-tinted surface + the brand accent for the icon stroke fill,
-  // not-saved is a neutral hairline pill matching its siblings.
-  const style = saved
-    ? {
-        background: 'rgba(200, 85, 61, 0.10)', // BRAND.accent at 10%
-        borderColor: 'rgba(200, 85, 61, 0.55)',
-        color: '#c8553d',
-      }
-    : {
-        borderColor: 'var(--v4-hairline-3)',
-        color: 'var(--v4-ink)',
-      };
 
   return (
     <>
@@ -162,19 +134,18 @@ export function V4SaveButton({ eventId, fillRow = false, withLabel = true }: V4S
       onClick={handleClick}
       aria-pressed={saved}
       aria-label={saved ? t('unsaveAria') : t('saveAria')}
-      className={baseClasses}
-      style={style}
+      className={className}
     >
       <svg
-        width="12" height="12" viewBox="0 0 24 24"
+        width="20" height="20" viewBox="0 0 24 24"
         fill={saved ? 'currentColor' : 'none'}
-        stroke="currentColor" strokeWidth="1.9"
+        stroke="currentColor" strokeWidth="1.8"
         strokeLinecap="round" strokeLinejoin="round"
         aria-hidden="true"
       >
         <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
       </svg>
-      {withLabel && (saved ? t('savedLabel') : t('save'))}
+      {variant !== 'icon' && (saved ? t('savedLabel') : t('save'))}
     </button>
     </>
   );

@@ -14,7 +14,7 @@
  * DELETE auf `/api/artists/follow` mit optimistischem Zustand und
  * Rückrollen bei Nicht-2xx. Die Beschriftung wechselt („Folgen"/„Folgst
  * du"), deshalb kein aria-pressed, dafür ein aria-label mit Namen. Fester
- * Platz je Zeile: Grid-Spalte 88 px, Ziel 30 px hoch.
+ * Platz je Zeile: Grid-Spalte 88 px, Ziel 40 px hoch. Drei Spalten ab lg.
  *
  * Hinweistext ohne Mail-Versprechen: dispatchMatchAlertEmails in
  * artist-matching.ts schickt nur mit RESEND_API_KEY und ausdrücklich
@@ -60,11 +60,11 @@ export function artistWhenLabel(event: Event, locale: string, t: Translate, now:
   return event.location_name ? `${when} · ${event.location_name}` : when;
 }
 
-const BUTTON_CLASS = 'press-haptic inline-flex h-[30px] w-[88px] min-w-[88px] items-center justify-center whitespace-nowrap rounded-full border text-[12px] font-bold transition-colors';
-const BUTTON_IDLE = 'border-[var(--v4-hairline-4)] text-[var(--v4-ink)] hover:bg-[var(--v4-hairline-1)]';
-const BUTTON_ON = 'border-[var(--v4-match)] bg-[var(--v4-match)] text-[#0a0a0c]';
+const BUTTON_CLASS = 'press-haptic inline-flex h-[40px] w-[88px] min-w-[88px] items-center justify-center whitespace-nowrap rounded-[9px] border text-[14px] font-semibold transition-colors';
+const BUTTON_IDLE = 'border-white/30 text-[var(--v4-ink)] hover:bg-white hover:text-[#0a0a0c]';
+const BUTTON_ON = 'border-[var(--v4-brand)] bg-[var(--v4-brand)] text-[#0a0a0c]';
 
-export function ArtistsLive({ artists }: { artists: LandingArtistLive[] }) {
+export function ArtistsLive({ artists, className }: { artists: LandingArtistLive[]; className?: string }) {
   const t = useTranslations('Landing.ArtistsLive');
   const locale = useLocale();
   const [rows, setRows] = useState<LandingArtistLive[]>(() => artists.slice(0, ARTISTS_LIVE_ROWS));
@@ -128,38 +128,38 @@ export function ArtistsLive({ artists }: { artists: LandingArtistLive[] }) {
 
   return (
     <section
-      className="flex h-full flex-col rounded-3xl border border-[var(--v4-hairline-2)] bg-[var(--v4-surface-elevated)] px-4 pt-4 pb-3 md:px-5 md:pt-5"
+      className={className}
       aria-labelledby="artists-live-title"
       data-testid="artists-live"
     >
-      <div className="mb-1.5 flex items-baseline gap-2">
-        <h2 id="artists-live-title" className="text-[15px] font-extrabold tracking-[-0.02em] text-[var(--v4-ink)]">
+      <div className="mb-4 flex items-baseline gap-3">
+        <h2 id="artists-live-title" className="m-0 text-[25px] font-bold tracking-[-0.03em] text-[var(--v4-ink)] md:text-[28px]">
           {t('title')}
         </h2>
         <LocaleLink
           href="/artists"
-          className="ml-auto text-[12px] font-bold text-[var(--v4-ink-70)] hover:text-[var(--v4-ink)]"
+          className="ml-auto whitespace-nowrap text-[15px] font-semibold text-[var(--v4-brand-soft)] hover:text-white"
           data-track="landing_artists_all"
         >
-          {t('all')} ›
+          {t('all')}
         </LocaleLink>
       </div>
 
-      <ul className="flex flex-1 flex-col justify-evenly">
+      <ul className="m-0 grid list-none gap-x-8 gap-y-4 p-0 lg:grid-cols-3">
         {rows.map(artist => {
           const isFollowed = signedIn && followed.has(normalizeArtistName(artist.name));
           return (
             <li
               key={artist.artistId}
-              className="grid h-[48px] grid-cols-[36px_minmax(0,1fr)_88px] items-center gap-2.5 border-t border-[var(--v4-hairline-1)] first:border-t-0"
+              className="grid h-[76px] grid-cols-[76px_minmax(0,1fr)_88px] items-center gap-3.5"
             >
               <span
-                className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-[var(--v4-hairline-2)] bg-[var(--v4-surface)] text-[13px] font-bold text-[var(--v4-ink-70)]"
+                className="flex h-[76px] w-[76px] items-center justify-center overflow-hidden rounded-full bg-[var(--v4-surface-elevated)] text-[24px] font-bold text-[var(--v4-ink-70)]"
                 aria-hidden="true"
               >
                 {artist.image ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={artist.image} alt="" width={36} height={36} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover"/>
+                  <img src={artist.image} alt="" width={76} height={76} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover"/>
                 ) : artist.name.charAt(0)}
               </span>
               <Link
@@ -168,8 +168,8 @@ export function ArtistsLive({ artists }: { artists: LandingArtistLive[] }) {
                 data-track="landing_artist_event"
                 data-track-id={artist.event.id}
               >
-                <span className="block truncate text-[13.5px] font-bold leading-tight text-[var(--v4-ink)]">{artist.name}</span>
-                <span className="block truncate text-[11.5px] text-[var(--v4-ink-50)]" suppressHydrationWarning>
+                <span className="line-clamp-2 text-[16px] font-semibold leading-[1.2] text-[var(--v4-ink)]">{artist.name}</span>
+                <span className="mt-0.5 block truncate text-[13.5px] text-[var(--v4-ink-70)]" suppressHydrationWarning>
                   {artistWhenLabel(artist.event, locale, t)}
                 </span>
               </Link>
@@ -200,7 +200,7 @@ export function ArtistsLive({ artists }: { artists: LandingArtistLive[] }) {
         })}
       </ul>
 
-      <p className="mt-1.5 text-[11.5px] text-[var(--v4-ink-50)]" role="status">
+      <p className="m-0 mt-4 text-[13.5px] text-[var(--v4-ink-70)]" role="status">
         {notice ?? t('hint')}
       </p>
     </section>

@@ -4,9 +4,8 @@ import { CITY_HUB_LINKS, BUNDESLAND_HUB_LINKS } from '@/lib/hubs/hub-directory';
 import { getSite } from '@/lib/site';
 
 /**
- * Chip-Reihe unter dem Kopf von /entdecken: Wien und die fünf Stadt-Hubs
- * als Einstieg in die SEO-Hubs (die neun Bundesländer bekommen im Regal
- * „Nach Region" Bildkacheln). Reine Links, bleibt im Client-Baum billig.
+ * Städte unter dem Regal „Nach Region": Wien und die fünf Stadt-Hubs als
+ * Einstieg in die SEO-Hubs. Reine Links, bleibt im Client-Baum billig.
  */
 export function V4RegionRail() {
   const t = useTranslations('Discover');
@@ -15,21 +14,12 @@ export function V4RegionRail() {
   // Gemeinden); für lasstreffen.at bleibt die Reihe aus dem Hub-Verzeichnis.
   const hubs = getSite().cityChips ?? (wien ? [wien, ...CITY_HUB_LINKS] : CITY_HUB_LINKS);
   return (
-    <nav aria-label={t('regionRailAria')} className="mb-6">
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 thin-scroll">
-        <span className="shrink-0 rounded-full bg-[var(--v4-ink)] text-[#0a0a0c] px-3.5 py-1.5 text-[13px] font-semibold" aria-current="true">
-          {t('scopeAllChip')}
-        </span>
-        {hubs.map((h) => (
-          <Link
-            key={h.href}
-            href={h.href}
-            className="shrink-0 rounded-full border border-[var(--v4-hairline-3)] hover:border-[var(--v4-hairline-4)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--v4-ink)] transition-colors"
-          >
-            {h.name}
-          </Link>
-        ))}
-      </div>
+    <nav aria-label={t('regionRailAria')} className="mt-4 flex flex-wrap gap-x-6 gap-y-1">
+      {hubs.map((h) => (
+        <Link key={h.href} href={h.href} className="press-haptic py-1.5 text-[15.5px] font-semibold text-[var(--v4-ink-70)] hover:text-[var(--v4-ink)]">
+          {h.name}
+        </Link>
+      ))}
     </nav>
   );
 }

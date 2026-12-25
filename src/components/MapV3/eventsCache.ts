@@ -113,6 +113,7 @@ function filterKey(filters: EventFilters): string {
     pmax: filters.priceMax ?? null,
     s: filters.search ?? null,
     bb: filters.bbox?.map((n) => n.toFixed(3)).join(',') ?? null,
+    ...(filters.area ? { ar: filters.area.key } : {}),
     pn: filters.placeName ?? null,
     pp: filters.placePostalCode ?? null,
     bl: filters.bundesland ?? null,

@@ -5,22 +5,18 @@
  * personalisierten Queries im RSC-Pfad. getLandingData() nutzt einen
  * cookie-freien Anon-Client → dieselbe gecachte HTML für ALLE Besucher.
  *
- * Aufbau nach Mockup D (docs/design/landing-redesign/d-tagesausgabe.html):
- * Kopf (Masthead: Datumszeile, H1, Suche), Bühne (Tipp des Tages, Saison,
- * Karte, Diese Woche live), darunter in fester Reihenfolge Heute Abend
- * (Programmliste), Dieses Wochenende, Dorffeste, Nach Region, Festivals + Blog,
- * Freizeit, Newsletter-Zeile, Für Veranstalter, Footer mit Hinweiszeile.
+ * Gestaltung nach Entwurf A „Silhouette" (2026-12, mit dem Taste-Skill,
+ * docs/design/landing-silhouette/): Bühne in Markenfarbe mit Slogan und
+ * Wahrzeichen (Masthead), darunter ohne Kästen Tipp des Tages und Saison,
+ * Heute Abend als Programmheft, Wochenende, Karte als Band, Diese Woche live,
+ * Dorffeste, alle Regionen, Festivals + Blog, Freizeit und als Schlussband
+ * Newsletter und Veranstalter. Inhalte und Auswahl stammen unverändert aus
+ * der Tagesausgabe (fn-30, `landing-picks.ts`).
  *
- * Client-Inseln: DateLine (Wetter, Mitternacht), SeasonWeather, ArtistsLive
- * (einziger Leser von /api/me/landing, nur mit sb-Cookie), ProgramListIsland
- * (abgelaufene Zeilen ausblenden), ActivitiesShelf (Titel nach Wetter),
- * NewsletterRow (Formular). Regale laufen über die Bausteine von /entdecken
- * (shelf-ui.tsx), damit beide Seiten gleich aussehen.
- *
- * Raster der Bühne: Desktop (lg) `1.45fr 1fr 1fr`, zwei Zeilen à 256 px,
- * Tipp und Saison zwei Zeilen hoch; Tablet (md) zwei Spalten, Tipp über
- * die volle Breite; Handy eine Spalte (Tipp 320 px, Karte 180 px). Ohne
- * Künstler-Pool wird die Karte zwei Zeilen hoch.
+ * Client-Inseln: DateLine (Wetter, Mitternacht), DayLinks (Tage nach
+ * Mitternacht), SeasonWeather, ArtistsLive (einziger Leser von
+ * /api/me/landing, nur mit sb-Cookie), ProgramListIsland (abgelaufene Zeilen
+ * ausblenden), ActivitiesShelf (Titel nach Wetter), NewsletterRow (Formular).
  */
 
 import {
@@ -51,6 +47,9 @@ import { hasFeature } from '@/lib/site/features';
 
 export const revalidate = 3600;
 
+/** Abstand zwischen den Abschnitten. */
+const SECTION = 'mt-14 md:mt-[72px]';
+
 /**
  * Canonical + hreflang der Startseite. Lag bis 2026-09 im Layout und galt
  * damit versehentlich für alle Unterseiten (siehe Kommentar dort). Die
@@ -80,44 +79,41 @@ export default async function LandingPage({
     : routing.defaultLocale;
   setRequestLocale(locale);
   const data = await getLandingData();
-  const hasArtists = data.artistsLive.length > 0;
 
   return (
     <div className="min-h-screen text-[var(--v4-ink)] bg-[var(--v4-surface)] flex flex-col">
       <AuthErrorToast/>
 
       <main className="flex-1">
-        <div className="mx-auto max-w-[1180px] px-4 md:px-14">
-          <Masthead today={data.today} countryTotal={data.countryTotal}/>
+        <Masthead today={data.today} countryTotal={data.countryTotal}/>
 
+        <div className="mx-auto max-w-[1180px] px-[18px] md:px-14">
           <section
-            className="mt-2.5 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-[1.45fr_1fr_1fr] lg:grid-rows-[256px_256px] [&>*]:min-w-0"
+            className="mt-10 grid grid-cols-1 gap-x-14 gap-y-12 md:mt-16 lg:grid-cols-[1.55fr_1fr] [&>*]:min-w-0"
             data-testid="landing-stage"
           >
-            {data.tip && (
-              <TipOfDay
-                tip={data.tip}
-                className="h-[320px] md:col-span-2 md:h-[360px] lg:col-span-1 lg:row-span-2 lg:h-auto"
-              />
-            )}
-            <SeasonCard season={data.season} className="md:row-span-2"/>
-            <MapTile
-              pins={data.mapPins}
-              tall={!hasArtists}
-              className={hasArtists ? 'h-[180px] md:h-[220px] lg:h-auto' : 'h-[180px] md:h-auto md:row-span-2'}
-            />
-            {hasArtists && <ArtistsLive artists={data.artistsLive}/>}
+            {data.tip && <TipOfDay tip={data.tip}/>}
+            <SeasonCard season={data.season} className={data.tip ? '' : 'lg:col-span-2'}/>
           </section>
 
-          <ProgramList events={data.program} today={data.today}/>
+          <ProgramList events={data.program} today={data.today} className={SECTION}/>
           <WeekendShelf events={data.weekend} range={data.weekendRange}/>
+          <MapTile pins={data.mapPins} className={SECTION}/>
+          {data.artistsLive.length > 0 && <ArtistsLive artists={data.artistsLive} className={SECTION}/>}
           <DorffesteShelf events={data.dorffeste}/>
           <RegionShelf/>
           {(hasFeature('blog') || hasFeature('festivals')) && <FestivalsBlog festivals={data.festivals} posts={data.posts}/>}
           {hasFeature('activities') && <ActivitiesShelf activities={data.activities}/>}
-          {hasFeature('newsletter') && <NewsletterRow/>}
-          {hasFeature('inserat') && <OrganizerRow/>}
         </div>
+
+        {(hasFeature('newsletter') || hasFeature('inserat')) && (
+          <div className="mt-16 bg-[var(--v4-brand)] py-11 md:mt-[88px] md:py-14" data-testid="closing-band">
+            <div className="mx-auto grid max-w-[1180px] gap-x-16 gap-y-12 px-[18px] md:px-14 lg:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
+              {hasFeature('newsletter') && <NewsletterRow/>}
+              {hasFeature('inserat') && <OrganizerRow/>}
+            </div>
+          </div>
+        )}
       </main>
 
       <Footer notice={<DevNotice/>}/>

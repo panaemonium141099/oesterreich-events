@@ -339,6 +339,10 @@ body {
   }
 }
 
+/* Auf der Event-Seite liegt über der Tab-Leiste noch die Ticketleiste: der
+   Fuß der Seite braucht unten für beide Platz. */
+body:has([data-v4-event-sticky]) [data-v4-tabbar-spacer] { height: 152px; }
+
 /* fn-15.5: overlay-fade — companion of [data-sheet-state] for the dark
    backdrop behind a bottom sheet. */
 @keyframes overlay-fade-in {
@@ -1120,3 +1124,114 @@ button:active, a:active, [role="button"]:active {
     mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   Startseite „Silhouette" (2026-12, docs/design/landing-silhouette/)
+   Bühne: Markenfarbe des Logo-Pins, Slogan in Plakatschrift, davor das
+   freigestellte Wahrzeichen. `--chars` und `--line-chars` setzt
+   Masthead.tsx; 0.43em ist die mittlere Zeichenbreite von Anton.
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  --v4-brand:      #c8553d;
+  --v4-brand-soft: #ffb9a6;
+}
+.lt-hero {
+  --title: calc(92vw / (var(--chars) * 0.43));
+  --date-h: 58px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: clamp(43vw, calc(100svh - 64px), 58vw);
+  background: var(--v4-brand);
+}
+/* Schwarze Druckfarbe auf der Markenfarbe: 4,6:1. */
+.lt-hero-date {
+  --v4-ink: #0a0a0c;
+  --v4-ink-50: #0a0a0c;
+  max-width: 1180px;
+  margin: 0 auto;
+  height: var(--date-h);
+  padding: 20px 56px 0;
+}
+.lt-hero-title {
+  margin: 0;
+  font-size: var(--title);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: 0;
+  text-align: center;
+  white-space: nowrap;
+  color: #0a0a0c;
+}
+.lt-hero-title span { white-space: pre; }
+.lt-hero-scene {
+  position: absolute;
+  z-index: 1;
+  inset: calc(var(--date-h) + var(--title) * 0.95) 0 0;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.lt-hero-scene img { display: block; width: 100%; height: auto; flex: none; max-width: none; }
+.lt-hero-scene::after { content: ""; flex: 1; margin-top: -1px; background: #0a0a0c; }
+/* Schneidet ein flaches Fenster das Bild ab, läuft es trotzdem in die Seite aus. */
+.lt-hero::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  height: 120px;
+  background: linear-gradient(transparent, #0a0a0c);
+  pointer-events: none;
+}
+.lt-hero-foot {
+  position: absolute;
+  z-index: 2;
+  bottom: 40px;
+  left: max(56px, calc(50% - 534px));
+  width: min(640px, calc(100% - 112px));
+}
+.lt-hero-credit {
+  position: absolute;
+  z-index: 2;
+  right: 24px;
+  bottom: 12px;
+  margin: 0;
+  font-size: 12px;
+  color: #b9b0ac;
+}
+.lt-hero-credit a:hover { text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 767px) {
+  .lt-hero {
+    --title: calc((100vw - 36px) / (var(--line-chars) * 0.43));
+    --date-h: 62px;
+    height: auto;
+    padding-bottom: 42px;
+  }
+  .lt-hero-date { padding: 14px 18px 0; }
+  .lt-hero-title { text-align: left; padding: 0 18px; line-height: 1.06; }
+  .lt-hero-title span { display: block; white-space: nowrap; }
+  .lt-hero-scene { inset: calc(var(--date-h) + var(--title) * 2) 0 0; }
+  .lt-hero-scene img { width: 170vw; margin-left: calc((var(--focus-x) * -1.7) + 50vw); }
+  .lt-hero-foot { position: relative; left: 0; bottom: 0; width: auto; margin: 46vw 18px 0; }
+  .lt-hero-credit { right: 18px; bottom: 12px; font-size: 11px; }
+}
+
+/* Kopf von /entdecken: Titel, Umschalter, Region und Tage in einem Raster.
+   Am Handy stehen Region und Umschalter nebeneinander unter dem Titel. */
+.lt-disc-head { display: grid; align-items: end; gap: 14px 12px; grid-template-columns: minmax(0, 1fr) auto; }
+.lt-disc-head > h1 { grid-column: 1 / -1; }
+.lt-disc-mode { grid-column: 2; grid-row: 2; }
+.lt-disc-where { grid-column: 1; grid-row: 2; }
+.lt-disc-days { grid-column: 1 / -1; margin: 0 -20px; padding: 0 20px; }
+.lt-disc-head > .lt-disc-mode:last-child { grid-column: 1; }
+@media (min-width: 768px) {
+  .lt-disc-head { gap: 22px 12px; grid-template-columns: minmax(0, 1fr) auto 250px; }
+  .lt-disc-head > h1 { grid-column: 1; }
+  .lt-disc-mode { grid-column: 2; grid-row: 1; padding-bottom: 8px; }
+  .lt-disc-where { grid-column: 3; grid-row: 1; padding-bottom: 8px; }
+  .lt-disc-days { margin: 0; padding: 0; }
+  .lt-disc-head > .lt-disc-mode:last-child { grid-column: 2 / -1; justify-self: end; }
+}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

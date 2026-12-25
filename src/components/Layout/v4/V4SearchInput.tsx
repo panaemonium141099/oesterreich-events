@@ -10,15 +10,15 @@
  * mode. Empty / whitespace-only queries are no-ops so an accidental
  * Enter doesn't strip an existing filter.
  *
- * Two visual variants are baked in: a tall pill ("hero") with a search
- * icon on the left, and a compact pill ("nav") with an extra ⌘K kbd
+ * Two visual variants are baked in: a tall white field ("hero", landing
+ * stage; an empty submit focuses the field) and a compact pill ("nav") with an extra ⌘K kbd
  * hint on the right. Everything else is shared.
  *
  * fn-17: Router kommt aus @/i18n/navigation — auf /en-Seiten landet die
  * Suche damit auf /en/entdecken; Placeholder/Labels aus messages/.
  */
 
-import { useState, useEffect, FormEvent } from 'react';
+import { useState, useEffect, useRef, FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter, usePathname } from '@/i18n/navigation';
 
@@ -44,6 +44,7 @@ export function V4SearchInput({
   const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
   const placeholderText = placeholder ?? t('placeholder');
 
   // Die Nav-Variante lebt im Root-Layout und bleibt über Seitenwechsel
@@ -60,7 +61,10 @@ export function V4SearchInput({
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const q = query.trim();
-    if (!q) return;
+    if (!q) {
+      inputRef.current?.focus();
+      return;
+    }
     router.push(`${destination}?search=${encodeURIComponent(q)}`);
   }
 
@@ -101,28 +105,28 @@ export function V4SearchInput({
       role="search"
       aria-label={t('ariaLabel')}
       className={
-        'flex items-center gap-3 px-5 py-3.5 rounded-full border border-[var(--v4-hairline-2)] bg-[var(--v4-surface-elevated)] focus-within:border-[var(--v4-hairline-3)] transition-colors w-full md:w-auto md:min-w-[420px] ' +
+        'flex h-[56px] md:h-[60px] w-full items-center gap-3 rounded-[14px] bg-white pl-[18px] pr-[7px] text-[#0a0a0c] focus-within:ring-[3px] focus-within:ring-[var(--v4-brand-soft)] ' +
         (className ?? '')
       }
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-[var(--v4-ink-50)] flex-shrink-0">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-shrink-0">
         <circle cx="11" cy="11" r="8" />
         <path d="m21 21-4.3-4.3" />
       </svg>
       <input
+        ref={inputRef}
         type="search"
         name="search"
         value={query}
         onChange={e => setQuery(e.target.value)}
         placeholder={placeholderText}
         autoFocus={autoFocus}
-        className="flex-1 bg-transparent border-0 outline-none text-[16px] md:text-sm text-[var(--v4-ink)] placeholder-[var(--v4-ink-50)] min-w-0"
+        className="flex-1 bg-transparent border-0 outline-none text-[16px] md:text-[17px] text-[#0a0a0c] placeholder-[#5a5a60] min-w-0"
       />
       <button
         type="submit"
-        disabled={!query.trim()}
         aria-label={t('submit')}
-        className="press-haptic flex-shrink-0 inline-flex items-center justify-center px-3 py-1.5 rounded-full bg-[var(--v4-ink)] text-[#0a0a0c] text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+        className="press-haptic flex-shrink-0 inline-flex items-center justify-center h-[43px] md:h-[46px] px-4 md:px-5 rounded-[9px] bg-[#0a0a0c] text-white text-[15px] font-semibold"
       >
         {t('submit')}
       </button>

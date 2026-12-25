@@ -79,7 +79,7 @@ describe('DateLine', () => {
 
     await act(async () => { resolve({ day: '2026-10-30', tempMax: 12, precipMm: 0 }); });
     expect(slot).toHaveTextContent('12° in Wien');
-    expect(slot).toHaveTextContent('☀️');
+    expect(slot.querySelector('svg')).toHaveAttribute('data-icon', 'sun');
   });
 
   it('ohne countryTotal keine Zahl, Regen zeigt das Regen-Symbol', async () => {
@@ -87,7 +87,7 @@ describe('DateLine', () => {
     render(<DateLine today="2026-10-30" countryTotal={null}/>);
     expect(screen.queryByTestId('date-line-count')).toBeNull();
     await act(async () => {});
-    expect(screen.getByTestId('date-line-weather')).toHaveTextContent('🌧');
+    expect(screen.getByTestId('date-line-weather').querySelector('svg')).toHaveAttribute('data-icon', 'rain');
     expect(screen.getByTestId('date-line-weather')).toHaveTextContent('8° in Wien');
   });
 

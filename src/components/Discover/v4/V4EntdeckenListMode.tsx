@@ -8,18 +8,23 @@
  *   - <EventListView/>    — Liste mit Sort + Infinite-Scroll
  *   - <FilterDrawer/>     — Wann / Region / Kategorie / Mit wem / Preis
  *
- * Filter-Verhalten ist 1:1 identisch zum heutigen /map?view=list.
+ * Region und Tage stehen im Kopf der Seite (V4EntdeckenControls per Portal),
+ * die Kategorien als Textreihe darunter; alle schreiben in denselben Stand.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { EventListView } from '@/components/MapV3/EventListView';
 import { FilterDrawer } from '@/components/MapV3/FilterDrawer';
 import { applyDatePreset } from '@/components/MapV3/datePresets';
-import { V4RegionRail } from '@/components/Discover/v4/V4RegionRail';
+import { countActiveFilters } from '@/components/MapV3/tokens';
+import { V4EntdeckenControls } from '@/components/Discover/v4/V4EntdeckenControls';
 import { V4EntdeckenShelves, type ShelfPreset } from '@/components/Discover/v4/V4EntdeckenShelves';
 import { hasNarrowing } from '@/components/Discover/v4/shelves-select';
 import { useFilteredEvents } from '@/lib/v4/use-filtered-events';
+import { CATEGORIES } from '@/lib/categories';
+import { categoryLabel } from '@/lib/i18n/category-labels';
 import { useBoostedIds } from '@/lib/hooks/useBoostedIds';
 import type { EventFilters } from '@/types/events';
 
@@ -28,13 +33,17 @@ interface V4EntdeckenListModeProps {
   initialBundeslandIds?: string[];
   /** Optional starting filter set from URL (district, search, etc.) */
   initialFilters?: Partial<EventFilters>;
+  /** Platz für Region und Tage im Kopf der Seite. */
+  controlsSlot?: HTMLElement | null;
 }
 
 export function V4EntdeckenListMode({
   initialBundeslandIds,
   initialFilters,
+  controlsSlot,
 }: V4EntdeckenListModeProps) {
   const t = useTranslations('Discover');
+  const tCat = useTranslations('Categories');
   const {
     filters, setFilters,
     bundeslandIds, setBundeslandIds,
@@ -64,6 +73,14 @@ export function V4EntdeckenListMode({
   }, [setFilters]);
   const onCategory = useCallback((category: string) => {
     setFilters((f) => ({ ...f, category, categories: undefined, tags: undefined }));
+  }, [setFilters]);
+  const onRegion = useCallback((id: string) => {
+    setBundeslandIds([id]);
+    // Bezirk und Ort gehören zur alten Region.
+    setFilters((f) => ({ ...f, district: undefined, districts: undefined, placeName: undefined, placePostalCode: undefined }));
+  }, [setBundeslandIds, setFilters]);
+  const onDay = useCallback((day: string) => {
+    setFilters((f) => ({ ...f, dateFrom: day, dateTo: day }));
   }, [setFilters]);
   const onFree = useCallback(() => {
     setFilters((f) => ({ ...f, priceTier: 'gratis' }));
@@ -104,10 +121,61 @@ export function V4EntdeckenListMode({
   // to the length of the post-filter list so the CTA always has a value.
   const resultCount = totalMatchCount ?? finalEvents.length;
 
+  const selectedCategories = filters.categories ?? (filters.category ? [filters.category] : []);
+  // Häufigste zuerst; bis die Zahlen da sind, in der Reihenfolge der Taxonomie.
+  const categories = useMemo(
+    () => CATEGORIES.filter((c) => c !== 'Sonstiges')
+      .map((c, i) => ({ c, i, n: categoryCounts[c] ?? 0 }))
+      .sort((a, b) => b.n - a.n || a.i - b.i)
+      .map(({ c }) => c),
+    [categoryCounts],
+  );
+  const activeFilters = countActiveFilters(filters) + (filters.categories?.length ? 1 : 0) + (filters.districts?.length ? 1 : 0);
+  const catClass = (on: boolean) =>
+    'press-haptic shrink-0 py-2 text-[15.5px] font-semibold whitespace-nowrap transition-colors ' +
+    (on ? 'text-[var(--v4-ink)]' : 'text-[var(--v4-ink-70)] hover:text-[var(--v4-ink)]');
+
   return (
-    <div className="max-w-[1180px] mx-auto px-4 md:px-14 pb-20">
-      {/* Region-Chips → Einstieg in die Stadt-Hubs (hybrid loop). */}
-      <V4RegionRail />
+    <div className="max-w-[1180px] mx-auto px-5 md:px-14 pb-20">
+      {controlsSlot && createPortal(
+        <V4EntdeckenControls
+          bundeslandIds={bundeslandIds}
+          onRegion={onRegion}
+          range={{ from: filters.dateFrom, to: filters.dateTo }}
+          overview={curated}
+          onDay={onDay}
+        />,
+        controlsSlot,
+      )}
+
+      <div className="flex items-center gap-5 pt-3">
+        <div role="group" aria-label={t('categoriesAria')} className="no-scrollbar flex min-w-0 flex-1 gap-6 md:gap-[30px] overflow-x-auto">
+          <button
+            type="button"
+            aria-pressed={selectedCategories.length === 0}
+            onClick={() => setFilters((f) => ({ ...f, category: undefined, categories: undefined }))}
+            className={catClass(selectedCategories.length === 0)}
+          >
+            {t('allCategories')}
+          </button>
+          {categories.map((c) => (
+            <button key={c} type="button" aria-pressed={selectedCategories.includes(c)} onClick={() => onCategory(c)} className={catClass(selectedCategories.includes(c))}>
+              {categoryLabel(tCat, c)}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setFilterOpen(true)}
+          className="press-haptic inline-flex h-[44px] shrink-0 items-center gap-2 rounded-[11px] border border-white/30 px-3.5 text-[15px] font-semibold text-[var(--v4-ink)] transition-colors hover:border-white/60"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 7h16M7 12h10M10 17h4"/>
+          </svg>
+          {t('filter')}
+          {activeFilters > 0 && <span className="text-[var(--v4-brand-soft)]">{activeFilters}</span>}
+        </button>
+      </div>
 
       {curated && (
         <V4EntdeckenShelves
@@ -119,31 +187,18 @@ export function V4EntdeckenListMode({
         />
       )}
 
-      {/* Toolbar: Filter-Button rechts; Count + Sort sitzt in EventListView. */}
-      <div className={'flex items-center justify-end gap-3 mb-4' + (curated ? ' pt-6 border-t border-[var(--v4-hairline-2)]' : '')}>
-        {!curated && (
-          <button
-            type="button"
-            onClick={() => { setFilters({}); setBundeslandIds(['all']); }}
-            className="press-haptic mr-auto inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--v4-ink-70)] hover:text-[var(--v4-ink)] transition-colors"
-          >
-            ‹ {t('backToOverview')}
-          </button>
-        )}
+      {!curated && (
         <button
           type="button"
-          onClick={() => setFilterOpen(true)}
-          className="press-haptic inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[var(--v4-hairline-2)] hover:border-[var(--v4-hairline-3)] text-[13px] font-semibold text-[var(--v4-ink)] transition-colors"
+          onClick={() => { setFilters({}); setBundeslandIds(['all']); }}
+          className="press-haptic mt-5 inline-flex items-center gap-1.5 text-[15px] font-semibold text-[var(--v4-brand-soft)] hover:text-white"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <line x1="4" y1="6" x2="20" y2="6"/>
-            <line x1="7" y1="12" x2="17" y2="12"/>
-            <line x1="10" y1="18" x2="14" y2="18"/>
-          </svg>
-          {t('filter')}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          {t('backToOverview')}
         </button>
-      </div>
+      )}
 
+      <div className={curated ? 'mt-14 md:mt-[72px]' : 'mt-3'}>
       {/* Liste — same component as /map */}
       <EventListView
         events={finalEvents}
@@ -152,6 +207,7 @@ export function V4EntdeckenListMode({
         scopeLabel={scopeLabel}
         boostedIds={boostedIds}
       />
+      </div>
 
       {/* Lazy-Batches-Sentinel (fn-16): triggert loadMore am Listenende. */}
       {hasMoreBatches && (

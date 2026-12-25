@@ -1,6 +1,6 @@
 /**
- * Programmliste „Heute Abend" (fn-30.6): Server-Zeilen mit Uhrzeit, Bild,
- * Titel, Ort und Preis; die Client-Insel blendet nach dem Laden Zeilen aus,
+ * Programmliste „Heute Abend" (fn-30.6): Server-Zeilen mit Titel, Ort und
+ * Preis, gruppiert nach Beginnzeit; die Client-Insel blendet nach dem Laden Zeilen aus,
  * deren Start mehr als 60 Minuten zurückliegt, folgt dem Wiener Tag der
  * DateLine und entfernt den Abschnitt, wenn keine Zeile bleibt. „Ganzes
  * Programm" zeigt immer den aktuellen Tag.
@@ -9,9 +9,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, within } from '@testing-library/react';
 import type { Event } from '@/types/events';
 
-vi.mock('@/components/Events/EventImage', () => ({
-  EventImage: (props: Record<string, unknown>) => <img alt={String(props.alt ?? '')} data-testid="event-image"/>,
-}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/',
@@ -19,7 +16,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { ProgramList } from '@/components/Landing/v4/ProgramList';
-import { PROGRAM_GRACE_MS, programHref, programRowVisible } from '@/components/Landing/v4/ProgramListIsland';
+import { PROGRAM_GRACE_MS, groupByTime, programHref, programRowVisible } from '@/components/Landing/v4/ProgramListIsland';
 import { announceViennaDay, resetViennaDayForTests } from '@/lib/landing/vienna-day';
 
 // 30.10.2026 ist nach der Zeitumstellung (UTC+1): 18:00Z = 19:00 Wien.
@@ -53,6 +50,15 @@ describe('programRowVisible', () => {
   });
 });
 
+describe('groupByTime', () => {
+  it('fasst gleiche Beginnzeiten zusammen und behält die Reihenfolge', () => {
+    const row = (id: string, time: string) => ({ id, start: '', time, node: null });
+    const groups = groupByTime([row('a', '17:00'), row('b', '17:00'), row('c', '19:30')]);
+    expect(groups.map(g => [g.time, g.rows.map(r => r.id)])).toEqual([['17:00', ['a', 'b']], ['19:30', ['c']]]);
+    expect(groupByTime([])).toEqual([]);
+  });
+});
+
 describe('ProgramList', () => {
   beforeEach(() => {
     resetViennaDayForTests();
@@ -63,7 +69,7 @@ describe('ProgramList', () => {
     vi.useRealTimers();
   });
 
-  it('zeigt Uhrzeit, Bild, Titel, Ort und Preis und blendet die abgelaufene Zeile aus', () => {
+  it('zeigt die Uhrzeit als Gruppe, Titel, Ort und Preis und blendet die abgelaufene Zeile aus', () => {
     render(<ProgramList events={events} today={TODAY}/>);
 
     const section = screen.getByTestId('program-list');
@@ -72,11 +78,12 @@ describe('ProgramList', () => {
     expect(within(section).queryByText('Event a')).toBeNull();
 
     const b = rows[0];
-    expect(b).toHaveTextContent('18:30');
+    const groups = within(section).getAllByTestId('program-group');
+    expect(groups.map(g => within(g).getByRole('heading', { level: 3 }).textContent)).toEqual(['18:30', '20:00']);
+    expect(groups[0]).toContainElement(b);
     expect(b).toHaveTextContent('Event b');
     expect(b).toHaveTextContent('Ort b · Wien');
     expect(b).toHaveTextContent('12 €');
-    expect(within(b).getByTestId('event-image')).toBeInTheDocument();
     expect(b).toHaveAttribute('data-track', 'landing_program_click');
     expect(rows[1]).toHaveTextContent('ab 20 €');
 
