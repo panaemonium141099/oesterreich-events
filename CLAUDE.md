@@ -819,6 +819,16 @@ npm run import:festivals     # data/festivals-upcoming.json → festivals + fest
   mit `set role anon` messen, der Superuser bekommt andere Pläne. Skripte
   mit vielen Einzelanfragen wiederholen einen vollen Pool über
   `retryOnPoolTimeout` (`src/lib/db/pool-retry.ts`).
+- Ein Datenbankfehler ist auf einer ISR-Seite nie „keine Events“: die
+  Hauptliste jeder Listen-Seite (Bundesland, Stadt, Gemeinde, Thema,
+  Was tun, Studenten-Stadt) liest über `readForPage` (`src/lib/db/page-read.ts`), das
+  wiederholt und dann wirft, damit Next die letzte gute Seite behält. Am
+  25.12.2026 stand /niederoesterreich nach einem Deploy mit 0 Events im
+  Cache. Wiederholungen im Render brauchen `unmemoized()`: React legt gleiche
+  GET-Abrufe zusammen, bis dahin kamen von drei geloggten Versuchen der
+  Startseite einer in der Datenbank an. Offen: die RPC
+  `student_event_counts_by_bundesland` scheiterte am 25.12. in 9 von 11
+  Aufrufen, /studenten zeigt dann 0 je Stadt.
 - Server-Watchdog (`/opt/app/watchdog.sh`, Kopie `docs/ops/server/`): prüft
   die App lokal (von außen weist die eigene Bot-Sperre den Server mit 403
   ab) und vergleicht die Lage ohne ihre Zahlen. Vorher löste jeder

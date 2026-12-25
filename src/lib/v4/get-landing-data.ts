@@ -1,4 +1,5 @@
 import type { Event } from '@/types/events';
+import { unmemoized } from '@/lib/db/page-read';
 import type { Festival } from '@/types/festivals';
 import type { PublicActivity } from '@/lib/activities/public-types';
 import { buildEventUrlV2, EVENT_URL_COLUMNS } from '@/lib/utils/slugify';
@@ -234,7 +235,7 @@ async function withRetry<T = unknown[]>(
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     if (attempt > 0) await new Promise(r => setTimeout(r, delays[attempt - 1]));
     try {
-      res = await run();
+      res = await (attempt === 0 ? run() : unmemoized(run()));
     } catch (err) {
       res = { data: null, error: { message: err instanceof Error ? err.message : String(err) } };
     }

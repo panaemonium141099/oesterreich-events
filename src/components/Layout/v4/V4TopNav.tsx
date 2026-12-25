@@ -67,12 +67,12 @@ export function V4TopNav() {
       className="sticky top-0 z-30 h-16 border-b border-[var(--v4-hairline-2)] bg-[var(--v4-surface)]/95 backdrop-blur supports-[backdrop-filter]:bg-[var(--v4-surface)]/80"
       data-v4-topnav
     >
-      <div className="h-full max-w-[1180px] mx-auto px-4 md:px-14 flex items-center gap-5">
+      <div className="h-full max-w-[1180px] mx-auto px-4 md:px-6 lg:px-14 flex items-center gap-5 md:gap-3 xl:gap-5">
         <Link href="/" className="press-haptic flex items-center" aria-label={t('home')}>
           <V4Logo />
         </Link>
 
-        <nav className="hidden md:flex gap-0.5 ml-3.5" aria-label={t('mainNav')}>
+        <nav className="hidden md:flex shrink-0 lg:gap-0.5 xl:ml-3.5" aria-label={t('mainNav')}>
           {NAV_ITEMS.filter(entry => isPathEnabled(entry.href)).map(item => {
             const active = isActive(pathname, item.matches);
             return (
@@ -81,7 +81,7 @@ export function V4TopNav() {
                 href={item.href}
                 data-active={active}
                 className={
-                  'press-haptic px-3.5 py-2 rounded-full text-[13.5px] font-semibold tracking-[-0.005em] transition-colors ' +
+                  'press-haptic whitespace-nowrap px-2 lg:px-3 xl:px-3.5 py-2 rounded-full text-[13.5px] font-semibold tracking-[-0.005em] transition-colors ' +
                   (active
                     ? 'bg-[var(--v4-surface-elevated)] text-[var(--v4-ink)]'
                     : 'text-[var(--v4-ink-50)] hover:text-[var(--v4-ink-70)]')

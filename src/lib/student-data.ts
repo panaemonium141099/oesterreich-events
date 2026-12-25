@@ -22,6 +22,7 @@ import type { FilterChip } from '@/components/Landing/FilterChips';
 import type { LinkGroup } from '@/components/Landing/InternalLinks';
 import { CATEGORY_MESSAGE_KEYS } from './i18n/category-labels';
 import type { AppLocale } from '@/i18n/routing';
+import { readForPage } from '@/lib/db/page-read';
 import { SITE_COUNTRY } from '@/lib/site-country';
 import type { LandingShelves } from './hubs/shelf-pool';
 
@@ -278,7 +279,7 @@ async function loadCandidates(
   // Load all candidates (no DB limit — offset pagination needs full set)
   query = query.order('event_score', { ascending: false, nullsFirst: false }).limit(500);
 
-  const { data } = await query;
+  const { data } = await readForPage<{ data: unknown; error: { message: string } | null }>(`studenten ${city.bundesland}`, () => query);
   return (data ?? []) as Event[];
 }
 

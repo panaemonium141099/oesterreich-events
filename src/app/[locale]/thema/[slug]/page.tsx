@@ -48,6 +48,7 @@ import { routing, type AppLocale } from '@/i18n/routing';
 import { bundeslandDisplayName } from '@/lib/i18n/bundesland-names';
 import { CATEGORY_MESSAGE_KEYS } from '@/lib/i18n/category-labels';
 import { dateLocaleFor } from '@/lib/i18n/date-locale';
+import { readForPage } from '@/lib/db/page-read';
 import { SITE_COUNTRY } from '@/lib/site-country';
 import { getSite } from '@/lib/site';
 
@@ -137,7 +138,7 @@ const BL_SLUG: Record<string, string> = {
 const loadThemeEventsCached = unstable_cache(
   async (category: string): Promise<ThemeEvent[]> => {
     const today = new Date().toISOString().slice(0, 10);
-    const { data, error } = await supabase
+    const { data } = await readForPage('thema', () => supabase
       .from('events')
       .select('id, title, slug, start_date, end_date, location_name, address, postal_code, bundesland, district, latitude, longitude, category, image_url, image_width, source_id, price_text, price_min, price_max, event_score')
       .eq('category', category)
@@ -148,10 +149,8 @@ const loadThemeEventsCached = unstable_cache(
       .gte('start_date', today)
       .order('event_score', { ascending: false, nullsFirst: false })
       .order('start_date', { ascending: true })
-      .limit(48);
-
-    if (error || !data) return [];
-    return data as ThemeEvent[];
+      .limit(48));
+    return (data ?? []) as ThemeEvent[];
   },
   // -v2: ohne Länderfilter gecachte Listen nicht weiter ausliefern
   ['thema-events-v2'],

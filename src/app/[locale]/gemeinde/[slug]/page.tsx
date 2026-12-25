@@ -76,6 +76,7 @@ import { routing, type AppLocale } from '@/i18n/routing';
 import { bilingualAlternates } from '@/lib/seo/canonical';
 import { bundeslandDisplayName, placeDisplayName } from '@/lib/i18n/bundesland-names';
 import { dateLocaleFor } from '@/lib/i18n/date-locale';
+import { readForPage } from '@/lib/db/page-read';
 import { SITE_COUNTRY } from '@/lib/site-country';
 import { Link as LocaleLink } from '@/i18n/navigation';
 import { resolveWasTunPlace, wasTunHref, wasTunRedirectSlug } from '@/lib/was-tun/places';
@@ -135,7 +136,7 @@ const loadNearbyEventsCached = unstable_cache(
     const { minLat, maxLat, minLng, maxLng } = bboxAround(lat, lng, radiusKm);
     const today = new Date().toISOString().slice(0, 10);
 
-    const { data, error } = await supabase
+    const { data } = await readForPage('gemeinde', () => supabase
       .from('events')
       .select('id, title, slug, start_date, end_date, location_name, address, postal_code, bundesland, district, latitude, longitude, category, image_url, image_width, source_id, price_text, price_min, price_max, event_score')
       .gte('start_date', today)
@@ -148,13 +149,11 @@ const loadNearbyEventsCached = unstable_cache(
       .gte('longitude', minLng).lte('longitude', maxLng)
       .order('event_score', { ascending: false, nullsFirst: false })
       .order('start_date', { ascending: true })
-      .limit(60);
-
-    if (error || !data) return [];
+      .limit(60));
 
     // Filter by actual haversine distance (bbox is rectangular, circle
     // is tighter). Keep only within radius.
-    return (data as NearbyEvent[])
+    return ((data ?? []) as NearbyEvent[])
       .map(e => {
         if (e.latitude == null || e.longitude == null) return null;
         const d = haversineKm(lat, lng, e.latitude, e.longitude);
