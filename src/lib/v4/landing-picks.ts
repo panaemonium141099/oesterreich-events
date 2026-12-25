@@ -290,15 +290,27 @@ export function pickWeekend(pool: Event[], excludeIds: Set<string>, count = WEEK
 
 // ─── Dorffeste ───────────────────────────────────────────────────────────
 
+/** Bild vorhanden und kein Zählpixel (image_width -1/null = nicht vermessen). */
+const hasUsableImage = (e: Event) =>
+  !!e.image_url && !(e.image_width != null && e.image_width >= 0 && e.image_width < 100);
+
 /**
- * Dorffeste: aus dem Pool (Fest-Tags oder Fest-Wort, 30 Tage, per
- * arrangeBySharpness geordnet) nur Zeilen, die `isDorffestEvent` bestehen; die besten `count`
- * nach Schärfe/Score, ohne Dubletten und ohne Events der vorigen Regale,
- * angezeigt in Terminfolge (das Regal ist eine Vorschau auf die nächsten
- * Wochen, keine Rangliste).
+ * Dorffeste: aus dem Pool (Fest-Tags oder Fest-Wort, 30 Tage, nach Score) nur
+ * Zeilen, die `isDorffestEvent` bestehen; Karten mit brauchbarem Bild zuerst,
+ * dann nach Score, jedes Fest je Ort einmal und ohne Events der vorigen
+ * Regale, angezeigt in Terminfolge (das Regal ist eine Vorschau auf die
+ * nächsten Wochen, keine Rangliste).
  */
+
 export function pickDorffeste(pool: Event[], excludeIds: Set<string>, count = DORFFESTE_COUNT): Event[] {
-  const fests = pool.filter(e => !excludeIds.has(e.id) && isDorffestEvent(e));
+  const seen = new Set<string>();
+  const fests = pool
+    .filter(e => !excludeIds.has(e.id) && isDorffestEvent(e))
+    .sort((a, b) => Number(hasUsableImage(b)) - Number(hasUsableImage(a)) || (b.event_score ?? 0) - (a.event_score ?? 0))
+    .filter(e => {
+      const key = `${(e.title ?? '').trim().toLowerCase()}::${(e.location_name ?? '').trim().toLowerCase()}`;
+      return !seen.has(key) && !!seen.add(key);
+    });
   return uniqueByTitleAndImage(fests)
     .slice(0, count)
     .sort((a, b) => a.start_date.localeCompare(b.start_date) || (b.event_score ?? 0) - (a.event_score ?? 0));

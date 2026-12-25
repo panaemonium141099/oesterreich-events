@@ -46,9 +46,9 @@ function siteCamera(): { lng: number; lat: number; zoom: number } {
  */
 export function landingMapCamera(format: 'wide' | 'compact'): { lng: number; lat: number; zoom: number } {
   if (getSite().country === 'AT') {
-    return format === 'wide' ? { lng: 11, lat: 47.6, zoom: 5.85 } : { lng: 13.35, lat: 46.35, zoom: 4.95 };
+    return format === 'wide' ? { lng: 11, lat: 47.6, zoom: 6.1 } : { lng: 13.35, lat: 46.35, zoom: 4.95 };
   }
-  return format === 'wide' ? { lng: 5.2, lat: 51.15, zoom: 4.7 } : { lng: 10.4, lat: 46.8, zoom: 3.3 };
+  return format === 'wide' ? { lng: 5.2, lat: 51.15, zoom: 4.85 } : { lng: 10.4, lat: 46.8, zoom: 3.3 };
 }
 
 export const DEFAULT_PIN_COLOR = 'd4b896';

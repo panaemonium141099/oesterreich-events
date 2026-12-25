@@ -418,7 +418,9 @@ node / next.js
   `docs/design/landing-redesign/`; Gestaltung seit 2026-12 Entwurf A
   „Silhouette“, `docs/design/landing-silhouette/`: Slogan in Anton und ein
   Wahrzeichen vor der Markenfarbe `--v4-brand`, je Tag ein Motiv aus
-  `src/lib/landing/landmark.ts`, keine Kästen, Schlussband in Markenfarbe): statische ISR-Shell (`revalidate = 3600`,
+  `src/lib/landing/landmark.ts`, keine Kästen, Schlussband in Markenfarbe; Rahmen
+  `.lt-wide` bis 1760 px für Kopfzeile, Bühne und Inhalt, die Regale zeigen
+  darin ganze Karten): statische ISR-Shell (`revalidate = 3600`,
   KEIN cookies()/auth im RSC-Pfad, Datenqueries über den cookie-freien
   Anon-Client in `src/lib/v4/get-landing-data.ts`). Kopf `Masthead` mit
   `DateLine` (Client-Insel: Wetter heute in Wien aus `loadTodayWeather()` in
@@ -832,7 +834,11 @@ npm run import:festivals     # data/festivals-upcoming.json → festivals + fest
   GET-Abrufe zusammen, bis dahin kamen von drei geloggten Versuchen der
   Startseite einer in der Datenbank an. Offen: die RPC
   `student_event_counts_by_bundesland` scheiterte am 25.12. in 9 von 11
-  Aufrufen, /studenten zeigt dann 0 je Stadt.
+  Aufrufen, /studenten zeigt dann 0 je Stadt. Die Hauptliste der Bundesländer
+  (nach Score) liest seit 25.12.2026 über `idx_events_bundesland_score_published`
+  (Migration `20261225160000`, in Prod ausgeführt): 0,3 ms statt 22.179
+  sortierter Zeilen. Auf .de (`region_id`) fehlt das Gegenstück, Bayern sortiert
+  38.284 Zeilen in 0,8 s.
 - Server-Watchdog (`/opt/app/watchdog.sh`, Kopie `docs/ops/server/`): prüft
   die App lokal (von außen weist die eigene Bot-Sperre den Server mit 403
   ab) und vergleicht die Lage ohne ihre Zahlen. Vorher löste jeder

@@ -18,19 +18,19 @@ import { dayRangeLabel, shortDateWithYear } from '@/lib/landing/day-labels';
 
 /** Der erste Eintrag jeder Spalte steht groß, die übrigen als Zeilen. */
 const row = (lead: boolean) => lead
-  ? 'press-haptic mb-4 block'
-  : 'press-haptic grid grid-cols-[104px_minmax(0,1fr)] items-center gap-4 py-2';
+  ? 'press-haptic mb-6 block'
+  : 'press-haptic grid grid-cols-[104px_minmax(0,1fr)] items-center gap-4 py-2.5 xl:grid-cols-[136px_minmax(0,1fr)] xl:gap-6';
 const img = (lead: boolean) => lead
-  ? 'mb-3 aspect-[16/9] w-full rounded-[14px] bg-[var(--v4-surface-elevated)] object-cover'
-  : 'h-[72px] w-[104px] rounded-[10px] bg-[var(--v4-surface-elevated)] object-cover';
+  ? 'mb-4 aspect-[16/9] w-full rounded-[14px] bg-[var(--v4-surface-elevated)] object-cover'
+  : 'h-[72px] w-[104px] xl:h-[92px] xl:w-[136px] rounded-[10px] bg-[var(--v4-surface-elevated)] object-cover';
 const name = (lead: boolean) => lead
-  ? 'block text-[21px] font-bold leading-[1.2] tracking-[-0.02em] text-[var(--v4-ink)]'
-  : 'line-clamp-2 text-[16px] font-semibold leading-[1.25] text-[var(--v4-ink)]';
+  ? 'block text-[21px] xl:text-[26px] font-bold leading-[1.2] tracking-[-0.02em] text-[var(--v4-ink)]'
+  : 'line-clamp-2 text-[16px] xl:text-[18px] font-semibold leading-[1.25] text-[var(--v4-ink)]';
 
 function Head({ title, href, all, testId }: { title: string; href: string; all: string; testId: string }) {
   return (
-    <div className="mb-4 flex items-baseline gap-3">
-      <h2 className="m-0 text-[25px] font-bold tracking-[-0.03em] md:text-[28px] text-[var(--v4-ink)]">{title}</h2>
+    <div className="mb-5 flex items-baseline md:mb-6 gap-3">
+      <h2 className="m-0 text-[25px] font-bold tracking-[-0.03em] md:text-[32px] xl:text-[36px] text-[var(--v4-ink)]">{title}</h2>
       <Link href={href} className="press-haptic ml-auto whitespace-nowrap text-[15px] font-semibold text-[var(--v4-brand-soft)] hover:text-white" data-testid={testId}>
         {all}
       </Link>
@@ -46,7 +46,7 @@ export function FestivalsBlog({ festivals, posts }: { festivals: LandingFestival
   const join = (from: string, to: string) => tShelves('range', { from, to });
 
   return (
-    <section className="mt-14 grid gap-12 md:mt-[72px] md:grid-cols-2 [&>*]:min-w-0" data-testid="festivals-blog">
+    <section className="mt-20 grid gap-x-14 gap-y-16 md:mt-28 md:grid-cols-2 xl:mt-36 xl:gap-x-24 [&>*]:min-w-0" data-testid="festivals-blog">
       {festivals.length > 0 && (
         <div data-testid="festivals-column">
           <Head title={t('festivals')} href="/festivals" all={t('allFestivals')} testId="festivals-all"/>
@@ -74,7 +74,7 @@ export function FestivalsBlog({ festivals, posts }: { festivals: LandingFestival
           <Head title={t('blog')} href="/blog" all={t('allPosts')} testId="blog-all"/>
           {posts.map((p, i) => (
             <Link key={p.slug} href={`/blog/${p.slug}`} className={row(i === 0)} data-track="landing_post_click" data-track-id={p.slug}>
-              <Image src={p.image} alt="" width={516} height={290} sizes={i === 0 ? '(max-width: 767px) 100vw, 516px' : '104px'} className={img(i === 0)}/>
+              <Image src={p.image} alt="" width={516} height={290} sizes={i === 0 ? '(max-width: 767px) 100vw, 44vw' : '136px'} className={img(i === 0)}/>
               <span className="block min-w-0">
                 <b className={name(i === 0)}>{p.title}</b>
                 <small className="mt-0.5 block text-[14px] text-[var(--v4-ink-70)]">

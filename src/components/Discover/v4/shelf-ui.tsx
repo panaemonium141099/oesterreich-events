@@ -52,8 +52,8 @@ export function Shelf({ title, sub, onAll, allHref, allLabel, children }: {
   const allClass = 'press-haptic ml-auto whitespace-nowrap text-[15px] font-semibold text-[var(--v4-brand-soft)] hover:text-white';
   return (
     <section className="mt-12 md:mt-16">
-      <div className="flex items-baseline gap-3.5 mb-3.5">
-        <h2 className="m-0 text-[25px] md:text-[28px] font-bold leading-[1.1] tracking-[-0.03em] text-[var(--v4-ink)]">{title}</h2>
+      <div className="flex items-baseline gap-3.5 mb-[var(--shelf-head,14px)]">
+        <h2 className="m-0 text-[25px] md:text-[length:var(--shelf-title,28px)] font-bold leading-[1.1] tracking-[-0.03em] text-[var(--v4-ink)]">{title}</h2>
         {sub && <span className="hidden md:inline text-[15px] text-[var(--v4-ink-50)]">{sub}</span>}
         {allHref ? (
           <Link href={allHref} className={allClass}>{allLabel ?? t('showAll')}</Link>
@@ -107,7 +107,7 @@ export function ShelfTrack({ trackRef, label, children }: {
       aria-label={label}
       data-more={more || undefined}
       onScroll={update}
-      className="v4-shelf-track flex gap-3.5 md:gap-5 overflow-x-auto thin-scroll snap-x pt-1 pb-1.5"
+      className="v4-shelf-track flex gap-3.5 md:gap-[var(--shelf-gap,20px)] overflow-x-auto thin-scroll snap-x pt-1 pb-1.5"
     >
       {children}
     </div>
@@ -256,7 +256,7 @@ export function ShelfCard({ ev, grid = false }: { ev: Event; grid?: boolean }) {
     <Link
       href={pending ? '#' : buildEventUrlV2(ev)}
       aria-disabled={pending || undefined}
-      className={'press-haptic block ' + (grid ? 'min-w-0' : 'shrink-0 snap-start w-[190px] md:w-[197px]')}
+      className={'press-haptic block ' + (grid ? 'min-w-0' : 'shrink-0 snap-start w-[190px] md:w-[var(--shelf-card,197px)]')}
     >
       <EventSquare ev={ev} sizes={grid ? '(max-width: 720px) 50vw, 220px' : '197px'} />
       {pending ? <CardTextSkeleton /> : (

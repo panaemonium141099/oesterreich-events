@@ -67,7 +67,7 @@ export function V4TopNav() {
       className="sticky top-0 z-30 h-16 border-b border-[var(--v4-hairline-2)] bg-[var(--v4-surface)]/95 backdrop-blur supports-[backdrop-filter]:bg-[var(--v4-surface)]/80"
       data-v4-topnav
     >
-      <div className="h-full max-w-[1180px] mx-auto px-4 md:px-6 lg:px-14 flex items-center gap-5 md:gap-3 xl:gap-5">
+      <div className={(pathname === '/' ? 'lt-wide ' : 'max-w-[1180px] mx-auto px-4 md:px-6 lg:px-14 ') + 'h-full flex items-center gap-5 md:gap-3 xl:gap-5'}>
         <Link href="/" className="press-haptic flex items-center" aria-label={t('home')}>
           <V4Logo />
         </Link>

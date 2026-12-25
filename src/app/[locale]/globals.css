@@ -1135,6 +1135,24 @@ button:active, a:active, [role="button"]:active {
   --v4-brand:      #c8553d;
   --v4-brand-soft: #ffb9a6;
 }
+/* Breiter Rahmen der Startseite: Kopfzeile, Bühne und Inhalt teilen Rand und
+   Höchstbreite. Die Regale zeigen darin je Breite 3, 4, 5 oder 6 ganze Karten
+   (shelf-ui.tsx liest die Werte, anderswo gelten seine festen Maße). */
+:root { --lt-wide: 1760px; --lt-gutter: 18px; }
+@media (min-width: 768px) { :root { --lt-gutter: clamp(40px, 4.5vw, 88px); } }
+.lt-wide { width: 100%; max-width: var(--lt-wide); margin-inline: auto; padding-inline: var(--lt-gutter); }
+@media (min-width: 768px) {
+  .lt-wide {
+    --shelf-n: 3;
+    --shelf-gap: 24px;
+    --shelf-head: 24px;
+    --shelf-title: 32px;
+    --shelf-card: calc((100% - (var(--shelf-n) - 1) * var(--shelf-gap)) / var(--shelf-n));
+  }
+}
+@media (min-width: 1024px) { .lt-wide { --shelf-n: 4; } }
+@media (min-width: 1280px) { .lt-wide { --shelf-n: 5; --shelf-gap: 28px; --shelf-title: 36px; } }
+@media (min-width: 1720px) { .lt-wide { --shelf-n: 6; } }
 .lt-hero {
   --title: calc(92vw / (var(--chars) * 0.43));
   --date-h: 58px;
@@ -1148,10 +1166,10 @@ button:active, a:active, [role="button"]:active {
 .lt-hero-date {
   --v4-ink: #0a0a0c;
   --v4-ink-50: #0a0a0c;
-  max-width: 1180px;
+  max-width: var(--lt-wide);
   margin: 0 auto;
   height: var(--date-h);
-  padding: 20px 56px 0;
+  padding: 20px var(--lt-gutter) 0;
 }
 .lt-hero-title {
   margin: 0;
@@ -1188,8 +1206,8 @@ button:active, a:active, [role="button"]:active {
   position: absolute;
   z-index: 2;
   bottom: 40px;
-  left: max(56px, calc(50% - 534px));
-  width: min(640px, calc(100% - 112px));
+  left: calc(max(0px, 50% - var(--lt-wide) / 2) + var(--lt-gutter));
+  width: min(680px, calc(100% - 2 * var(--lt-gutter)));
 }
 .lt-hero-credit {
   position: absolute;

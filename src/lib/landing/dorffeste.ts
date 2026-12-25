@@ -69,11 +69,15 @@ const WEAK = /fest(e|es|l|ln|erl)?(?![a-zäöüß])|frühschoppen|fruehschoppen|
 const NEVER = pattern([
   'manifest', 'hochfest', 'reformationsfest', 'festmesse', 'festgottesdienst',
   'festkonzert', 'ausstellung', 'vortrag', 'lesung', 'kellergassenführung',
+  'wort gottes', 'kasperl',
 ]);
+/** Kirchlicher Feiertag statt Fest („Messen zum Fest der Hl. Drei Könige“). */
+const HOLY_DAY = /fest (der|des) (hl|heilig|erscheinung)/;
+const isNever = (t: string) => NEVER.test(t) || HOLY_DAY.test(t);
 
 export function isDorffestTitle(title: string | null | undefined): boolean {
   const t = (title ?? '').toLowerCase();
-  return !!t && !NEVER.test(t) && (STRONG.test(t) || WEAK.test(t));
+  return !!t && !isNever(t) && (STRONG.test(t) || WEAK.test(t));
 }
 
 export interface DorffestCandidate {
@@ -89,7 +93,7 @@ const isTicketFeed = (e: DorffestCandidate) => /eventim/i.test(e.source_name ?? 
 /** Starkes Wort reicht; schwaches nur als eingeordnetes Fest außerhalb des Ticket-Feeds. */
 export function isDorffestEvent(e: DorffestCandidate): boolean {
   const t = (e.title ?? '').toLowerCase();
-  if (!t || NEVER.test(t)) return false;
+  if (!t || isNever(t)) return false;
   if (STRONG.test(t)) return true;
   if (!WEAK.test(t) || isTicketFeed(e)) return false;
   return e.category === FEST_CATEGORY || (e.tags ?? []).some(tag => TAG_SET.has(tag));

@@ -18,7 +18,7 @@ import { Link as LocaleLink } from '@/i18n/navigation';
 import { MAPBOX_ATTRIBUTION_LINKS, landingMapCamera, mapStaticImage, type MapPin } from '@/lib/v4/map-static-url';
 
 /** Logische Bildgrößen: Band ab 640 px, darunter das kompakte Bild. Die Kachel hat dasselbe Seitenverhältnis, nichts wird beschnitten. */
-export const MAP_WIDE = { width: 1068, height: 420 } as const;
+export const MAP_WIDE = { width: 1280, height: 480 } as const;
 export const MAP_COMPACT = { width: 400, height: 360 } as const;
 /** Farbe der Pins: die Markenfarbe (--v4-brand). */
 export const MAP_PIN_COLOR = 'c8553d';
@@ -42,7 +42,7 @@ export function MapTile({
     <section className={className} data-testid="map-tile">
       <LocaleLink
         href="/map"
-        className="press-haptic group relative block aspect-[400/360] overflow-hidden rounded-[16px] bg-[#1d1d20] sm:aspect-[1068/420]"
+        className="press-haptic group relative block aspect-[400/360] overflow-hidden rounded-[16px] bg-[#1d1d20] sm:aspect-[1280/480]"
         data-track="landing_map_open"
       >
         {wide && compact && (
@@ -65,12 +65,12 @@ export function MapTile({
         {/* Abdunkelung hinter dem Text; die Maske spart das Mapbox-Logo links
             unten aus, es muss sichtbar bleiben (Mapbox Attribution Guide). */}
         <div
-          className="absolute inset-0 bg-[linear-gradient(0deg,rgba(10,10,12,0.94)_30%,transparent_66%)] [mask-image:radial-gradient(130px_34px_at_52px_calc(100%-14px),transparent_55%,#000)] sm:bg-[linear-gradient(90deg,rgba(10,10,12,0.94)_12%,transparent_42%)]"
+          className="absolute inset-0 bg-[linear-gradient(0deg,rgba(10,10,12,0.94)_30%,transparent_66%)] [mask-image:radial-gradient(130px_34px_at_52px_calc(100%-14px),transparent_55%,#000)] xl:[mask-image:radial-gradient(170px_44px_at_66px_calc(100%-18px),transparent_55%,#000)] sm:bg-[linear-gradient(90deg,rgba(10,10,12,0.94)_12%,transparent_42%)]"
           aria-hidden="true"
         />
         {/* bottom-9: darunter steht das Mapbox-Logo, es muss frei bleiben. */}
-        <div className="absolute inset-x-5 bottom-9 md:inset-x-8">
-          <h2 className="m-0 text-[28px] font-bold leading-[1.08] tracking-[-0.03em] text-[var(--v4-ink)] md:text-[38px]">{t('title')}</h2>
+        <div className="absolute inset-x-5 bottom-9 md:inset-x-8 xl:inset-x-14 xl:bottom-16">
+          <h2 className="m-0 text-[28px] font-bold leading-[1.08] tracking-[-0.03em] text-[var(--v4-ink)] md:text-[32px] xl:text-[50px]">{t('title')}</h2>
           <p className="m-0 mt-1.5 max-w-[20em] text-[15.5px] text-[var(--v4-ink-70)]">{t('subtitle')}</p>
           <b className="mt-4 inline-block rounded-[11px] bg-[var(--v4-brand)] px-5 py-3 text-[15.5px] font-bold text-[#0a0a0c] transition-colors group-hover:bg-[var(--v4-brand-soft)]">
             {t('open')}

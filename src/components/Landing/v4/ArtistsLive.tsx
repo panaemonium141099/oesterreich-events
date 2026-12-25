@@ -132,8 +132,8 @@ export function ArtistsLive({ artists, className }: { artists: LandingArtistLive
       aria-labelledby="artists-live-title"
       data-testid="artists-live"
     >
-      <div className="mb-4 flex items-baseline gap-3">
-        <h2 id="artists-live-title" className="m-0 text-[25px] font-bold tracking-[-0.03em] text-[var(--v4-ink)] md:text-[28px]">
+      <div className="mb-6 flex items-baseline gap-3">
+        <h2 id="artists-live-title" className="m-0 text-[25px] font-bold tracking-[-0.03em] text-[var(--v4-ink)] md:text-[32px] xl:text-[36px]">
           {t('title')}
         </h2>
         <LocaleLink
@@ -145,16 +145,16 @@ export function ArtistsLive({ artists, className }: { artists: LandingArtistLive
         </LocaleLink>
       </div>
 
-      <ul className="m-0 grid list-none gap-x-8 gap-y-4 p-0 lg:grid-cols-3">
+      <ul className="m-0 grid list-none gap-x-10 gap-y-6 p-0 lg:grid-cols-3 xl:gap-x-16">
         {rows.map(artist => {
           const isFollowed = signedIn && followed.has(normalizeArtistName(artist.name));
           return (
             <li
               key={artist.artistId}
-              className="grid h-[76px] grid-cols-[76px_minmax(0,1fr)_88px] items-center gap-3.5"
+              className="grid h-[76px] grid-cols-[76px_minmax(0,1fr)_88px] items-center gap-3.5 xl:h-[112px] xl:grid-cols-[112px_minmax(0,1fr)_88px] xl:gap-5"
             >
               <span
-                className="flex h-[76px] w-[76px] items-center justify-center overflow-hidden rounded-full bg-[var(--v4-surface-elevated)] text-[24px] font-bold text-[var(--v4-ink-70)]"
+                className="flex h-[76px] w-[76px] xl:h-[112px] xl:w-[112px] items-center justify-center overflow-hidden rounded-full bg-[var(--v4-surface-elevated)] text-[24px] font-bold text-[var(--v4-ink-70)]"
                 aria-hidden="true"
               >
                 {artist.image ? (
@@ -168,7 +168,7 @@ export function ArtistsLive({ artists, className }: { artists: LandingArtistLive
                 data-track="landing_artist_event"
                 data-track-id={artist.event.id}
               >
-                <span className="line-clamp-2 text-[16px] font-semibold leading-[1.2] text-[var(--v4-ink)]">{artist.name}</span>
+                <span className="line-clamp-2 text-[16px] xl:text-[19px] font-semibold leading-[1.2] text-[var(--v4-ink)]">{artist.name}</span>
                 <span className="mt-0.5 block truncate text-[13.5px] text-[var(--v4-ink-70)]" suppressHydrationWarning>
                   {artistWhenLabel(artist.event, locale, t)}
                 </span>
@@ -200,7 +200,7 @@ export function ArtistsLive({ artists, className }: { artists: LandingArtistLive
         })}
       </ul>
 
-      <p className="m-0 mt-4 text-[13.5px] text-[var(--v4-ink-70)]" role="status">
+      <p className="m-0 mt-6 text-[13.5px] text-[var(--v4-ink-70)]" role="status">
         {notice ?? t('hint')}
       </p>
     </section>

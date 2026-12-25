@@ -254,7 +254,12 @@ const SEASON_POOL = 40;
 const PROGRAM_POOL = 60;
 const PINS_POOL = 60;
 const WEEKEND_POOL = 40;
-const DORFFESTE_POOL = 60;
+/**
+ * Alle Kandidaten, nicht nur die bestbewerteten: am 25.12.2026 waren von 462
+ * Treffern 38 Dorffeste, unter den besten 60 aber nur 7 (Rest „Winterfest“,
+ * „Festsaal“, Festkonzerte), das Regal stand halb leer.
+ */
+const DORFFESTE_POOL = 600;
 const ARTISTS_POOL = 120;
 /** Künstler-Zeilen der Abfrage; ein Event trägt selten mehr als drei. */
 const ARTISTS_ROWS = 400;
@@ -315,10 +320,15 @@ async function getLandingDataInner(now: Date): Promise<{ data: LandingData; fail
   // Dorffeste: Fest-Tag ODER Fest-Wort im Titel (der Classifier vergibt
   // kaum Fest-Tags: 3 von 116 Fest-Titeln, 2026-10-30), ohne Festivals;
   // die Auswahl prüft den Titel (dorffeste.ts). Datumsfenster über
-  // idx_events_start_date, ~200 Zeilen je 30 Tage.
+  // idx_events_country_start_published, ~450 Zeilen je 30 Tage (die Karte
+  // braucht die Beschreibung nicht).
   const dorffesteBase = () => DORFFEST_POOL_EXCLUDE.reduce(
     (q, pattern) => q.not('title', 'ilike', pattern),
-    publishedAt()
+    supabase
+      .from('events')
+      .select(eventCols.replace(',description', ''))
+      .eq('publish_status', 'published')
+      .eq('country', SITE_COUNTRY)
       .gte('start_date', nowIso)
       .lte('start_date', dorffesteEnd.toISOString())
       .or(DORFFEST_POOL_FILTER),
@@ -329,7 +339,7 @@ async function getLandingDataInner(now: Date): Promise<{ data: LandingData; fail
 
   const [
     tipSharpRes, tipRes, featuredRes, seasonRes, programRes, pinsRes,
-    weekendSharpRes, weekendRes, dorffesteSharpRes, dorffesteRes, artistsRes, festivalsRes, activitiesRes, statsRes,
+    weekendSharpRes, weekendRes, dorffesteRes, artistsRes, festivalsRes, activitiesRes, statsRes,
   ] = await Promise.all([
     // Tipp-Fallback: bestgescortes Event mit scharfem Bild der nächsten 7 Tage.
     withRetry('tipSharp', () => byScore(sharp(tipBase())).limit(TIP_POOL), failed),
@@ -374,8 +384,7 @@ async function getLandingDataInner(now: Date): Promise<{ data: LandingData; fail
     // Wochenende: Fr bis So (Wiener Tage), ab jetzt, wenn das Wochenende läuft.
     withRetry('weekendSharp', () => byScore(sharp(weekendBase())).limit(WEEKEND_POOL), failed),
     withRetry('weekend', () => byScore(weekendBase()).limit(WEEKEND_POOL), failed),
-    // Dorffeste: 30 Tage voraus, scharfe Bilder zuerst wie beim Wochenende.
-    withRetry('dorffesteSharp', () => byScore(sharp(dorffesteBase())).limit(DORFFESTE_POOL), failed),
+    // Dorffeste: 30 Tage voraus, der ganze Pool in einer Abfrage.
     withRetry('dorffeste', () => byScore(dorffesteBase()).limit(DORFFESTE_POOL), failed),
     // Diese Woche live: Künstler-Zeilen des Feeds mit ihrem Event der
     // nächsten 7 Tage, nach Score. Die Abfrage geht von `event_artists` aus
@@ -447,7 +456,7 @@ async function getLandingDataInner(now: Date): Promise<{ data: LandingData; fail
       .sort((a, b) => Number(titleMatchesSeason(b.title, season)) - Number(titleMatchesSeason(a.title, season))),
     programPool: rows<Event>(programRes),
     weekendPool: arrangeBySharpness(weekendSharpRes.data, weekendRes.data),
-    dorffestePool: arrangeBySharpness(dorffesteSharpRes.data, dorffesteRes.data),
+    dorffestePool: rows<Event>(dorffesteRes),
     today,
     now,
   });
