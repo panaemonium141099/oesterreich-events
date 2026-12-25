@@ -19,6 +19,7 @@
  * Index-Schwelle statt mit 500 zu antworten.
  */
 
+import { readForPage } from '@/lib/db/page-read';
 import { unstable_cache } from 'next/cache';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { bboxAround } from '@/lib/gemeinden/data';
@@ -102,19 +103,19 @@ function toKey(params: Record<string, string>): string {
 const loadEventsCached = unstable_cache(
   async (scopeKey: string): Promise<{ events: WasTunEvent[]; total: number; pool: WasTunEvent[] }> => {
     const [page, pool] = await Promise.all([
-      eventsInScope(scopeKey, EVENT_COLUMNS, true)
+      readForPage('was-tun events', () => eventsInScope(scopeKey, EVENT_COLUMNS, true)
         .order('start_date', { ascending: true })
         .order('id', { ascending: true })
-        .limit(EVENTS_FIRST_PAGE),
+        .limit(EVENTS_FIRST_PAGE)),
       eventsInScope(scopeKey, EVENT_COLUMNS, false)
         .order('event_score', { ascending: false, nullsFirst: false })
         .order('start_date', { ascending: true })
         .limit(SHELF_POOL),
     ]);
-    const events = page.error || !page.data ? [] : (page.data as unknown as WasTunEvent[]);
+    const events = (page.data ?? []) as unknown as WasTunEvent[];
     return {
       events,
-      // Ohne Zählung (Fehler) wenigstens die geladene Seite.
+      // Ohne Zählung wenigstens die geladene Seite.
       total: typeof page.count === 'number' ? page.count : events.length,
       pool: pool.error || !pool.data ? [] : (pool.data as unknown as WasTunEvent[]),
     };
@@ -144,13 +145,13 @@ const loadActivitiesCached = unstable_cache(
     // Themenfilter wie in /api/activities.
     const setting = params.get('setting');
     if (setting) query = query.eq('setting', setting);
-    const { data, error, count } = await query
+    query = query
       .order('quality_score', { ascending: false })
       .order('id', { ascending: true })
       .limit(ACTIVITIES_FIRST_PAGE + 1);
-    if (error || !data) return { activities: [], total: 0, nextCursor: null };
+    const { data, count } = await readForPage('was-tun activities', () => query);
 
-    const rows = data as unknown as Array<WasTunActivity & { quality_score: number }>;
+    const rows = (data ?? []) as unknown as Array<WasTunActivity & { quality_score: number }>;
     const hasMore = rows.length > ACTIVITIES_FIRST_PAGE;
     const activities = hasMore ? rows.slice(0, ACTIVITIES_FIRST_PAGE) : rows;
     const last = activities[activities.length - 1];

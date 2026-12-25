@@ -27,6 +27,7 @@ import { STADT_TO_GEMEINDE } from './hubs/city-hubs';
 import { bundeslandDisplayName } from './i18n/bundesland-names';
 import { CATEGORY_MESSAGE_KEYS } from './i18n/category-labels';
 import type { AppLocale } from '@/i18n/routing';
+import { readForPage } from '@/lib/db/page-read';
 import { SITE_COUNTRY } from '@/lib/site-country';
 import { landingShelfConfig, loadShelfPool, type LandingShelves } from './hubs/shelf-pool';
 import { getSite } from '@/lib/site';
@@ -361,10 +362,10 @@ async function queryEvents(
 
   // City filter (venue.city + address fallback)
   if (params.city) {
-    const { data: venues } = await supabase
+    const { data: venues } = await readForPage('venues', () => supabase
       .from('venues')
       .select('id')
-      .ilike('city', params.city);
+      .ilike('city', params.city!));
 
     const venueIds = (venues ?? []).map(
       (v: { id: string }) => v.id,
@@ -399,7 +400,10 @@ async function queryEvents(
 
   query = query.limit(PAGE_SIZE);
 
-  const { data, count } = await query;
+  const { data, count } = await readForPage<{ data: unknown; count: number | null; error: { message: string } | null }>(
+    `hub ${params.bundesland ?? params.city ?? ''}`,
+    () => query,
+  );
 
   return {
     events: (data ?? []) as Event[],
