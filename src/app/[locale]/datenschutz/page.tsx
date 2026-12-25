@@ -6,13 +6,15 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { deOnlyAlternates } from '@/lib/seo/canonical';
 import { getSite } from '@/lib/site';
+import { hasFeature } from '@/lib/site/features';
+import { isGygWidgetEnabled } from '@/lib/affiliate/gyg-links';
 
 const site = getSite();
 
 export const revalidate = 86400; // ISR: revalidate every 24 hours
 
 export const metadata: Metadata = {
-  title: `Datenschutzerklärung — ${site.brand}`,
+  title: `Datenschutzerklärung | ${site.brand}`,
   description: 'Datenschutzerklärung und Informationen zur Verarbeitung personenbezogener Daten.',
   alternates: deOnlyAlternates('/datenschutz'),
 };
@@ -63,10 +65,12 @@ export default function DatenschutzPage() {
             <ul className="list-disc list-inside mt-3 space-y-1.5">
               <li><span className="text-white/90">Kontodaten:</span> Name (Vor- und Nachname), E-Mail-Adresse, Passwort (verschlüsselt)</li>
               <li><span className="text-white/90">Profildaten:</span> Geburtsdatum, Telefonnummer, Adresse (Straße, PLZ, Ort, Land)</li>
-              <li><span className="text-white/90">Standortdaten:</span> Ungefährer Standort (nur bei ausdrücklicher Zustimmung, zur Anzeige nahegelegener Events)</li>
+              <li><span className="text-white/90">Standortdaten:</span> Ungefährer Standort (nur bei ausdrücklicher Zustimmung, zur Anzeige nahegelegener Events). Bei Konten, die vor September 2026 genutzt wurden, kann zusätzlich ein aus der IP-Adresse abgeleiteter ungefährer Ort gespeichert sein.</li>
               <li><span className="text-white/90">Nutzungsdaten:</span> Aufgerufene Seiten, Interaktionen mit Events, Suchbegriffe, Zeitpunkt und Dauer des Zugriffs</li>
+              {hasFeature('social') && (
               <li><span className="text-white/90">Social-Features:</span> Erstellte Beiträge, Kommentare, Likes, Event-Teilnahmen</li>
-              <li><span className="text-white/90">Technische Daten:</span> IP-Adresse, Browsertyp, Betriebssystem, Gerätetyp</li>
+              )}
+              <li><span className="text-white/90">Technische Daten:</span> IP-Adresse, Browserkennung (Browser, Betriebssystem, Gerätetyp), Land des Zugriffs</li>
             </ul>
           </section>
 
@@ -88,8 +92,10 @@ export default function DatenschutzPage() {
             <ul className="list-disc list-inside mt-3 space-y-1.5">
               <li>Bereitstellung und Verwaltung Ihres Benutzerkontos</li>
               <li>Anzeige und Empfehlung relevanter Events basierend auf Ihren Interessen und Ihrem Standort</li>
+              {hasFeature('social') && (
               <li>Ermöglichung sozialer Features (Beiträge, Kommentare, Likes, Event-Teilnahmen)</li>
-              <li>Verbesserung und Weiterentwicklung der Plattform durch anonymisierte Nutzungsanalysen</li>
+              )}
+              <li>Verbesserung und Weiterentwicklung der Plattform durch eigene Nutzungsanalysen (siehe Abschnitt 5)</li>
               <li>Versand von Event-Empfehlungen und Neuigkeiten per E-Mail (nur bei ausdrücklicher Zustimmung)</li>
               <li>Gewährleistung der technischen Sicherheit und Stabilität</li>
             </ul>
@@ -100,7 +106,7 @@ export default function DatenschutzPage() {
             <h2 className="text-lg font-semibold text-white mb-3">5. Cookies und Tracking</h2>
             <p>Unsere Website verwendet folgende Arten von Cookies:</p>
             <ul className="list-disc list-inside mt-3 space-y-1.5">
-              <li><span className="text-white/90">Notwendige Cookies:</span> Erforderlich für die Grundfunktionalität der Website (Session-Verwaltung, Authentifizierung). Diese Cookies können nicht deaktiviert werden.</li>
+              <li><span className="text-white/90">Notwendige Cookies:</span> Erforderlich für die Grundfunktionalität der Website (Session-Verwaltung, Authentifizierung) und den Schutz vor automatisierten Zugriffen (Cloudflare, siehe Abschnitt 6). Diese Cookies können nicht deaktiviert werden.</li>
               {adsBuiltIn() && (
               <li><span className="text-white/90">Werbe-Cookies (nur mit Ihrer Einwilligung):</span> Wir binden Anzeigen über Google AdSense ein. Dabei können Cookies und ähnliche Technologien eingesetzt werden, um Anzeigen auszuliefern, deren Leistung zu messen und Missbrauch zu verhindern.</li>
               )}
@@ -156,19 +162,29 @@ export default function DatenschutzPage() {
             </p>
             </>)}
             <p className="mt-3">
-              Die Reichweitenmessung erfolgt weiterhin über das cookielose Vercel-Analytics
-              (siehe Abschnitt 6) sowie eine eigene, cookielose Statistik. Sind Sie angemeldet, ist sie Ihrem Konto zugeordnet.
+              Die Reichweite messen wir mit einer eigenen Statistik ohne Cookies und ohne
+              Dienst eines anderen Anbieters. Sie läuft auf unserem Server und erfasst die
+              aufgerufene und die verweisende Seite, Interaktionen wie Klicks auf Ticketlinks,
+              Zeitpunkt, Browserkennung, das Land des Zugriffs und eine zufällige
+              Sitzungsnummer. Die Sitzungsnummer liegt im Sitzungsspeicher Ihres Browsers und
+              verschwindet, wenn Sie den Tab schließen. Ihre IP-Adresse speichern wir in dieser
+              Statistik nicht, sondern nur einen daraus mit einem geheimen Schlüssel berechneten
+              Wert. Er zeigt uns, ob Aufrufe von derselben Adresse kommen, und hilft beim Erkennen
+              automatisierter Zugriffe. Sind Sie angemeldet, ist die Statistik Ihrem Konto
+              zugeordnet. Rechtsgrundlage ist unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).
+              Die Speicherdauer steht in Abschnitt 8.
             </p>
             <p className="mt-3">
               Sie können Cookies jederzeit in Ihren Browsereinstellungen verwalten oder löschen.
             </p>
           </section>
 
+          {hasFeature('newsletter') && (<>
           {/* Newsletter */}
           <section>
             <h2 className="text-lg font-semibold text-white mb-3">Event-Newsletter</h2>
             <p>
-              Sie können unseren wöchentlichen Event-Newsletter abonnieren — auch ohne
+              Sie können unseren wöchentlichen Event-Newsletter abonnieren, auch ohne
               Benutzerkonto. Dabei speichern wir Ihre E-Mail-Adresse und die gewählte
               Region. Die Anmeldung erfolgt im Double-Opt-in-Verfahren: Der Versand
               beginnt erst, nachdem Sie die Anmeldung über den Bestätigungslink in
@@ -187,7 +203,7 @@ export default function DatenschutzPage() {
             <h2 className="text-lg font-semibold text-white mb-3">Event-Erinnerungen per E-Mail</h2>
             <p>
               Sie können sich zu einzelnen Veranstaltungen per E-Mail erinnern
-              lassen — auch ohne Benutzerkonto. Dabei speichern wir Ihre
+              lassen, auch ohne Benutzerkonto. Dabei speichern wir Ihre
               E-Mail-Adresse und die jeweilige Veranstaltung. Die Anmeldung
               erfolgt im Double-Opt-in-Verfahren; erinnert wird ausschließlich
               zu der gewählten Veranstaltung (zwei Tage vorher sowie am
@@ -199,26 +215,43 @@ export default function DatenschutzPage() {
               nutzen wir den Dienstleister Brevo (siehe Abschnitt 6).
             </p>
           </section>
+          </>)}
 
           {/* 6. Drittanbieter */}
           <section>
             <h2 className="text-lg font-semibold text-white mb-3">6. Drittanbieter und Auftragsverarbeiter</h2>
             <p>Zur Bereitstellung unserer Dienste setzen wir folgende Drittanbieter ein:</p>
 
+            <h3 className="text-base font-medium text-white/90 mt-4 mb-2">Hetzner (Server)</h3>
+            <p>
+              Website, Datenbank, Benutzerkonten, hochgeladene Bilder und unser E-Mail-Postfach
+              betreiben wir selbst auf einem gemieteten Server in Helsinki, Finnland (EU). Für
+              Datenbank und Anmeldung nutzen wir die Software Supabase auf diesem Server; an
+              das Unternehmen Supabase werden dabei keine Daten übermittelt.
+              Anbieter des Servers: Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Deutschland.
+            </p>
+
+            <h3 className="text-base font-medium text-white/90 mt-4 mb-2">Cloudflare (Auslieferung und Schutz der Website)</h3>
+            <p>
+              Aufrufe unserer Website laufen über das Netzwerk von Cloudflare. Es wehrt Angriffe
+              und automatisierte Zugriffe ab und liefert Bilder und andere feste Dateien aus einem
+              Zwischenspeicher. Cloudflare verarbeitet dabei Ihre IP-Adresse, die aufgerufene Adresse
+              und technische Angaben Ihres Browsers und teilt uns das Land des Zugriffs mit. Zur
+              Unterscheidung von Menschen und Programmen kann Cloudflare eine Prüfung anzeigen und
+              dafür ein notwendiges Cookie setzen.
+              Anbieter: Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, USA. Eine
+              Übermittlung in die USA ist möglich; Cloudflare ist nach eigenen Angaben unter dem
+              EU-US Data Privacy Framework zertifiziert.
+            </p>
+
             <h3 className="text-base font-medium text-white/90 mt-4 mb-2">Brevo (E-Mail-Versand)</h3>
             <p>
-              Für den Versand von Newsletter- und Benachrichtigungs-E-Mails verwenden
+              Für den Versand unserer E-Mails (Anmeldung und Bestätigung, Benachrichtigungen
+              {hasFeature('newsletter') ? ', Newsletter' : ''} und Antworten auf Anfragen) verwenden
               wir Brevo. Dabei werden E-Mail-Adresse und Versanddaten verarbeitet.
               Anbieter: Sendinblue GmbH (Brevo), Köpenicker Str. 126, 10179 Berlin,
               Deutschland. Es besteht ein Auftragsverarbeitungsvertrag; die
               Verarbeitung erfolgt innerhalb der EU.
-            </p>
-
-            <h3 className="text-base font-medium text-white/90 mt-4 mb-2">Supabase (Datenbank & Authentifizierung)</h3>
-            <p>
-              Wir verwenden Supabase für die Datenspeicherung und Benutzerauthentifizierung.
-              Die Daten werden auf Servern in Frankfurt am Main (EU) gespeichert.
-              Anbieter: Supabase Inc., USA. Es besteht ein Auftragsverarbeitungsvertrag.
             </p>
 
             <h3 className="text-base font-medium text-white/90 mt-4 mb-2">Mapbox (Kartendienst)</h3>
@@ -244,35 +277,69 @@ export default function DatenschutzPage() {
               Anbieter: Spotify AB, Schweden.
             </p>
 
-            <h3 className="text-base font-medium text-white/90 mt-4 mb-2">Reichweitenmessung (Vercel Analytics)</h3>
+            <h3 className="text-base font-medium text-white/90 mt-4 mb-2">OpenAI und Google Gemini (Smart-Suche)</h3>
             <p>
-              Wir nutzen Vercel Analytics zur cookielosen, anonymen Messung der Reichweite und
-              Nutzung unserer Website. Anbieter: Vercel Inc., 340 S Lemon Ave #4133, Walnut,
-              CA 91789, USA. Es werden keine Cookies gesetzt, keine personenbezogenen Daten
-              gespeichert und kein Tracking-Profil erstellt — gemessen werden ausschließlich
-              aggregierte Seitenaufrufe und Geräte-/Browser-Klassen. Weitere Informationen in der{' '}
-              <a
-                href="https://vercel.com/legal/privacy-policy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-white/90 underline underline-offset-2 hover:text-white transition-colors"
-              >
-                Datenschutzerklärung von Vercel
-              </a>
-              .
+              Wenn Sie die Smart-Suche verwenden, senden wir den eingegebenen Suchtext an einen
+              KI-Dienst, der ihn in Suchfilter übersetzt. Das ist OpenAI, bei einem Ausfall
+              Google (Gemini). Ihren Namen, Ihr Konto und Ihre IP-Adresse übermitteln wir dabei
+              nicht. Bitte geben Sie in die Suche keine persönlichen Angaben ein. Eine Verarbeitung
+              in den USA ist möglich.
             </p>
 
-            <h3 className="text-base font-medium text-white/90 mt-4 mb-2">Affiliate-Kooperationen (in Prüfung)</h3>
+            <h3 className="text-base font-medium text-white/90 mt-4 mb-2">Open-Meteo (Wetter)</h3>
             <p>
-              Wir prüfen derzeit Affiliate-Kooperationen mit Ticket-Vendorn. Sobald eine solche
-              Kooperation live geht, kann beim Klick auf externe Ticket-Buttons ein
-              Tracking-Parameter (z.&nbsp;B. eine pseudonyme Click-ID) an den jeweiligen Vendor
-              übermittelt werden, damit die Vermittlung nachvollzogen werden kann und wir eine
-              Provision erhalten. Diese Verarbeitung erfolgt auf Grundlage berechtigten Interesses
-              (Art. 6 Abs. 1 lit. f DSGVO) an der Finanzierung der Plattform. Die Ticketabwicklung
-              selbst läuft vollständig beim jeweiligen Vendor. Die konkret eingesetzten Partner und
-              Tracking-Netzwerke werden hier ergänzt, sobald eine Kooperation tatsächlich aktiv ist.
+              Für die Wetteranzeige auf der Startseite ruft Ihr Browser Daten bei Open-Meteo ab.
+              Dabei werden Ihre IP-Adresse und die Koordinaten des angezeigten Orts übertragen. Haben
+              Sie Ihren Standort freigegeben, ist das Ihr auf rund einen Kilometer gerundeter Standort,
+              sonst {site.weatherPlace.name}.
+              Anbieter: OpenMeteo GmbH, Hintere Schilligmatte 6, 6463 Bürglen (UR), Schweiz.
             </p>
+
+            {hasFeature('social') && (<>
+            <h3 className="text-base font-medium text-white/90 mt-4 mb-2">OpenStreetMap (Ortssuche beim Planen)</h3>
+            <p>
+              Geben Sie beim Erstellen eines Plans einen Ort ein, fragt Ihr Browser passende
+              Vorschläge beim Dienst Nominatim ab. Übertragen werden Ihre IP-Adresse und der
+              eingegebene Text. Anbieter: OpenStreetMap Foundation, St John&rsquo;s Innovation Centre,
+              Cowley Road, Cambridge, CB4 0WS, Vereinigtes Königreich.
+            </p>
+            </>)}
+
+            <h3 className="text-base font-medium text-white/90 mt-4 mb-2">Bilder der Veranstalter und Quellen</h3>
+            <p>
+              Einen Teil der Veranstaltungsbilder lädt Ihr Browser direkt von den Servern der
+              Veranstalter, Tourismusverbände oder Ticketanbieter, von denen die Veranstaltung stammt. Diese
+              erhalten dabei Ihre IP-Adresse und technische Angaben Ihres Browsers. Woher eine
+              Veranstaltung stammt, steht auf ihrer Seite.
+            </p>
+
+            <h3 className="text-base font-medium text-white/90 mt-4 mb-2">Push-Mitteilungen</h3>
+            <p>
+              Erlauben Sie Mitteilungen im Browser oder in der App, stellt sie der Push-Dienst Ihres
+              Browser- oder Geräteherstellers zu, bei der App zusätzlich über den Dienst Expo. Sie
+              können Mitteilungen jederzeit in den Einstellungen Ihres Geräts abschalten.
+            </p>
+
+            <h3 className="text-base font-medium text-white/90 mt-4 mb-2">Partnerlinks</h3>
+            <p>
+              Manche Links führen zu Partnern, von denen wir eine Provision erhalten, wenn Sie dort
+              kaufen oder buchen. Das sind Ticketlinks zu Eventim und oeticket (CTS Eventim),
+              Links zu Touren bei GetYourGuide und Links zu Unterkünften bei Booking.com über das
+              Netzwerk CJ Affiliate. Beim Klick übermittelt der Link unsere Partnerkennung und
+              teils die Stelle auf unserer Website, an der er steht, aber weder Ihren Namen noch Ihr
+              Konto. Der Partner und das Netzwerk können danach eigene Cookies setzen, um die
+              Vermittlung zuzuordnen. Dafür gelten deren Datenschutzerklärungen. Kauf und Buchung
+              laufen vollständig beim Partner. Wir zählen den Klick in unserer eigenen Statistik.
+              Rechtsgrundlage ist unser berechtigtes Interesse an der Finanzierung der Plattform
+              (Art. 6 Abs. 1 lit. f DSGVO).
+            </p>
+            {isGygWidgetEnabled() && (
+            <p className="mt-3">
+              Auf einzelnen Seiten zu Orten und Veranstaltungen und in Artikeln binden wir Angebote von
+              GetYourGuide als Fenster ein. Kommt es in Ihr Blickfeld, lädt Ihr Browser Inhalte direkt
+              von GetYourGuide. Dabei wird Ihre IP-Adresse übertragen, und GetYourGuide kann Cookies setzen.
+            </p>
+            )}
           </section>
 
           {/* 7. Datenweitergabe */}
@@ -300,8 +367,12 @@ export default function DatenschutzPage() {
               <li><span className="text-white/90">Erstellte Inhalte:</span> Bis zur Löschung durch den Nutzer oder Kontolöschung</li>
             </ul>
             <p className="mt-3">
-              Nach Löschung Ihres Kontos werden Ihre Daten innerhalb von 30 Tagen vollständig aus
+              Nach Löschung Ihres Kontos werden Ihre Daten innerhalb von 30 Tagen aus
               unseren Systemen entfernt, sofern keine gesetzlichen Aufbewahrungspflichten entgegenstehen.
+              Einträge der Statistik verlieren mit der Löschung den Bezug zu Ihrem Konto und werden
+              spätestens 90 Tage nach ihrer Entstehung gelöscht. Haben Sie Inhalte gemeldet oder
+              wurden Ihre Inhalte gemeldet, bleibt die Meldung samt dem gemeldeten Inhalt ohne
+              Verknüpfung mit Ihrem Konto erhalten.
             </p>
           </section>
 
@@ -366,7 +437,7 @@ export default function DatenschutzPage() {
 
           {/* Last updated */}
           <p className="text-white/30 text-sm pt-8 border-t border-white/10">
-            Zuletzt aktualisiert: 22. April 2026
+            Zuletzt aktualisiert: 25. Dezember 2026
           </p>
         </div>
       </div>

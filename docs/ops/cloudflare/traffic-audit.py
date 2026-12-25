@@ -47,11 +47,18 @@ Läufe, und ein unlesbarer Zustand bricht ab, statt alle Regeln zu leeren. Ein
 Abbruch kommt per Mail (höchstens eine am Tag). Jeder vollständige Lauf
 hinterlässt ein Lebenszeichen, das /api/cron/ads-monitor prüft.
 
-Aufruf: traffic-audit.py [--dry-run] [--mail | --auto] [--hours 24]
+Adressen stehen in analytics_events nur als HMAC mit ANALYTICS_IP_SECRET (Präfix
+"k1:"). Zeilen von davor rechnet address_sql() beim Lesen um, damit dieselbe
+Adresse über den Wechsel hinweg einmal zählt. Zeilen ohne Hash (Schlüssel fehlt
+in der App) bewertet keine Stufe, der Bericht nennt ihre Zahl.
+
+Aufruf: traffic-audit.py [--dry-run] [--mail | --auto] [--hours 24] [--rekey]
   --dry-run  nichts ändern (Cloudflare, Datenbank, state.json), nur Bericht
   --mail     Bericht per Brevo an ALERT_EMAIL
   --auto     Mail einmal täglich und sofort, wenn eine Kennung neu dazukommt
              (Aufruf des Timers)
+  --rekey    nur die alten Hashes in der Datenbank dauerhaft umschreiben, kein
+             Audit. Einmal nach dem Deploy, wiederholbar
 """
 import argparse
 import datetime as dt
@@ -84,6 +91,11 @@ CONFIG_FILE = os.path.join(STATE_DIR, "config.json")
 MAIL_FILE = os.path.join(STATE_DIR, "last-mail")
 ERROR_MAIL_FILE = os.path.join(STATE_DIR, "last-error-mail")
 LOCK_FILE = os.path.join(STATE_DIR, "lock")
+# Dieselbe Form wie in src/lib/analytics/ip-hash.ts (Wächter ip-hash.test.ts).
+IP_HASH_PREFIX = "k1:"
+IP_HASH_LENGTH = 16
+IP_SECRET_FORMAT = re.compile(r"[A-Za-z0-9_-]{32,}")
+RETENTION_DAYS = 90      # so lange hält analytics_events Rohdaten
 # Grenzwerte: Namen hier, Werte in ops_private_config['traffic_audit'].
 CONFIG_KEYS = (
     "MIN_PV", "ROT_IPS_PER_PV", "FARM_PV_PER_IP", "NOREF_SHARE", "NIGHT_SHARE", "HUMAN_GOOGLE_SHARE",
@@ -152,6 +164,56 @@ def psql(sql, **variables):
     return [row.split(SEP) for row in out.stdout.splitlines() if row]
 
 
+def ip_secret():
+    value = env("ANALYTICS_IP_SECRET")
+    if value and not IP_SECRET_FORMAT.fullmatch(value):
+        raise RuntimeError(f"ANALYTICS_IP_SECRET in {ENV} ist unbrauchbar (mindestens 32 Zeichen A-Z a-z 0-9 _ -)")
+    return value
+
+
+def address_sql():
+    """(Vorspann, Ausdruck): ip_hash in der Form mit Schlüssel, auch für alte
+    Zeilen. Der Schlüssel geht über stdin an psql, nie über die Prozessliste."""
+    key = ip_secret()
+    if not key:
+        return "", "ip_hash"
+    return (f"\\set ip_key '{key}'\n",
+            f"case when ip_hash like '{IP_HASH_PREFIX}%' then ip_hash else '{IP_HASH_PREFIX}' || "
+            f"left(encode(extensions.hmac(ip_hash, :'ip_key', 'sha256'), 'hex'), {IP_HASH_LENGTH}) end")
+
+
+def check_addresses(hours):
+    """Gibt ein Problem zurück, wenn Zeilen ohne Hash im Fenster liegen. Alte und
+    neue Hashes ohne Schlüssel zu mischen, zählte jede Adresse doppelt: Abbruch."""
+    old, new, missing = map(int, psql(f"""
+select count(*) filter (where ip_hash not like '{IP_HASH_PREFIX}%'),
+       count(*) filter (where ip_hash like '{IP_HASH_PREFIX}%'), count(*) filter (where ip_hash is null)
+from analytics_events where created_at >= now() - interval '{int(hours)} hours';""")[0])
+    if old and new and not ip_secret():
+        raise RuntimeError(f"ANALYTICS_IP_SECRET fehlt in {ENV}: alte und neue Adress-Hashes sind nicht vergleichbar")
+    if missing:
+        return f"{missing} Ereignisse in {hours} h ohne Adress-Hash, nicht bewertet (fehlt ANALYTICS_IP_SECRET in der App?)"
+    return ""
+
+
+def rekey():
+    """Schreibt Hashes von vor der Umstellung dauerhaft um, Tag für Tag."""
+    if not ip_secret():
+        raise RuntimeError(f"ANALYTICS_IP_SECRET fehlt in {ENV}")
+    prelude, address = address_sql()
+    total = 0
+    for day in range(RETENTION_DAYS + 2):
+        total += int(psql(prelude + f"""
+with u as (
+  update analytics_events set ip_hash = {address}
+  where ip_hash not like '{IP_HASH_PREFIX}%'
+    and created_at >= current_date - {day} and created_at < current_date - {day} + 1
+  returning 1
+) select count(*) from u;""")[0][0])
+    log(f"rekey: {total} Zeilen umgeschrieben")
+    return 0
+
+
 def write_atomic(path, text):
     """Ersetzt eine Datei ganz oder gar nicht, auch bei voller Platte."""
     tmp = path + ".neu"
@@ -202,12 +264,13 @@ def load_config():
 def load_abroad(hours):
     """Zähler je Kennung über alle Länder außerhalb LAND_HOME (Stufe G)."""
     home = ", ".join(f"'{c}'" for c in sorted(LAND_HOME))
-    sql = f"""
+    prelude, address = address_sql()
+    sql = prelude + f"""
 with e as (
-  select user_agent ua, visitor_country c, ip_hash, session_id, event_type, page, coalesce(referrer, '') r,
+  select user_agent ua, visitor_country c, {address} ip_hash, session_id, event_type, page, coalesce(referrer, '') r,
          extract(hour from created_at at time zone 'Europe/Vienna') h
   from analytics_events
-  where created_at >= now() - interval '{int(hours)} hours'
+  where created_at >= now() - interval '{int(hours)} hours' and ip_hash is not null
     and visitor_country is not null and visitor_country not in ({home}) and coalesce(user_agent, '') <> ''
 ), s as (
   select ua, session_id, count(*) filter (where event_type = 'page_view') pv,
@@ -234,16 +297,17 @@ def load_rows(hours, by_country=False):
     """Zähler je Kennung; mit by_country je Kennung und Land (nur Zeilen mit Land)."""
     country_col = ", visitor_country" if by_country else ""
     country_where = " and visitor_country is not null" if by_country else ""
-    sql = f"""
+    prelude, address = address_sql()
+    sql = prelude + f"""
 with e as (
-  select user_agent, event_type, ip_hash, session_id, referrer, page{country_col},
+  select user_agent, event_type, {address} ip_hash, session_id, referrer, page{country_col},
          (created_at at time zone 'Europe/Vienna') lt,
          -- Rückkehr aus einer Cloudflare-Challenge: Referrer ist die eigene Seite
          (coalesce(referrer, '') <> '' and (referrer like '%__cf_chl_tk=%'
            or regexp_replace(split_part(referrer, '?', 1), '^https?://[^/]+', '') = split_part(page, '?', 1))) chl
   from analytics_events
   where created_at >= now() - interval '{int(hours)} hours'
-    and event_type in ('page_view', 'ad_request'){country_where}
+    and event_type in ('page_view', 'ad_request') and ip_hash is not null{country_where}
 )
 select coalesce(user_agent, ''),
   count(*) filter (where event_type = 'page_view') pv,
@@ -560,8 +624,11 @@ def run():
     ap.add_argument("--mail", action="store_true")
     ap.add_argument("--auto", action="store_true")
     ap.add_argument("--hours", type=int, default=24)
+    ap.add_argument("--rekey", action="store_true")
     args = ap.parse_args()
-    problems = [p for p in [load_config()] if p]
+    if args.rekey:
+        return rekey()
+    problems = [p for p in [load_config(), check_addresses(max(args.hours, SLOW_HOURS))] if p]
     today = dt.date.today().isoformat()
 
     rows = load_rows(args.hours)
