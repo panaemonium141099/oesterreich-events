@@ -290,6 +290,19 @@ export function pickWeekend(pool: Event[], excludeIds: Set<string>, count = WEEK
 
 // ─── Dorffeste ───────────────────────────────────────────────────────────
 
+/**
+ * Dauereintrag statt Fest: Deskline führt manche alten Feste als „täglich“,
+ * der Import legt dann jeden Tag die nächste Terminzeile an (Kennung mit
+ * Datum), nie mehr als zwei Tage voraus. „30. Mostkost“ mit Plakat von Mai
+ * 2024 stand so am 25.12.2026 seit 93 Tagen jeden Tag in der Datenbank.
+ * Echte Feste stehen fast immer früher drin; ein sehr spät gemeldetes fehlt
+ * nur in diesem Regal.
+ */
+const DAILY_LEAD_MS = 2.5 * 24 * 60 * 60 * 1000;
+const isDailyRow = (e: Event) =>
+  /:\d{4}-\d{2}-\d{2}$/.test(e.source_id ?? '') &&
+  !!e.created_at && Date.parse(e.start_date) - Date.parse(e.created_at) < DAILY_LEAD_MS;
+
 /** Bild vorhanden und kein Zählpixel (image_width -1/null = nicht vermessen). */
 const hasUsableImage = (e: Event) =>
   !!e.image_url && !(e.image_width != null && e.image_width >= 0 && e.image_width < 100);
@@ -301,11 +314,10 @@ const hasUsableImage = (e: Event) =>
  * Regale, angezeigt in Terminfolge (das Regal ist eine Vorschau auf die
  * nächsten Wochen, keine Rangliste).
  */
-
 export function pickDorffeste(pool: Event[], excludeIds: Set<string>, count = DORFFESTE_COUNT): Event[] {
   const seen = new Set<string>();
   const fests = pool
-    .filter(e => !excludeIds.has(e.id) && isDorffestEvent(e))
+    .filter(e => !excludeIds.has(e.id) && isDorffestEvent(e) && !isDailyRow(e))
     .sort((a, b) => Number(hasUsableImage(b)) - Number(hasUsableImage(a)) || (b.event_score ?? 0) - (a.event_score ?? 0))
     .filter(e => {
       const key = `${(e.title ?? '').trim().toLowerCase()}::${(e.location_name ?? '').trim().toLowerCase()}`;
