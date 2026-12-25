@@ -75,7 +75,7 @@ export function V4SearchInput({
         role="search"
         aria-label={t('ariaLabel')}
         className={
-          'hidden lg:inline-flex items-center gap-2 min-w-[260px] px-3 py-2 rounded-full border border-[var(--v4-hairline-2)] focus-within:border-[var(--v4-hairline-3)] transition-colors ' +
+          'hidden lg:inline-flex items-center gap-2 w-[260px] min-w-0 px-3 py-2 rounded-full border border-[var(--v4-hairline-2)] focus-within:border-[var(--v4-hairline-3)] transition-colors ' +
           (className ?? '')
         }
       >
@@ -91,7 +91,7 @@ export function V4SearchInput({
           placeholder={placeholderText}
           className="flex-1 bg-transparent border-0 outline-none text-[16px] md:text-[13px] text-[var(--v4-ink)] placeholder-[var(--v4-ink-50)] min-w-0"
         />
-        <kbd className="px-1.5 py-px text-[10px] rounded border border-[var(--v4-hairline-2)] text-[var(--v4-ink-30)] flex-shrink-0">
+        <kbd className="hidden xl:inline-block px-1.5 py-px text-[10px] rounded border border-[var(--v4-hairline-2)] text-[var(--v4-ink-30)] flex-shrink-0">
           ⌘ K
         </kbd>
       </form>
