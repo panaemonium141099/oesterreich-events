@@ -22,7 +22,7 @@ import { getSite } from '@/lib/site';
 //     orchestrated globally in this layout.
 //   - <Toaster /> stays in root: sonner is ~5 KB, has no auth dependency,
 //     and the AfterSavePanel / share-sheet show toasts on landing too.
-// AdSense was removed in fn-15.4; CookieBanner is also unused.
+// Google-Werbung: nur über die Komponente AdSlot auf gelisteten Seiten, siehe docs/ADS.md.
 import { Toaster } from 'sonner';
 import { RouteTransitions } from '@/components/Layout/RouteTransitions';
 // fn-15.10 (Service Worker): mount a client-side registrar in the root
@@ -34,7 +34,7 @@ import { RouteTransitions } from '@/components/Layout/RouteTransitions';
 import { ServiceWorkerProvider } from '@/components/Layout/ServiceWorkerProvider';
 import { PageviewTracker } from '@/components/Analytics/PageviewTracker';
 import { ClickTracker } from '@/components/Analytics/ClickTracker';
-import { AdSenseScript } from '@/components/Ads/AdSenseScript';
+import { AdsDocumentGuard } from '@/components/Ads/AdsDocumentGuard';
 // fn-15.8: only Geist mounts at the root. The editorial serif and the
 // handwriting face moved to `@/lib/fonts-planer` and are imported by
 // per-route layouts that actually render the .planer-scope chrome
@@ -414,20 +414,10 @@ export default async function RootLayout({
         {/* Globaler Klick-Tracker — macht alle data-track-Marker scharf
             (ticket_click, cta_*, plan_* …); Basis fürs Affiliate-Reporting. */}
         <ClickTracker />
-        {/*
-          Google AdSense (2026-09-02). Laedt NUR bei
-          NEXT_PUBLIC_ADS_ENABLED=true — der Schalter wird erst umgelegt,
-          wenn im AdSense-Konto die DSGVO-Meldung (Googles zertifizierte
-          CMP) veroeffentlicht ist. Diese CMP zeigt das Einwilligungs-
-          Banner und haelt Anzeigen sowie Werbe-Cookies bis zur Zustimmung
-          zurueck; damit bleibt die Zusage in der Datenschutzerklaerung
-          (Abschnitt 5) eingehalten. strategy="lazyOnload", damit die
-          Kernmetriken der Seite unberuehrt bleiben.
-          Seit 2026-09-19 als Client-Komponente: werbefreie Accounts
-          (profiles.ads_disabled, Admin-Schalter unter /admin/users) laden
-          das Script gar nicht erst, s. src/lib/ads/ads-allowed.ts.
-        */}
-        <AdSenseScript />
+        {/* Werbung (docs/ADS.md): lädt nichts von Google. Hält das Skript, das
+            nur AdSlot anfordert, auf der freigegebenen Seite und merkt sich
+            werbefreie Konten auf dem Gerät. */}
+        <AdsDocumentGuard />
         <Toaster
           theme="dark"
           position="bottom-center"

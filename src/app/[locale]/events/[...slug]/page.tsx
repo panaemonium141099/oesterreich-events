@@ -380,13 +380,11 @@ export default async function EventDetailPage({
         priceFrom={priceFrom}
         priceAtDoor={priceAtDoor}
         duplicateSources={duplicateSources}
-        // Anzeige am Ende der Inhaltsspalte, nach der Quellenangabe und vor
-        // den ähnlichen Events. Ganz unten (bis 2026-12-01) war sie nur bei
-        // 7,7 % der 4.091 Impressionen sichtbar (AdSense, 01.09. bis 30.11.).
-        // Ticket-Box und Unterkünfte stehen weiter darüber und unberührt.
-        belowContent={
-          <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_EVENT ?? ''} minHeight={250} tone="dark" />
-        }
+        // Anzeigenblock der Eventseiten: seit 2026-12-25 ausgeschaltet
+        // (`released: false` in src/lib/ads/ad-units.ts), rendert dann gar
+        // nichts. Wieder an nur nach Freigabe des Betreibers, docs/ADS.md.
+        // Vergangene Termine bleiben auch dann werbefrei.
+        belowContent={<AdSlot unit="event" eligible={!isPast} />}
       />
       <V4RelatedEvents event={event}/>
     </>

@@ -11,11 +11,6 @@ import { BlogStayList } from '@/components/Blog/BlogStayList';
 import BlogProse from '@/components/Blog/BlogProse';
 import { RelatedEvents } from '@/components/Blog/RelatedEvents';
 import { AdSlot } from '@/components/Ads/AdSlot';
-// AdSlot removed in fn-15.4 — Google AdSense was pulled completely (property
-// not approved for AdSense). The three former placements (after-lead,
-// mid-content, end-of-article) are now empty spacing only; if monetization
-// returns it should land on a dedicated, GDPR-reviewed component rather
-// than re-introducing AdSense here.
 
 /**
  * Build-Resilienz (Befund 2026-08-26): KEINE Build-Time-Prerenders mehr.
@@ -638,7 +633,7 @@ export default async function BlogPostPage({
           </section>
 
           {/* Anzeige im Lesefluss, nach dem Hauptteil */}
-          <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_BLOG ?? ''} minHeight={280} tone="light" />
+          <AdSlot unit="blog" tone="light" />
 
           {/* Kuratierte Unterkünfte (fn-21) — nur bei "Übernachten"-Artikeln */}
           <BlogStayList post={post} />

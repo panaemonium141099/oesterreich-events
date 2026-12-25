@@ -239,7 +239,8 @@ export default async function ActivityDetailPage({
         />
       )}
 
-      <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_ACTIVITY ?? ''} minHeight={250} tone="dark" />
+      {/* Dünne und geschlossene Einträge (noindex) bleiben werbefrei. */}
+      <AdSlot unit="aktivitaet" eligible={isActivityIndexable(activity)} />
 
       {/* Slot-Contract fuer Task 4 (Events in der Naehe) — hier leer. */}
       <ActivityExtrasSlot activity={activity} />

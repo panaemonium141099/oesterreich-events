@@ -25,6 +25,7 @@ import {
   Menu,
   X,
   MapPin,
+  Megaphone,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -50,6 +51,7 @@ const NAV_ITEMS = [
   // Öffentlich eingereichte Events aus /event-inserieren — manuelle Freigabe
   { label: 'Inserate', icon: FileText, href: '/admin/inserate' },
   { label: 'Boost & Startseite', icon: Rocket, href: '/admin/boost' },
+  { label: 'Werbung', icon: Megaphone, href: '/admin/werbung' },
   // QR-Codes für Tourismusbüros (fn-17 Slice 4) — DE/EN-Ziele + utm_source
   { label: 'QR-Codes', icon: QrCode, href: '/admin/qr' },
 ] as const;

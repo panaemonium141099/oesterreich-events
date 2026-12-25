@@ -44,6 +44,12 @@ if [ "$site_country" != "AT" ]; then
 fi
 echo "Land der Seite: ${site_country}"
 
+# Softwarestand (gekürzter Commit), damit jede Werbe-Messung ihrem Deploy
+# zuzuordnen ist. Das spätere Build-Arg gewinnt gegen das leere aus der Env.
+release=$(git rev-parse --short=9 HEAD 2>/dev/null || echo unbekannt)
+build_args+=(--build-arg "NEXT_PUBLIC_RELEASE=${release}")
+echo "Softwarestand: ${release}"
+
 # --provenance=false: die Herkunftsangabe würde die Build-Args mitschreiben,
 # und `docker save` soll ein einzelnes Image liefern, keinen Index.
 docker buildx build \

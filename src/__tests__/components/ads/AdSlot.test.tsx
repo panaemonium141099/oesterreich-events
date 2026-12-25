@@ -1,219 +1,257 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, fireEvent, act } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AdDecision } from '@/lib/ads/decision';
 
 /**
- * AdSlot fordert Anzeigen nur fuer Menschen an (2026-09-19): erst nach einer
- * echten Nutzergeste, nie unter Automation. Vorher machte ein 4-s-Fallback
- * jede Seitenladung eines Headless-Crawlers zur AdSense-Impression.
+ * Lebenszyklus des Anzeigenblocks (docs/ADS.md). Google ist überall eine
+ * Attrappe: kein Test lädt adsbygoogle.js oder erzeugt eine Anfrage.
  */
 
-declare global {
-  interface Window {
-    adsbygoogle?: unknown[];
-  }
-}
+const state = vi.hoisted(() => ({
+  env: { hostname: '', pathname: '/blog/x', userAgent: 'Mozilla/5.0 Chrome/160', webdriver: false, framed: false },
+  decision: { allowed: true, cfg: 9 } as AdDecision,
+  human: () => {},
+  scriptOk: true,
+  scriptLoads: 0,
+  claimed: new Set<string>(),
+}));
+const trackEvent = vi.hoisted(() => vi.fn());
 
-// Die Account-Freigabe (werbefreie Accounts) hat eigene Tests in
-// lib/ads/ads-allowed.test.ts — hier ist der Besucher immer freigegeben.
-vi.mock('@/lib/ads/ads-allowed', () => ({ useAdsAllowed: () => true }));
+vi.mock('next/navigation', () => ({ usePathname: () => state.env.pathname }));
+vi.mock('@/lib/analytics', () => ({ trackEvent }));
+vi.mock('@/lib/ads/environment', async (original) => ({
+  ...(await original<typeof import('@/lib/ads/environment')>()), readAdEnvironment: () => state.env,
+}));
+vi.mock('@/lib/ads/human-gesture', () => ({
+  waitForHumanUse: () => new Promise<void>((resolve) => { state.human = resolve; }),
+}));
+const fetchAdDecision = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/ads/decision', () => ({ fetchAdDecision }));
+vi.mock('@/lib/ads/google-script', () => ({
+  claimInitialisation: (unit: string) => !state.claimed.has(unit) && Boolean(state.claimed.add(unit)),
+  loadGoogleScript: () => { state.scriptLoads += 1; return Promise.resolve(state.scriptOk); },
+}));
 
-// Jede Anforderung meldet sich als Analytics-Event `ad_request` (2026-10-17),
-// damit Crawler-Impressionen in analytics_events sichtbar werden.
-const trackEvent = vi.fn();
-vi.mock('@/lib/analytics', () => ({ trackEvent: (...args: unknown[]) => trackEvent(...args) }));
+let near: () => void = () => {};
+let top = 3000;
 
-let intersect: () => void = () => {};
-
-async function loadAdSlot() {
-  // Die Env-Schalter werden beim Modul-Load in Konstanten gelesen.
+async function load() {
   vi.resetModules();
-  const mod = await import('@/components/Ads/AdSlot');
-  return mod.AdSlot;
+  const [{ AdSlot }, { getSite }] = await Promise.all([import('@/components/Ads/AdSlot'), import('@/lib/site')]);
+  state.env.hostname = getSite().domain;
+  return AdSlot;
 }
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+const human = async () => { await act(async () => state.human()); await settle(); };
+const approach = async () => { await act(async () => near()); await settle(); };
+const pushes = () => window.adsbygoogle?.length ?? 0;
+const container = () => document.querySelector('[data-ad-container]');
+const views = () => trackEvent.mock.calls.filter((c) => c[0] === 'ad_view').map((c) => c[1]);
+const setStatus = async (value: string) => {
+  await act(async () => document.querySelector('ins')!.setAttribute('data-ad-status', value));
+  await settle();
+};
 
-function adRequests() {
-  return window.adsbygoogle?.length ?? 0;
-}
+beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_ADS_ENABLED', 'true');
+  vi.stubEnv('NEXT_PUBLIC_ADSENSE_CLIENT_ID', 'ca-pub-test');
+  vi.stubEnv('NEXT_PUBLIC_ADSENSE_SLOT_BLOG', '1');
+  vi.stubEnv('NEXT_PUBLIC_ADSENSE_SLOT_EVENT', '3');
+  Object.assign(state, { decision: { allowed: true, cfg: 9 }, scriptOk: true, scriptLoads: 0, human: () => {} });
+  state.env = { hostname: '', pathname: '/blog/x', userAgent: 'Mozilla/5.0 Chrome/160', webdriver: false, framed: false };
+  state.claimed.clear();
+  fetchAdDecision.mockReset().mockImplementation(async () => state.decision);
+  trackEvent.mockClear();
+  window.adsbygoogle = [];
+  top = 3000;
+  near = () => {};
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(cb: (e: Array<{ isIntersecting: boolean }>) => void) { near = () => cb([{ isIntersecting: true }]); }
+    observe() {}
+    disconnect() { near = () => {}; }
+  });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top, width: 700 }) as DOMRect);
+  Object.defineProperty(window.screen, 'width', { value: 1200, configurable: true });
+  Object.defineProperty(window.screen, 'height', { value: 900, configurable: true });
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
-/**
- * Ein Ereignis, wie es der Browser selbst erzeugt: isTrusted = true.
- * fireEvent/dispatchEvent liefern immer isTrusted = false — genau das, was
- * ein Skript (Bot) auch nur erzeugen kann.
- */
-function trusted(type: string, init: EventInit = {}) {
-  const ev = new Event(type, { bubbles: true, ...init });
-  Object.defineProperty(ev, 'isTrusted', { value: true });
-  window.dispatchEvent(ev);
-}
+describe('AdSlot', () => {
+  it('Reihenfolge: Mensch, Server, Fläche, Nähe, Skript, eine Initialisierung', async () => {
+    const AdSlot = await load();
+    render(<AdSlot unit="blog" />);
+    await settle();
+    expect(fetchAdDecision).not.toHaveBeenCalled();
+    expect(container()).toBeNull();
 
-describe('AdSlot — Anzeigen nur nach Nutzergeste', () => {
-  beforeEach(() => {
-    vi.stubEnv('NEXT_PUBLIC_ADS_ENABLED', 'true');
-    vi.stubEnv('NEXT_PUBLIC_ADSENSE_CLIENT_ID', 'ca-pub-test');
-    window.adsbygoogle = [];
-    trackEvent.mockClear();
-    class FakeObserver {
-      constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) {
-        intersect = () => cb([{ isIntersecting: true }]);
-      }
-      observe = vi.fn();
-      disconnect = vi.fn();
-      unobserve = vi.fn();
+    await human();
+    expect(fetchAdDecision).toHaveBeenCalledTimes(1);
+    expect(container()).not.toBeNull();
+    expect(document.querySelector('ins')).toBeNull();
+    expect(state.scriptLoads).toBe(0);
+
+    await approach();
+    expect(state.scriptLoads).toBe(1);
+    expect(pushes()).toBe(1);
+    const ins = document.querySelector('ins')!;
+    expect(ins.style.width).toBe('336px');
+    expect(ins.style.height).toBe('280px');
+    // Feste Größe: diese beiden Attribute würden Google die Höhe ändern lassen.
+    expect(ins.hasAttribute('data-ad-format')).toBe(false);
+    expect(ins.hasAttribute('data-full-width-responsive')).toBe(false);
+
+    await setStatus('filled');
+    expect(views().at(-1)).toMatchObject({ state: 'gefuellt', cfg: 9, size: '336x280' });
+    expect(pushes()).toBe(1);
+  });
+
+  it.each(['konto', 'geraet', 'schalter', 'schutz', 'fehler'] as const)('Nein (%s): kein Container, kein Skript', async (reason) => {
+    state.decision = { allowed: false, reason, cfg: 9 };
+    const AdSlot = await load();
+    render(<AdSlot unit="blog" />);
+    await human();
+    await approach();
+    expect(container()).toBeNull();
+    expect(state.scriptLoads + pushes()).toBe(0);
+    expect(views()).toEqual([expect.objectContaining({ state: 'nicht_faehig', reason })]);
+  });
+
+  it.each([
+    ['fremde Adresse', { hostname: 'localhost' }],
+    ['Fernsteuerung', { webdriver: true }],
+    ['Einbettung', { framed: true }],
+    ['andere Seite', { pathname: '/auth/login' }],
+  ])('%s: nicht einmal eine Serverfrage', async (_n, over) => {
+    const AdSlot = await load();
+    Object.assign(state.env, over);
+    render(<AdSlot unit="blog" />);
+    await human();
+    expect(fetchAdDecision).not.toHaveBeenCalled();
+    expect(container()).toBeNull();
+  });
+
+  it('gesperrter Block, dünne Seite, Build aus: gar nichts im Dokument', async () => {
+    const AdSlot = await load();
+    for (const el of [<AdSlot key="1" unit="event" />, <AdSlot key="2" unit="blog" eligible={false} />]) {
+      expect(render(el).container.innerHTML).toBe('');
     }
-    vi.stubGlobal('IntersectionObserver', FakeObserver);
-    Object.defineProperty(navigator, 'webdriver', { value: false, configurable: true });
+    vi.stubEnv('NEXT_PUBLIC_ADS_ENABLED', '');
+    expect(render(<AdSlot unit="blog" />).container.innerHTML).toBe('');
   });
 
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
-    vi.useRealTimers();
+  it('Stelle schon im Bild: keine Fläche, nichts springt', async () => {
+    top = 500;
+    const AdSlot = await load();
+    render(<AdSlot unit="blog" />);
+    await human();
+    expect(container()).toBeNull();
+    expect(views()).toEqual([expect.objectContaining({ reason: 'zu_spaet' })]);
   });
 
-  it('reine Seitenladung: keine Anfrage, auch nicht nach Sichtbarkeit und Wartezeit', async () => {
-    vi.useFakeTimers();
-    const AdSlot = await loadAdSlot();
-    const { container } = render(<AdSlot slot="123" />);
+  it('leer unterhalb des Bildes verschwindet, leer im Bild behält den Platz', async () => {
+    const AdSlot = await load();
+    const first = render(<AdSlot unit="blog" />);
+    await human();
+    await approach();
+    await setStatus('unfilled');
+    expect(container()).toBeNull();
+    first.unmount();
 
-    act(() => intersect());
-    act(() => { vi.advanceTimersByTime(10_000); });
-
-    expect(container.querySelector('ins.adsbygoogle')).toBeNull();
-    expect(adRequests()).toBe(0);
-    expect(trackEvent).not.toHaveBeenCalled();
+    const Again = await load();
+    render(<Again unit="blog" />);
+    await human();
+    await approach();
+    top = 300;
+    await setStatus('unfilled');
+    expect(container()).not.toBeNull();
+    expect(views().at(-1)).toMatchObject({ state: 'leer' });
   });
 
-  it('programmatisches Scrollen zaehlt nicht als Geste', async () => {
-    const AdSlot = await loadAdSlot();
-    const { container } = render(<AdSlot slot="123" />);
-
-    fireEvent.scroll(window);
-    act(() => intersect());
-
-    expect(container.querySelector('ins.adsbygoogle')).toBeNull();
-    expect(adRequests()).toBe(0);
+  it('blockiertes Skript: keine Initialisierung, kein leerer Kasten', async () => {
+    state.scriptOk = false;
+    const AdSlot = await load();
+    render(<AdSlot unit="blog" />);
+    await human();
+    await approach();
+    expect(pushes()).toBe(0);
+    expect(container()).toBeNull();
+    expect(views().at(-1)).toMatchObject({ state: 'skript_fehler' });
   });
 
-  it('Nutzergeste + Sichtbarkeit: Anzeige wird genau einmal angefordert', async () => {
-    const AdSlot = await loadAdSlot();
-    const { container } = render(<AdSlot slot="123" />);
-
-    act(() => trusted('wheel'));
-    act(() => intersect());
-
-    const ins = container.querySelector('ins.adsbygoogle');
-    expect(ins).not.toBeNull();
-    expect(ins).toHaveAttribute('data-ad-slot', '123');
-    expect(ins).toHaveAttribute('data-ad-client', 'ca-pub-test');
-    expect(adRequests()).toBe(1);
+  it('zweiter Block im selben Dokument wird nicht noch einmal initialisiert', async () => {
+    const AdSlot = await load();
+    const first = render(<AdSlot unit="blog" />);
+    await human();
+    await approach();
+    first.unmount();
+    render(<AdSlot unit="blog" />);
+    await human();
+    await approach();
+    expect(pushes()).toBe(1);
+    expect(views().at(-1)).toMatchObject({ state: 'doppelt' });
   });
 
-  it('jede Anforderung meldet sich als Analytics-Event ad_request mit der Slot-ID', async () => {
-    const AdSlot = await loadAdSlot();
-    render(<AdSlot slot="123" />);
+  it('Adresswechsel bei stehender Seite (Event-Fenster über dem Artikel) verwirft Fläche und Ja', async () => {
+    const AdSlot = await load();
+    const { rerender } = render(<AdSlot unit="blog" />);
+    await human();
+    expect(container()).not.toBeNull();
 
-    act(() => trusted('wheel'));
-    act(() => intersect());
+    state.env = { ...state.env, pathname: '/events/1010-wien/2027-01-01/x' };
+    rerender(<AdSlot unit="blog" />);
+    await settle();
+    expect(container()).toBeNull();
+    await approach();
+    expect(state.scriptLoads).toBe(0);
 
-    expect(adRequests()).toBe(1);
-    expect(trackEvent).toHaveBeenCalledTimes(1);
-    expect(trackEvent).toHaveBeenCalledWith('ad_request', { slot: '123' });
+    // Zurück auf dem Artikel: neue Frage, und das neue Nein gilt.
+    state.env = { ...state.env, pathname: '/blog/x' };
+    state.decision = { allowed: false, reason: 'konto', cfg: 9 };
+    rerender(<AdSlot unit="blog" />);
+    await human();
+    await approach();
+    expect(fetchAdDecision).toHaveBeenCalledTimes(2);
+    expect(container()).toBeNull();
+    expect(state.scriptLoads + pushes()).toBe(0);
   });
 
-  it('Fallback-Timer laeuft erst ab der Geste', async () => {
-    vi.useFakeTimers();
-    const AdSlot = await loadAdSlot();
-    const { container } = render(<AdSlot slot="123" />);
-
-    act(() => { vi.advanceTimersByTime(10_000); });
-    expect(adRequests()).toBe(0);
-
-    act(() => trusted('pointerdown'));
-    act(() => { vi.advanceTimersByTime(4_000); });
-
-    expect(container.querySelector('ins.adsbygoogle')).not.toBeNull();
-    expect(adRequests()).toBe(1);
+  it('ein altes Ja gilt nicht mehr: vor dem Laden fragt der Block neu', async () => {
+    const AdSlot = await load();
+    render(<AdSlot unit="blog" />);
+    await human();
+    state.decision = { allowed: false, reason: 'schalter', cfg: 10 };
+    const later = Date.now() + 10 * 60_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    await approach();
+    expect(fetchAdDecision).toHaveBeenCalledTimes(2);
+    expect(state.scriptLoads + pushes()).toBe(0);
+    expect(container()).toBeNull();
+    expect(views().at(-1)).toMatchObject({ state: 'nicht_faehig', reason: 'schalter' });
   });
 
-  // 2026-10-23: Ein echtes Chromium 151 ueber Residential-Proxys (jede
-  // Pageview eine neue IP, 80 % aller Pageviews, fast nur /en) kam durch
-  // webdriver-Pruefung und Cloudflare und loeste 86 ad_request in 2 Tagen
-  // aus. Skripte koennen nur isTrusted=false-Ereignisse erzeugen, und
-  // Automation bewegt den Zeiger in einem Sprung statt ueber Zeit.
-  it('synthetische Ereignisse (isTrusted=false) zaehlen nicht als Geste', async () => {
-    const AdSlot = await loadAdSlot();
-    const { container } = render(<AdSlot slot="123" />);
-
-    fireEvent.wheel(window);
-    fireEvent.pointerDown(window);
-    fireEvent.keyDown(window, { key: 'ArrowDown' });
-    act(() => intersect());
-
-    expect(container.querySelector('ins.adsbygoogle')).toBeNull();
-    expect(adRequests()).toBe(0);
-    expect(trackEvent).not.toHaveBeenCalled();
+  it('die Messung nennt die Seite des Blocks, nicht das Ziel des Besuchers', async () => {
+    const AdSlot = await load();
+    window.history.replaceState({}, '', '/blog/x');
+    const { unmount } = render(<AdSlot unit="blog" />);
+    await human();
+    window.history.replaceState({}, '', '/map');
+    unmount();
+    expect(trackEvent.mock.calls.at(-1)).toEqual(['ad_view', expect.objectContaining({ state: 'container' }), '/blog/x']);
   });
 
-  it('ein einzelner pointermove reicht nicht', async () => {
-    vi.useFakeTimers();
-    const AdSlot = await loadAdSlot();
-    const { container } = render(<AdSlot slot="123" />);
-
-    act(() => trusted('pointermove'));
-    act(() => intersect());
-    act(() => { vi.advanceTimersByTime(10_000); });
-
-    expect(container.querySelector('ins.adsbygoogle')).toBeNull();
-    expect(adRequests()).toBe(0);
-  });
-
-  it('drei pointermove innerhalb weniger Millisekunden reichen nicht', async () => {
-    vi.useFakeTimers();
-    const AdSlot = await loadAdSlot();
-    const { container } = render(<AdSlot slot="123" />);
-
-    act(() => { trusted('pointermove'); trusted('pointermove'); trusted('pointermove'); });
-    act(() => intersect());
-    act(() => { vi.advanceTimersByTime(10_000); });
-
-    expect(container.querySelector('ins.adsbygoogle')).toBeNull();
-    expect(adRequests()).toBe(0);
-  });
-
-  it('drei pointermove ueber mindestens 300 ms zaehlen als Geste', async () => {
-    vi.useFakeTimers();
-    const AdSlot = await loadAdSlot();
-    const { container } = render(<AdSlot slot="123" />);
-
-    act(() => trusted('pointermove'));
-    act(() => { vi.advanceTimersByTime(200); });
-    act(() => trusted('pointermove'));
-    act(() => { vi.advanceTimersByTime(200); });
-    act(() => trusted('pointermove'));
-    act(() => intersect());
-
-    expect(container.querySelector('ins.adsbygoogle')).not.toBeNull();
-    expect(adRequests()).toBe(1);
-  });
-
-  it('unter Automation (navigator.webdriver) nie', async () => {
-    Object.defineProperty(navigator, 'webdriver', { value: true, configurable: true });
-    const AdSlot = await loadAdSlot();
-    const { container } = render(<AdSlot slot="123" />);
-
-    fireEvent.wheel(window);
-    fireEvent.pointerDown(window);
-    act(() => intersect());
-
-    expect(container.querySelector('ins.adsbygoogle')).toBeNull();
-    expect(adRequests()).toBe(0);
-    expect(trackEvent).not.toHaveBeenCalled();
-  });
-
-  it('ohne Schalter rendert der Slot gar nichts', async () => {
-    vi.stubEnv('NEXT_PUBLIC_ADS_ENABLED', 'false');
-    const AdSlot = await loadAdSlot();
-    const { container } = render(<AdSlot slot="123" />);
-    expect(container.innerHTML).toBe('');
+  it('verlässt der Besucher die Seite während der Prüfung, passiert nichts mehr', async () => {
+    let answer: (d: AdDecision) => void = () => {};
+    fetchAdDecision.mockImplementation(() => new Promise((r) => { answer = r; }));
+    const AdSlot = await load();
+    const { unmount } = render(<AdSlot unit="blog" />);
+    await human();
+    unmount();
+    await act(async () => answer({ allowed: true, cfg: 9 }));
+    await settle();
+    expect(state.scriptLoads + pushes()).toBe(0);
   });
 });

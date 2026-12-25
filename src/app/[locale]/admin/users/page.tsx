@@ -6,7 +6,6 @@ import { toast } from 'sonner';
 import { Users, Search, ChevronRight, Trash2, Bookmark, UsersRound, UserCheck, BadgeCheck } from 'lucide-react';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { createClient } from '@/lib/supabase/client';
-import { resetAdsAllowed } from '@/lib/ads/ads-allowed';
 import { EVENT_TZ } from '@/lib/utils/event-time';
 import { DE_LOCALE } from '@/lib/site/intl';
 
@@ -143,9 +142,6 @@ export default function UsersPage() {
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, ads_disabled: body.ads_disabled === true } : u)),
       );
-      // Eigener Account: die Anzeigen-Entscheidung dieser Seitenladung
-      // verwerfen, damit der Schalter ohne Reload greift.
-      if (userId === user?.id) resetAdsAllowed();
       toast.success(next ? 'Account ist jetzt werbefrei' : 'Anzeigen wieder aktiv');
     } catch (err) {
       console.error('[admin/users] ads toggle failed:', err);

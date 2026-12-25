@@ -1,79 +1,61 @@
 #!/usr/bin/env python3
-"""Täglicher Traffic-Prüflauf (seit 2026-10-23): findet Bot-Schwärme in
-analytics_events, pflegt EINE Cloudflare-WAF-Regel ("auto: …") mit den
-auffälligen Browser-Kennungen und mailt den Bericht.
+"""Traffic-Audit: findet Bot-Wellen in analytics_events, schränkt für sie die
+Werbung ein, pflegt zwei Cloudflare-WAF-Regeln ("auto: …") und mailt Berichte.
 
-Läuft auf dem Server als /opt/app/traffic-audit.py (Timer lt-traffic-audit,
-täglich 05:35 UTC). Kopie im Repo: docs/ops/cloudflare/traffic-audit.py.
+Läuft auf dem Server als /opt/app/traffic-audit.py (Timer lt-traffic-audit).
+Kopie im Repo: docs/ops/cloudflare/traffic-audit.py.
 
-Warum deterministisch: Jede Bot-Welle seit 09/2026 (AWS-Headless, Tencent,
-Baidu-Render, Residential-Chromium) hatte dieselbe Signatur in den eigenen
-Daten, lange bevor jemand hinsah. Signaturen je User-Agent über 24 h:
-  R  rotierend: fast jede Pageview eine neue IP, Referrer leer, nachts aktiv
-  F  Farm:      viele Pageviews je IP, Referrer leer
-Menschen haben einen Nachtanteil (0-5 Uhr Wien) um 3 %, Bots 15-25 %; ein
-Anteil Google-Referrer von >= 10 % gilt als menschlich und schützt vor
-Fehltreffern. Deklarierte Bots (bot|crawl|spider …) regelt Caddy, nicht
-diese Regel.
+DIESES REPO IST ÖFFENTLICH. Alle Grenzwerte stehen deshalb in der Datenbank
+(ops_private_config, Schlüssel 'traffic_audit'; Kopie als Rückfall in
+STATE_DIR) und nie in dieser Datei. Fehlt der ganze Satz, bricht der Lauf ab.
+
+Stufen, jede verlangt mehrere Merkmale zugleich:
+  R  rotierend: neue Adresse je Aufruf, kein Referrer, nachts aktiv
+  F  Farm: viele Aufrufe je Adresse, kein Referrer
+  S  wie R für kleine, auf viele Kennungen verteilte Wellen, dafür zusätzlich
+     eine neue Sitzung je Aufruf
+  L  je Kennung und Land, wenn dieselbe Kennung daheim echte Besucher trägt
+  G  mit Google-Referrer (seit 2026-12-25). Der Referrer lässt sich fälschen;
+     bis dahin schützte er eine Welle vor jedem Urteil. Stufe G stützt sich auf
+     das Verhalten außerhalb der Heimatländer: neue Adresse und neue Sitzung je
+     Aufruf, niemand liest eine zweite Seite, niemand bedient etwas, dazu ein
+     untypischer Tagesgang oder Sprachanteil. Einzelne echte Besucher können
+     darunter sein, deshalb kostet die Stufe sie höchstens die Werbung: aus der
+     Suche kommt immer jeder auf die Website.
+
+Eskalation je Kennung (Tabelle traffic_signatures, gelesen von /api/me/ads):
+  beobachtung  Muster ab einer kleinen Zahl von Aufrufen, keine Folge
+  werbung_aus  Muster bestätigt: keine Werbung für diese Kennung im Ausland.
+               Sperrt niemanden aus der Website aus.
+  schutz       große oder anhaltende Welle: zusätzlich Cloudflare-Regel
+Der Bericht ist der Alarm: er kommt täglich und sofort bei neuen Kennungen.
 
 Cloudflare Free erlaubt 5 WAF-Custom-Rules; drei belegt cf-setup.py, zwei
-gehören diesem Skript (Beschreibung beginnt mit "auto:"; cf-setup.py lässt
-sie stehen). Bedingung beider Regeln: Referer leer, damit Besucher aus
-Google nie betroffen sind.
-  challenge  interaktive Challenge (die Managed Challenge bestand ein echtes
-             Chromium am 23.10.). Für jede auffällige Kennung, solange nicht
-             belegt ist, dass sie die Challenge löst.
-  block      Sperre, steht im Ruleset VOR allen Challenge-Regeln. Für
-             rotierende Kennungen, die die Challenge nachweislich lösen.
-             Seit 2026-12-10: Chrome/154 Windows kam über Residential-Proxys
-             (29.981 Pageviews von 29.111 IPs in 30 Tagen, 43 % aller
-             Pageviews) und löste die interaktive Challenge 10.463-mal.
+gehören diesem Skript (Beschreibung beginnt mit "auto:").
+  challenge  interaktive Challenge
+  block      Sperre für Kennungen, die die Challenge nachweislich lösen; steht
+             im Ruleset vor allen Challenge-Regeln
+Alle Einträge gelten nur ohne Referer, damit Besucher aus der Suche nie
+betroffen sind; die der Stufe G nur außerhalb der Heimatländer. Von Cloudflare
+bestätigte Bots (Suchmaschinen, AdSense-Prüfer) sind immer ausgenommen.
 
-Wer eine Challenge löst, kommt mit der eigenen Seite als Referrer zurück
-(document.referrer = Challenge-URL mit __cf_chl_tk). Solche Pageviews zählen
-hier als "ohne Referrer" und zusätzlich als bestandene Challenge. Bis
-2026-12-10 galten sie als "hat Referrer": die Welle lag damit bei 53 % statt
-100 % ohne Referrer und blieb vier Wochen unter der Schwelle.
+Wer eine Challenge löst, kommt mit der eigenen Seite als Referrer zurück.
+Solche Pageviews zählen als "ohne Referrer" und als bestandene Challenge.
 
-Zweite Stufe S (seit 2026-12-12), für Wellen unter MIN_PV: einen Tag nach
-der Sperre von Chrome/154 kam dasselbe Muster über Chrome/150 bis 153
-Windows wieder, je Version 12 bis 34 Pageviews am Tag. Stufe S urteilt
-deshalb schon ab SLOW_MIN_PV Pageviews in SLOW_HOURS Stunden und verlangt
-dafür mehr: fast jede Pageview eine neue IP UND eine neue Sitzung, kein
-einziger Google-Referrer, Referrer leer. Die Sitzung schützt den einen
-Menschen hinter wechselnden Adressen (VPN, Firmen-Proxy): er hat viele
-Pageviews in einer Sitzung. Rückrechnung über 30 Audit-Läufe (13.11. bis
-12.12.2026): 12 Kennungen, jede mit genau einer Sitzung je Pageview und
-höchstens 5 Anzeigen-Abrufen je Fenster; neben der Welle ein Dauer-Muster
-über Chrome/148 bis 150 (Windows, Mac), das seit Wochen die Challenge auf
-/en löst. Gesperrt wird in Stufe S ab SLOW_BLOCK_CHL_MIN gelösten
-Challenges, sonst Challenge.
+Ausfallsicher: state.json wird atomar ersetzt, eine Sperre verhindert parallele
+Läufe, und ein unlesbarer Zustand bricht ab, statt alle Regeln zu leeren. Ein
+Abbruch kommt per Mail (höchstens eine am Tag). Jeder vollständige Lauf
+hinterlässt ein Lebenszeichen, das /api/cron/ads-monitor prüft.
 
-Dritte Stufe L (seit 2026-12-14), je Kennung UND Land: zwei Tage nach
-Stufe S kam ein Muster über die aktuellen Kennungen Chrome/158 und 159
-Windows, nur aus den USA und Großbritannien (113 Pageviews am 14.12. bis
-13:40 Uhr, 19 % des Tages, 34 IPs, kein Anzeigen-Abruf). Je Kennung gerechnet
-sieht es menschlich aus, weil Besucher aus Österreich dieselbe Kennung
-tragen und über Google kommen; und es nutzt jede IP mehrfach, Stufe S greift
-nicht. Das Trennmerkmal: aus diesen Ländern hatte die Kennung keinen einzigen
-externen Referrer (leer, Challenge-Rückkehr oder eigene Website), aus
-Österreich 78 von 190. Stufe L urteilt deshalb über das Paar Kennung + Land
-(visitor_country, außer LAND_HOME) ab LAND_MIN_PV Pageviews von mindestens
-LAND_MIN_IPS IPs in SLOW_HOURS Stunden, wenn höchstens LAND_EXT_SHARE der
-Pageviews einen externen Referrer und höchstens LAND_ADREQ_SHARE einen
-Anzeigen-Abruf haben. Die Regel trifft dann nur diese Kennung aus diesem
-Land (ip.src.country), wieder nur ohne Referer. Die IP-Mindestzahl schützt
-den einen Menschen, der viele Seiten direkt aufruft.
-
-Kennungen verfallen nach EXPIRE_DAYS ohne Treffer; gesperrte erst nach
-EXPIRE_DAYS_BLOCK, weil eine gesperrte Welle im Tracker nicht mehr auftaucht.
-
-Aufruf: traffic-audit.py [--dry-run] [--mail] [--hours 24]
-  --dry-run  nichts an Cloudflare ändern, nur Bericht (Stdout)
-  --mail     Bericht per Brevo an ALERT_EMAIL (sonst nur Stdout)
+Aufruf: traffic-audit.py [--dry-run] [--mail | --auto] [--hours 24]
+  --dry-run  nichts ändern (Cloudflare, Datenbank, state.json), nur Bericht
+  --mail     Bericht per Brevo an ALERT_EMAIL
+  --auto     Mail einmal täglich und sofort, wenn eine Kennung neu dazukommt
+             (Aufruf des Timers)
 """
 import argparse
 import datetime as dt
+import fcntl
 import json
 import os
 import re
@@ -98,39 +80,36 @@ AUTO_BLOCK_DESCRIPTION = (AUTO_PREFIX + " Traffic-Audit — Sperre: rotierende B
 # Aktion -> Beschreibung; je Aktion höchstens eine Regel.
 AUTO_RULES = (("block", AUTO_BLOCK_DESCRIPTION), ("challenge", AUTO_DESCRIPTION))
 
-# Schwellen (24 h je User-Agent)
-MIN_PV = 300          # darunter kein Urteil
-ROT_IPS_PER_PV = 0.85 # R: Anteil neuer IPs je Pageview
-FARM_PV_PER_IP = 8.0  # F: Pageviews je IP
-NOREF_SHARE = 0.85    # beide: Anteil Pageviews ohne Referrer
-NIGHT_SHARE = 0.12    # R: Anteil 0-5 Uhr Wien (Menschen ~0.03)
-HUMAN_GOOGLE_SHARE = 0.10
-# Sperre statt Challenge: Signatur R und die Kennung kommt nachweislich durch
-# die Challenge (Anteil und Mindestzahl der Pageviews mit Challenge-Rückkehr).
-BLOCK_CHL_SHARE = 0.05
-BLOCK_CHL_MIN = 30
-# Stufe S: kleine Wellen, auf mehrere Kennungen verteilt (längeres Fenster,
-# niedrigere Schwelle, strengere Verhältnisse; Google: kein einziger)
-SLOW_HOURS = 72
-SLOW_MIN_PV = 20
-SLOW_IPS_PER_PV = 0.90
-SLOW_SESS_PER_PV = 0.90
-SLOW_BLOCK_CHL_MIN = 5
-# Stufe L: Kennung + Land (Fenster SLOW_HOURS). Heimatländer der beiden
-# Seiten sind ausgenommen: dort trägt dieselbe Kennung echte Besucher.
-LAND_HOME = {"AT", "DE"}
-LAND_MIN_PV = 30
-LAND_MIN_IPS = 10
-LAND_EXT_SHARE = 0.05    # Anteil Pageviews mit externem Referrer (Google zählt dazu)
-LAND_ADREQ_SHARE = 0.05  # Anzeigen-Abrufe je Pageview (Menschen: rund 0,5)
+CONFIG_FILE = os.path.join(STATE_DIR, "config.json")
+MAIL_FILE = os.path.join(STATE_DIR, "last-mail")
+ERROR_MAIL_FILE = os.path.join(STATE_DIR, "last-error-mail")
+LOCK_FILE = os.path.join(STATE_DIR, "lock")
+# Grenzwerte: Namen hier, Werte in ops_private_config['traffic_audit'].
+CONFIG_KEYS = (
+    "MIN_PV", "ROT_IPS_PER_PV", "FARM_PV_PER_IP", "NOREF_SHARE", "NIGHT_SHARE", "HUMAN_GOOGLE_SHARE",
+    "BLOCK_CHL_SHARE", "BLOCK_CHL_MIN",
+    "SLOW_HOURS", "SLOW_MIN_PV", "SLOW_IPS_PER_PV", "SLOW_SESS_PER_PV", "SLOW_BLOCK_CHL_MIN",
+    "LAND_MIN_PV", "LAND_MIN_IPS", "LAND_EXT_SHARE", "LAND_ADREQ_SHARE", "LAND_EN_SHARE",
+    "G_WATCH_PV", "G_ADS_PV", "G_WAF_PV", "G_IPS_PER_PV", "G_SESS_PER_PV", "G_MULTI_SHARE", "G_ACT_SHARE",
+    "G_NIGHT_SHARE", "G_EN_SHARE",
+    "EXPIRE_DAYS", "EXPIRE_DAYS_BLOCK", "MAX_UAS",
+)
+# Heimatländer der Besucher: dort trägt dieselbe Kennung echte Menschen.
+LAND_HOME = {"AT", "DE", "CH"}
 MAX_EXPRESSION = 4000    # Cloudflare lehnt Ausdrücke über 4 KB ab
 COUNTRY_CODE = re.compile(r"[A-Z][A-Z0-9]")
-EXPIRE_DAYS = 7
-EXPIRE_DAYS_BLOCK = 30
-MAX_UAS = 20          # Ausdruck bleibt unter Cloudflares 4-KB-Grenze
 # "google": Mediapartners-Google (AdSense-Crawler), Google-Read-Aloud u. a.
 # tragen keines der anderen Wörter; ein Browser nennt sich nie "Google".
 DECLARED_BOT = re.compile(r"bot|crawl|spider|slurp|preview|fetch|scrap|python|curl|wget|http|google", re.I)
+
+# Längere Kennungen schreibt kein Browser. Ungeprüft könnte eine einzige
+# erfundene die Regel füllen und alle anderen verdrängen.
+MAX_UA_LENGTH = 512
+
+
+def not_judged(ua):
+    return not ua or len(ua) > MAX_UA_LENGTH or bool(DECLARED_BOT.search(ua))
+
 
 # IPv4 erzwingen (Token ist auf 157.180.42.4 gefiltert, Server geht sonst IPv6 raus)
 _orig = socket.getaddrinfo
@@ -160,14 +139,91 @@ def log(msg):
         pass
 
 
-def psql(sql):
+def psql(sql, **variables):
+    """Führt SQL aus. Fremde Texte (Browser-Kennungen) nur als Variable
+    übergeben und im SQL als :'name' einsetzen, dort quotet psql sie."""
+    extra = [arg for name, value in variables.items() for arg in ("-v", f"{name}={value}")]
     out = subprocess.run(
         ["docker", "exec", "-i", "supabase-db", "psql", "-U", "postgres", "-d", "postgres",
-         "-At", "-F", SEP, "-v", "ON_ERROR_STOP=1"],
+         "-At", "-F", SEP, "-v", "ON_ERROR_STOP=1", *extra],
         input=sql, capture_output=True, text=True, timeout=300)
     if out.returncode != 0:
         raise RuntimeError("psql: " + out.stderr.strip()[:500])
     return [row.split(SEP) for row in out.stdout.splitlines() if row]
+
+
+def write_atomic(path, text):
+    """Ersetzt eine Datei ganz oder gar nicht, auch bei voller Platte."""
+    tmp = path + ".neu"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def check_config(config):
+    """Jeder Grenzwert ist eine Zahl über null, sonst träfe eine Regel jeden."""
+    bad = [k for k in CONFIG_KEYS
+           if isinstance(config.get(k), bool) or not isinstance(config.get(k), (int, float)) or config[k] <= 0]
+    if bad:
+        raise ValueError("Grenzwerte fehlen oder sind ungültig: " + ", ".join(bad))
+    return config
+
+
+def load_state():
+    """Fehlt die Datei, beginnt der Zustand leer. Ist sie kaputt, bricht der
+    Lauf ab: ein leerer Zustand würde alle Cloudflare-Regeln abschalten."""
+    try:
+        with open(STATE_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+
+def load_config():
+    """Setzt die Grenzwerte aus der Datenbank; bei einem Lesefehler gilt die
+    letzte gültige Kopie auf dem Server, ohne die gibt es keinen Lauf."""
+    try:
+        rows = psql("select value from ops_private_config where key = 'traffic_audit';")
+        config = check_config(json.loads(rows[0][0]))
+        write_atomic(CONFIG_FILE, json.dumps(config))
+    except Exception as e:
+        log(f"Grenzwerte nicht aus der Datenbank lesbar ({str(e)[:120]}), nehme {CONFIG_FILE}")
+        config = check_config(json.load(open(CONFIG_FILE, encoding="utf-8")))
+    globals().update({k: config[k] for k in CONFIG_KEYS})
+
+
+def load_abroad(hours):
+    """Zähler je Kennung über alle Länder außerhalb LAND_HOME (Stufe G)."""
+    home = ", ".join(f"'{c}'" for c in sorted(LAND_HOME))
+    sql = f"""
+with e as (
+  select user_agent ua, visitor_country c, ip_hash, session_id, event_type, page, coalesce(referrer, '') r,
+         extract(hour from created_at at time zone 'Europe/Vienna') h
+  from analytics_events
+  where created_at >= now() - interval '{int(hours)} hours'
+    and visitor_country is not null and visitor_country not in ({home}) and coalesce(user_agent, '') <> ''
+), s as (
+  select ua, session_id, count(*) filter (where event_type = 'page_view') pv,
+         count(*) filter (where event_type not in ('page_view', 'ad_request', 'ad_view')) act
+  from e group by 1, 2
+), sa as (
+  select ua, count(*) n, count(*) filter (where pv > 1) multi, count(*) filter (where act > 0) act from s group by 1
+), a as (
+  select ua, count(*) pv, count(distinct ip_hash) ips, count(distinct session_id) sess,
+         count(*) filter (where r ~* '^https?://([a-z0-9-]+\\.)*google\\.') gref,
+         count(*) filter (where page like '/en/%' or page = '/en') en,
+         count(*) filter (where h < 6) night, count(distinct c) lands
+  from e where event_type = 'page_view' group by 1
+), ad as (select ua, count(*) n from e where event_type = 'ad_request' group by 1)
+select a.ua, pv, ips, sess, gref, en, night, lands, sa.n, multi, act, coalesce(ad.n, 0)
+from a join sa using (ua) left join ad using (ua) order by pv desc;
+"""
+    names = ("pv", "ips", "sess", "gref", "en", "night", "lands", "n", "multi", "act", "adreq")
+    return [dict(ua=r[0], hours=int(hours), **dict(zip(names, map(int, r[1:]))))
+            for r in psql(sql) if len(r) == 12]
 
 
 def load_rows(hours, by_country=False):
@@ -245,7 +301,7 @@ def top_countries(by_country, n=6):
 
 def classify(r):
     """Gibt 'R', 'F' oder None zurück."""
-    if r["pv"] < MIN_PV or not r["ua"] or DECLARED_BOT.search(r["ua"]):
+    if r["pv"] < MIN_PV or not_judged(r["ua"]):
         return None
     pv = r["pv"]
     if r["gref"] / pv >= HUMAN_GOOGLE_SHARE:
@@ -262,7 +318,7 @@ def classify(r):
 def classify_slow(r):
     """Stufe S über SLOW_HOURS: gibt 'S' oder None zurück."""
     pv = r["pv"]
-    if pv < SLOW_MIN_PV or not r["ua"] or DECLARED_BOT.search(r["ua"]):
+    if pv < SLOW_MIN_PV or not_judged(r["ua"]):
         return None
     if r["gref"] > 0 or r["noref"] / pv < NOREF_SHARE:
         return None
@@ -274,7 +330,7 @@ def classify_slow(r):
 def classify_land(r):
     """Stufe L über SLOW_HOURS je Kennung und Land: gibt 'L' oder None zurück."""
     pv = r["pv"]
-    if pv < LAND_MIN_PV or not r["ua"] or DECLARED_BOT.search(r["ua"]):
+    if pv < LAND_MIN_PV or not_judged(r["ua"]):
         return None
     country = r.get("country") or ""
     if not COUNTRY_CODE.fullmatch(country) or country in LAND_HOME:
@@ -283,7 +339,65 @@ def classify_land(r):
         return None
     if r["ext"] / pv > LAND_EXT_SHARE or r["adreq"] / pv > LAND_ADREQ_SHARE:
         return None
+    # Ohne Anzeigen auf den Eventseiten sagt ein fehlender Anzeigen-Abruf
+    # allein nichts mehr: Tagesgang oder Sprachanteil müssen dazukommen.
+    if r["night"] / pv < NIGHT_SHARE and r["en"] / pv < LAND_EN_SHARE:
+        return None
     return "L"
+
+
+def classify_abroad(r):
+    """Stufe G: gibt 'beobachtung', 'werbung_aus', 'schutz' oder None zurück."""
+    pv = r["pv"]
+    if pv < G_WATCH_PV or not_judged(r["ua"]):
+        return None
+    if r["ips"] / pv < G_IPS_PER_PV or r["sess"] / pv < G_SESS_PER_PV:
+        return None
+    if r["multi"] / r["n"] > G_MULTI_SHARE or r["act"] / r["n"] > G_ACT_SHARE:
+        return None
+    if r["night"] / pv < G_NIGHT_SHARE and r["en"] / pv < G_EN_SHARE:
+        return None
+    if pv >= G_WAF_PV:
+        return "schutz"
+    return "werbung_aus" if pv >= G_ADS_PV else "beobachtung"
+
+
+def lifetime(s):
+    """Tage ohne Treffer, bis ein state-Eintrag verfällt. Was gesperrt ist oder
+    wegen der Regel nicht mehr auftaucht (Stufe G), hält länger."""
+    return EXPIRE_DAYS_BLOCK if s.get("action") == "block" or s.get("sig") == "G" else EXPIRE_DAYS
+
+
+def store_signatures(abroad, state):
+    """Schreibt die Kennungen für die Werbeentscheidung. Wer eine
+    Cloudflare-Regel hat (state), steht in Stufe 'schutz'; die Beobachtungen
+    der Stufe G ergänzen nur. Der Rest läuft über expires_at aus."""
+    today = dt.date.today()
+    rows = {}
+    for key, s in state.items():
+        left = lifetime(s) - (today - dt.date.fromisoformat(s["last"])).days
+        if left > 0:
+            ua, country = s.get("ua", key), s.get("country") or "*"
+            rows[(ua, country)] = dict(stage="schutz", restrict=True, days=left,
+                                       evidence={"stufe": s.get("sig"), "pv": s.get("pv_max")})
+    for r, stage in abroad:
+        if stage and (r["ua"], "*") not in rows:
+            rows[(r["ua"], "*")] = dict(
+                stage=stage, restrict=stage != "beobachtung", days=EXPIRE_DAYS,
+                evidence={k: r[k] for k in ("hours", "pv", "ips", "sess", "gref", "en", "night", "lands",
+                                            "multi", "act", "adreq")})
+    rows = [dict(ua=ua, country=country, **row) for (ua, country), row in rows.items()]
+    if not rows:
+        return 0
+    psql("""
+insert into traffic_signatures (ua, country, ref_mode, stage, restrict_ads, evidence, expires_at)
+select x->>'ua', x->>'country', 'alle', x->>'stage', (x->>'restrict')::boolean, x->'evidence',
+       now() + make_interval(days => (x->>'days')::int)
+from jsonb_array_elements(:'payload'::jsonb) x
+on conflict (ua, country, ref_mode) do update set stage = excluded.stage, restrict_ads = excluded.restrict_ads,
+  evidence = excluded.evidence, last_seen = now(), expires_at = excluded.expires_at;
+""", payload=json.dumps(rows, ensure_ascii=True))
+    return len(rows)
 
 
 def state_key(r):
@@ -344,10 +458,13 @@ def cf(method, path, body=None):
 
 
 def cf_expression(entries):
-    """entries: [(Kennung, Land oder None)]. Ohne Land gilt die Kennung überall,
-    mit Land nur aus diesem Land. Ohne Länder bleibt der Ausdruck wie bisher."""
+    """entries: [(Kennung, Land oder None oder "*")]. Ohne Land gilt die Kennung
+    überall, mit Land nur aus diesem Land, mit "*" (Stufe G) überall außerhalb
+    LAND_HOME. Immer nur ohne Referer."""
     def q(text):
         return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    abroad = [ua for ua, country in entries if country == "*"]
+    entries = [(ua, country) for ua, country in entries if country != "*"]
     plain = [ua for ua, country in entries if not country]
     by_ua = {}
     for ua, country in entries:
@@ -359,9 +476,11 @@ def cf_expression(entries):
     for ua, countries in by_ua.items():
         parts.append("(http.user_agent eq " + q(ua) + " and ip.src.country in {"
                      + " ".join(q(c) for c in sorted(countries)) + "})")
-    who = parts[0] if len(parts) == 1 else "(" + " or ".join(parts) + ")"
-    return (f"({who} and http.referer eq \"\" "
-            f"and not cf.client.bot and http.request.uri.path ne \"/robots.txt\")")
+    if abroad:
+        parts.append("(http.user_agent in {" + " ".join(q(ua) for ua in abroad) + "} and not ip.src.country in {"
+                     + " ".join(q(c) for c in sorted(LAND_HOME)) + "})")
+    who = "(" + " or ".join(parts) + ")" if len(parts) > 1 else parts[0]
+    return f'({who} and http.referer eq "" and not cf.client.bot and http.request.uri.path ne "/robots.txt")'
 
 
 def cf_sync_rules(by_action, dry_run):
@@ -422,13 +541,14 @@ def pct(a, b):
     return f"{(100.0 * a / b):.0f} %" if b else "–"
 
 
-def main():
+def run():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--mail", action="store_true")
+    ap.add_argument("--auto", action="store_true")
     ap.add_argument("--hours", type=int, default=24)
     args = ap.parse_args()
-    os.makedirs(STATE_DIR, exist_ok=True)
+    load_config()
     today = dt.date.today().isoformat()
 
     rows = load_rows(args.hours)
@@ -437,10 +557,8 @@ def main():
     total_adips = sum(r["adips"] for r in rows)  # Näherung (IPs je UA addiert)
     night_all = sum(r["night"] for r in rows)
 
-    try:
-        state = json.load(open(STATE_FILE))
-    except (OSError, ValueError):
-        state = {}
+    state = load_state()
+    known = set(state)
 
     # Stufe S liest ein eigenes, längeres Fenster; wen die erste Stufe schon
     # führt, den beurteilt sie nicht noch einmal.
@@ -478,11 +596,24 @@ def main():
         r["action"] = s.get("action", "challenge")
         state[key] = s
 
+    # Stufe G: Wellen aus dem Ausland, auch mit Google-Referrer.
+    abroad, abroad_error = [], ""
+    try:
+        abroad = [(r, classify_abroad(r)) for r in load_abroad(SLOW_HOURS)]
+    except Exception as e:
+        abroad_error = str(e)[:160]
+    for r, stage in abroad:
+        if stage != "schutz" or state.get(r["ua"], {}).get("action") == "block":
+            continue
+        key = f"{r['ua']} @*"
+        s = state.get(key, {"first": today, "pv_max": 0})
+        s.update(last=today, pv_max=max(s.get("pv_max", 0), r["pv"]), sig="G", ua=r["ua"], country="*")
+        state[key] = s
+
     # Verfall: EXPIRE_DAYS ohne Treffer, gesperrte Kennungen EXPIRE_DAYS_BLOCK
     def cutoff(days):
         return (dt.date.today() - dt.timedelta(days=days)).isoformat()
-    expired = [ua for ua, s in state.items()
-               if s.get("last", "") < cutoff(EXPIRE_DAYS_BLOCK if s.get("action") == "block" else EXPIRE_DAYS)]
+    expired = [ua for ua, s in state.items() if s.get("last", "") < cutoff(lifetime(s))]
     for ua in expired:
         del state[ua]
     active = sorted(state.items(), key=lambda kv: kv[1].get("last", ""), reverse=True)
@@ -503,7 +634,12 @@ def main():
         action = f"FEHLER Cloudflare: {e}"
 
     if not args.dry_run:
-        json.dump(state, open(STATE_FILE, "w"), indent=1, ensure_ascii=False)
+        write_atomic(STATE_FILE, json.dumps(state, indent=1, ensure_ascii=False))
+    try:
+        ads_line = ("Trockenlauf, nichts geschrieben" if args.dry_run
+                    else f"{store_signatures(abroad, state)} Kennungen gemeldet")
+    except Exception as e:
+        ads_line = f"FEHLER: {str(e)[:160]}"
 
     blocks, block_top = caddy_blocks(args.hours)
 
@@ -547,14 +683,27 @@ def main():
             if not r.get("country") and flagged_countries.get(r["ua"]):
                 lines.append(f"      Länder ({max(args.hours, SLOW_HOURS)} h): {top_countries(flagged_countries[r['ua']])}")
     else:
-        lines.append(f"Keine Kennung über den Schwellen — Cloudflare: {action}")
+        lines.append(f"Keine Kennung in den Stufen R, F, S, L — Cloudflare: {action}")
+    lines.append("")
+    waves = [(r, stage) for r, stage in abroad if stage]
+    lines.append(f"Wellen aus dem Ausland, Stufe G ({SLOW_HOURS} h, {len(waves)} Kennungen):")
+    for r, stage in waves:
+        lines.append(f"  [{stage}] pv {r['pv']} aus {r['lands']} Ländern · IPs {r['ips']} · Sitzungen {r['sess']}"
+                     f" · Folgeseiten {pct(r['multi'], r['n'])} · bedient {pct(r['act'], r['n'])}"
+                     f" · Google {pct(r['gref'], r['pv'])} · nachts {pct(r['night'], r['pv'])}"
+                     f" · /en {pct(r['en'], r['pv'])} · ad_request {r['adreq']}")
+        lines.append(f"      {r['ua']}")
+    if abroad_error:
+        lines.append(f"  nicht ausgewertet ({abroad_error})")
+    lines.append(f"Werbung eingeschränkt (traffic_signatures): {ads_line}")
     lines.append("")
     lines.append(f"Aktive Kennungen in den auto-Regeln ({len(active_uas)}; Verfall ohne Treffer: Challenge nach"
                  f" {EXPIRE_DAYS} Tagen, Sperre nach {EXPIRE_DAYS_BLOCK}):")
     for key, s in active:
         lines.append(f"  {'Sperre' if s.get('action') == 'block' else 'Challenge'} · seit {s.get('first')} · zuletzt {s.get('last')}"
                      f" · max {s.get('pv_max')} pv · [{s.get('sig')}] {s.get('ua', key)[:100]}"
-                     + (f" · nur aus {s['country']}" if s.get("country") else ""))
+                     + (" · außerhalb AT/DE/CH" if s.get("country") == "*"
+                        else f" · nur aus {s['country']}" if s.get("country") else ""))
     if expired:
         lines.append(f"Verfallen: {len(expired)}")
     if ad_susp:
@@ -563,7 +712,7 @@ def main():
         for r in ad_susp:
             lines.append(f"  ad_request {r['adreq']} von {r['adips']} IPs · pv {r['pv']} · {r['ua'][:90]}")
     lines.append("")
-    lines.append("Schwellen: pv>=%d; R: IPs/pv>=%.2f & nachts>=%.0f %%; F: pv/IP>=%.0f; beide: ohne Referrer>=%.0f %%, Google<%.0f %%"
+    lines.append("Schwellen (vertraulich, ops_private_config): pv>=%d; R: IPs/pv>=%.2f & nachts>=%.0f %%; F: pv/IP>=%.0f; beide: ohne Referrer>=%.0f %%, Google<%.0f %%"
                  % (MIN_PV, ROT_IPS_PER_PV, NIGHT_SHARE * 100, FARM_PV_PER_IP, NOREF_SHARE * 100, HUMAN_GOOGLE_SHARE * 100))
     lines.append("Stufe S über %d h: pv>=%d; IPs/pv>=%.2f & Sitzungen/pv>=%.2f; kein Google-Referrer; ohne Referrer>=%.0f %%"
                  % (SLOW_HOURS, SLOW_MIN_PV, SLOW_IPS_PER_PV, SLOW_SESS_PER_PV, NOREF_SHARE * 100))
@@ -578,15 +727,58 @@ def main():
     print(report)
     log(f"pv={total_pv} adreq={total_adreq} flagged={len(flagged)} active={len(active_uas)} cloudflare={action}")
 
+    new = sorted(set(state) - known)
+    if new:
+        report = "NEU seit dem letzten Lauf:\n  " + "\n  ".join(new) + "\n\n" + report
+    if args.auto and not args.dry_run:
+        try:
+            last_mail = open(MAIL_FILE).read().strip()
+        except OSError:
+            last_mail = ""
+        now = dt.datetime.now(dt.timezone.utc)
+        args.mail = bool(new) or (last_mail != today and now.hour >= 5)
     if args.mail:
-        subject = (f"🛡️ Traffic-Audit: {len(flagged)} Kennung(en) auffällig" if flagged
+        subject = (f"🛡️ Traffic-Audit: {len(flagged) + len(waves)} Kennung(en) auffällig" if flagged or waves
                    else "✅ Traffic-Audit: sauber") + f" · ad_request {total_adreq}"
         try:
             ok = send_mail(subject, report)
             log(f"mail={'ok' if ok else 'fehlgeschlagen'}")
+            if ok and args.auto:
+                with open(MAIL_FILE, "w") as f:
+                    f.write(today)
         except Exception as e:
             log(f"mail FEHLER: {e}")
+    if not args.dry_run and not action.startswith("FEHLER") and not ads_line.startswith("FEHLER"):
+        psql("""insert into ops_private_config (key, value) values ('traffic_audit_lauf', '{}')
+                on conflict (key) do update set updated_at = now();""")
     return 0
+
+
+def main():
+    os.makedirs(STATE_DIR, exist_ok=True)
+    lock = open(LOCK_FILE, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        log("Es läuft schon ein Audit, dieser Lauf entfällt.")
+        return 0
+    try:
+        return run()
+    except Exception as e:
+        log(f"ABBRUCH: {type(e).__name__}: {str(e)[:300]}")
+        today = dt.date.today().isoformat()
+        try:
+            already = open(ERROR_MAIL_FILE).read().strip() == today
+        except OSError:
+            already = False
+        if not already and "--dry-run" not in sys.argv:
+            try:
+                if send_mail("⚠️ Traffic-Audit abgebrochen", f"{type(e).__name__}: {str(e)[:300]}\n\n"
+                             "Die Cloudflare-Regeln bleiben, wie sie sind. Log: " + LOG_FILE):
+                    write_atomic(ERROR_MAIL_FILE, today)
+            except Exception as mail_error:
+                log(f"mail FEHLER: {mail_error}")
+        return 1
 
 
 if __name__ == "__main__":

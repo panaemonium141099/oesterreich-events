@@ -1,5 +1,6 @@
 {/* [Vom Anwalt prüfen lassen] */}
 
+import { AdConsentReset } from '@/components/Ads/AdConsentReset';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { deOnlyAlternates } from '@/lib/seo/canonical';
@@ -103,13 +104,15 @@ export default function DatenschutzPage() {
             </ul>
             <p className="mt-3">
               Werbe-Cookies werden <strong>ausschließlich nach Ihrer ausdrücklichen
-              Einwilligung</strong> gesetzt. Beim ersten Besuch erhalten Sie dafür einen
-              Einwilligungsdialog; ohne Zustimmung werden keine personalisierten Anzeigen
+              Einwilligung</strong> gesetzt. Bevor zum ersten Mal eine Anzeige erscheint,
+              erhalten Sie dafür einen Einwilligungsdialog; ohne Zustimmung werden keine personalisierten Anzeigen
               ausgespielt und keine Werbe-Cookies gespeichert. Rechtsgrundlage ist Ihre
               Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, § 165 Abs. 3 TKG 2021). Sie können
-              Ihre Auswahl jederzeit über den Link im Einwilligungsdialog ändern oder Ihre
-              Einwilligung mit Wirkung für die Zukunft widerrufen.
+              Ihre Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen. Die
+              Schaltfläche löscht die Werbe-Cookies unserer Domain in diesem Browser, vor der
+              nächsten Anzeige fragt der Dialog erneut:
             </p>
+            <AdConsentReset />
             <p className="mt-3">
               Anbieter ist Google Ireland Limited, Gordon House, Barrow Street, Dublin 4,
               Irland. Dabei können Daten auch in die USA übermittelt werden; Google stützt
@@ -131,6 +134,20 @@ export default function DatenschutzPage() {
               >
                 adssettings.google.com
               </a>{' '}anpassen.
+            </p>
+            <p className="mt-3">
+              Vor jeder Anzeige prüft unser Server, ob dieser Seitenaufruf für Werbung
+              infrage kommt, und zählt danach, ob eine Anzeigenfläche geladen, gefüllt oder
+              leer war. So erkennen wir technische Fehler und automatisierte Zugriffe
+              (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Klicks auf Anzeigen
+              erfassen wir nicht. Diese Messung enthält eine zufällige Sitzungsnummer, einen
+              Hash der IP-Adresse, Browserkennung, Land, Ihren Einwilligungsstand und, wenn Sie
+              angemeldet sind, Ihr Konto. Wir löschen sie nach 90 Tagen; Tagessummen ohne
+              Bezug zu einer Person bleiben bis zu 36 Monate. Zusätzlich zählen wir die
+              Anzeigen je IP-Adresse höchstens eine Stunde lang im Arbeitsspeicher, ohne sie zu
+              speichern. Ist ein Konto oder Gerät werbefrei geschaltet, merkt sich das ein
+              notwendiges Cookie (lt_werbefrei, bis zu 400 Tage). Es enthält nur das
+              Ausstellungsdatum und eine Prüfsumme.
             </p>
             <p className="mt-3">
               Die Reichweitenmessung erfolgt weiterhin über das cookielose Vercel-Analytics
