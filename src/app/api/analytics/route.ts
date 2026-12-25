@@ -3,6 +3,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createHash } from 'crypto';
 import { SITE_COUNTRY } from '@/lib/site-country';
 import { analyticsConsent } from '@/lib/analytics/consent';
+import { clientAddress } from '@/lib/client-address';
 import { visitorCountry } from '@/lib/analytics/visitor-country';
 
 /** Antwort, wenn ohne Zustimmung nichts gespeichert wird (kein Fehler für die App). */
@@ -59,8 +60,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Hash IP for privacy
-    const forwarded = request.headers.get('x-forwarded-for');
-    const ip = forwarded?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown';
+    const ip = clientAddress(request.headers);
     const ipHash = createHash('sha256').update(ip + '_analytics_salt').digest('hex').slice(0, 16);
 
     const userAgent = request.headers.get('user-agent') || undefined;

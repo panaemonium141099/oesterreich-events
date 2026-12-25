@@ -1,3 +1,4 @@
+import { clientAddress } from '@/lib/client-address';
 import { NextRequest, NextResponse } from 'next/server';
 import { trackInteraction, checkRateLimit } from '@/lib/interactions';
 import type { InteractionType } from '@/lib/interactions';
@@ -20,10 +21,7 @@ export async function POST(
   const { id: eventId } = await params;
 
   // Rate limit by IP
-  const ip =
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    request.headers.get('x-real-ip') ??
-    'unknown';
+  const ip = clientAddress(request.headers);
 
   if (!checkRateLimit(ip)) {
     return NextResponse.json(

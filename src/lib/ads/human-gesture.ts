@@ -1,60 +1,64 @@
 'use client';
 
 /**
- * useHumanGesture — true ab der ersten echten Nutzergeste auf der Seite.
+ * waitForHumanUse: wartet, bis auf dieser Seite ein Mensch zu handeln scheint.
  *
- * Eine Stelle fuer die Frage „sitzt hier ein Mensch?“. AdSlot fordert damit
- * Anzeigen an, AdSenseScript laedt damit ueberhaupt erst adsbygoogle.js
- * (2026-12-10). Regeln, jede aus einer gemessenen Bot-Welle:
+ * Eine Hürde von mehreren, kein Beweis. Eine einzelne Geste kann ein Skript
+ * nachstellen (Wellen 10/2026 und 12/2026), deshalb gehören dazu:
+ *   - keine gemeldete Fernsteuerung (navigator.webdriver),
+ *   - eine vom Browser erzeugte Eingabe (isTrusted): Rad, Touch, Zeigerdruck,
+ *     Taste, oder eine Zeigerbewegung über Zeit,
+ *   - die Seite war eine Mindestzeit wirklich sichtbar.
+ * Danach muss der Besucher noch bis kurz vor die Fläche gelangen
+ * (AdSlot), und der Server prüft Kennung, Gerät und Konto.
  *
- *   - Nie unter Automation (navigator.webdriver): Headless-Farm 09/2026.
- *   - Nur vom Browser erzeugte Ereignisse (isTrusted): Skripte koennen nur
- *     isTrusted=false erzeugen. Ein programmatisches scrollTo zaehlt nicht.
- *   - Rad, Touch, Zeiger-Druck und Taste gelten sofort; eine Zeigerbewegung
- *     erst ab drei Bewegungen ueber mindestens 300 ms, weil Automation den
- *     Zeiger in einem Sprung setzt (Chromium 151 ueber Residential-Proxys,
- *     10/2026).
+ * Löst nie auf, wenn die Bedingungen ausbleiben. `signal` räumt auf.
  */
 
-import { useEffect, useState } from 'react';
-
-/** Eingaben, die sofort als Geste gelten — wenn der Browser sie erzeugt hat. */
 const IMMEDIATE_GESTURES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
-/** Zeigerbewegung gilt erst, wenn sie sich ueber Zeit erstreckt. */
 const MOVE_MIN_COUNT = 3;
 const MOVE_MIN_SPAN_MS = 300;
+/** So lange muss die Seite sichtbar gewesen sein, bevor etwas geschieht. */
+export const MIN_VISIBLE_MS = 2_000;
 
-/** `enabled = false` haengt keine Listener an und bleibt false. */
-export function useHumanGesture(enabled: boolean): boolean {
-  const [interacted, setInteracted] = useState(false);
-
-  useEffect(() => {
-    if (!enabled) return;
-    if (typeof navigator !== 'undefined' && navigator.webdriver) return;
+function trustedGesture(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
     let moves = 0;
     let firstMoveAt = 0;
-    const accept = () => {
-      setInteracted(true);
-      remove();
-    };
+    const opts = { passive: true, signal } as const;
     const onImmediate = (ev: Event) => {
-      if (ev.isTrusted) accept();
+      if (ev.isTrusted) resolve();
     };
     const onMove = (ev: Event) => {
       if (!ev.isTrusted) return;
       const now = Date.now();
       if (moves === 0) firstMoveAt = now;
       moves += 1;
-      if (moves >= MOVE_MIN_COUNT && now - firstMoveAt >= MOVE_MIN_SPAN_MS) accept();
+      if (moves >= MOVE_MIN_COUNT && now - firstMoveAt >= MOVE_MIN_SPAN_MS) resolve();
     };
-    const remove = () => {
-      for (const ev of IMMEDIATE_GESTURES) window.removeEventListener(ev, onImmediate);
-      window.removeEventListener('pointermove', onMove);
-    };
-    for (const ev of IMMEDIATE_GESTURES) window.addEventListener(ev, onImmediate, { passive: true });
-    window.addEventListener('pointermove', onMove, { passive: true });
-    return remove;
-  }, [enabled]);
+    for (const type of IMMEDIATE_GESTURES) window.addEventListener(type, onImmediate, opts);
+    window.addEventListener('pointermove', onMove, opts);
+  });
+}
 
-  return interacted;
+function visibleFor(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      clearTimeout(timer);
+      // Verborgen beginnt die Zeit von vorn: ein Hintergrund-Tab zählt nicht.
+      if (document.visibilityState === 'visible') timer = setTimeout(resolve, ms);
+    };
+    document.addEventListener('visibilitychange', check, { signal });
+    signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+    check();
+  });
+}
+
+export async function waitForHumanUse(signal: AbortSignal): Promise<void> {
+  if (navigator.webdriver === true) return new Promise<void>(() => {});
+  const inner = new AbortController();
+  signal.addEventListener('abort', () => inner.abort(), { once: true });
+  await Promise.all([trustedGesture(inner.signal), visibleFor(MIN_VISIBLE_MS, inner.signal)]);
+  inner.abort();
 }

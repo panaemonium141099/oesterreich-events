@@ -251,17 +251,21 @@ node / next.js
   `docs/ops/cloudflare/`) und pflegt zwei WAF-Regeln: Challenge, und Sperre
   für Kennungen, die die Challenge lösen (seit 2026-12-10: Chrome/154 über
   Residential-Proxys, 43 % aller Pageviews, 10.463 gelöste Challenges).
-  Seit 2026-12-12 zweite Stufe S für Wellen, die sich auf mehrere Kennungen
-  verteilen (72 h, ab 20 Pageviews, je Pageview eine neue IP und Sitzung,
-  kein Google-Referrer): einen Tag nach der Sperre kam das Muster über
-  Chrome/150 bis 153 wieder, je Version unter 35 Pageviews am Tag.
-  Seit 2026-12-14 dritte Stufe L je Kennung UND Land (`visitor_country`,
-  außer AT und DE; ab 30 Pageviews von 10 IPs ohne externen Referrer und
-  ohne Anzeigen-Abruf): Chrome/158 und 159, die aktuellen Versionen, kamen
-  nur aus US und GB als Bot-Muster; gesperrt wird die Kennung nur aus dem Land.
-  Gegen AdSense-Schaden zählt die Schicht im Code: `adsbygoogle.js` und jede
-  Anzeige laden erst nach echter Nutzergeste (`src/lib/ads/human-gesture.ts`);
-  nie wieder ohne diese Bedingung einbinden. Jede Adresse, die an Next.js
+  Seit 2026-12-25 dazu Stufen für kleine, länderbezogene und Google-Referrer-
+  Wellen; der Referrer allein schützt keine Kennung mehr. Lauf alle zwei
+  Stunden, Mail täglich und bei neuen Kennungen. **Grenzwerte stehen nur in der
+  Tabelle `ops_private_config`, nie im Repo (es ist öffentlich).** Erkannte
+  Kennungen landen in `traffic_signatures`, die auch die Werbung abschaltet.
+- **Google-Werbung (seit 2026-12-25, `docs/ADS.md` ist Pflichtlektüre vor jeder
+  Änderung):** nur manuelle Blöcke auf der Positivliste `src/lib/ads/ad-units.ts`
+  (Blogartikel, Aktivitäten), neue Seiten sind von selbst werbefrei. Der
+  Event-Block ist gesperrt, Auto-Anzeigen sind im Konto aus; beides nur nach
+  ausdrücklicher Freigabe des Betreibers. Über jede Anzeige entscheidet vorab
+  der Server (`/api/me/ads`, im Zweifel Nein), erst danach lädt
+  `adsbygoogle.js` (einzige Stelle: `google-script.ts`). Schalter, Verlauf und
+  Links für werbefreie Geräte unter `/admin/werbung`; Tagessummen in `ad_daily`,
+  Warnungen über `/api/cron/ads-monitor`. Tests nie mit echter Werbung.
+- **Caddy:** Jede Adresse, die an Next.js
   geht, braucht `(lt_site)` im Caddyfile oder eine Weiterleitung
   (`neu.lasstreffen.at` lief bis 10.12. ungeschützt).
 - **Postfächer office@ und support@lasstreffen.at (seit 2026-11-06):** eigener

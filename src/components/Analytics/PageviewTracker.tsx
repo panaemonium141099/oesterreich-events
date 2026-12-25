@@ -3,6 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { trackEvent } from '@/lib/analytics';
+import { adRelease } from '@/lib/ads/ad-units';
+import { googleScriptPath } from '@/lib/ads/google-script';
 
 /**
  * Globaler Page-View-Tracker. Im Root-Layout gemountet, feuert bei JEDEM
@@ -20,7 +22,11 @@ export function PageviewTracker() {
   useEffect(() => {
     if (!pathname || lastPath.current === pathname) return;
     lastPath.current = pathname;
-    trackEvent('page_view', { path: pathname });
+    // Mit geladenem Google-Skript lädt AdsDocumentGuard die neue Seite gleich
+    // voll neu; das neue Dokument zählt sie dann selbst.
+    const scriptPath = googleScriptPath();
+    if (scriptPath !== null && scriptPath !== pathname) return;
+    trackEvent('page_view', { path: pathname, rel: adRelease() });
   }, [pathname]);
 
   return null;

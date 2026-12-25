@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { hasSupabaseAuthCookie } from '@/lib/ads/ads-allowed';
+import { hasSupabaseAuthCookie } from '@/lib/supabase/auth-cookie';
 import { normalizeArtistName } from '@/lib/artists/normalize-name';
 
 export interface FollowedArtist {

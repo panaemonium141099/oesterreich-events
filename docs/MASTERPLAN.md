@@ -616,8 +616,7 @@ Rate-Limit-Key `{client_ip}`. Plan, Rückwege und Skripte:
 
 **Belege nach dem Cutover (21.10., 13:05 bis 13:20 UTC):** `cf-ray` und
 `server: cloudflare` auf jeder Antwort; Caddy-Log zeigt `remote_ip` aus dem
-Cloudflare-Netz und `client_ip` = echte Client-IP (82.218.41.127 über
-172.68.50.203); `/api/health` 200 über den Edge auch mit curl-UA (IP-Allow);
+Cloudflare-Netz und `client_ip` = echte Client-IP (nicht die von Cloudflare); `/api/health` 200 über den Edge auch mit curl-UA (IP-Allow);
 Chrome/99-UA 403 schon am Edge, Chrome/124 Managed Challenge
 (`cf-mitigated: challenge`), Headless-Signatur weiterhin 403 von Caddy;
 statische Assets `cf-cache-status` MISS dann HIT, HTML DYNAMIC; Rate-Limit
@@ -658,10 +657,9 @@ besteht es, Menschen stört es. Belege und Rückwege:
 `docs/ops/cloudflare-proxy-2026-10.md` Abschnitt 6.
 
 **Nachtrag 2026-12-12, die Welle verteilt sich:** Einen Tag nach der Sperre
-kam dasselbe Muster über Chrome/150 bis 153 Windows wieder, je Version 12 bis
-34 Pageviews am Tag und damit weit unter der Audit-Schwelle von 300. Das Audit
-hat seither eine zweite Stufe S: 72 Stunden, ab 20 Pageviews, fast jede
-Pageview eine neue IP und eine neue Sitzung, kein Google-Referrer. Anzeigen
+kam dasselbe Muster über Chrome/150 bis 153 Windows wieder, je Version
+zu wenig für die erste Stufe des Audits. Das Audit
+hat seither eine zweite Stufe S: für kleine, verteilte Wellen. Anzeigen
 rief die neue Welle nicht ab (0 `ad_request` bei 91 Pageviews), Schicht 1
 hielt. Eine Routine in der Desktop-App prüft den Traffic zusätzlich täglich
 (nur lesend). Belege im selben Dokument, Nachtrag 2026-12-12.
@@ -670,10 +668,16 @@ hielt. Eine Routine in der Desktop-App prüft den Traffic zusätzlich täglich
 Muster kam über Chrome/158 und 159 Windows, die aktuellen Versionen, nur aus
 den USA und Großbritannien (19 % der Pageviews am 14.12., kein Anzeigen-Abruf).
 Sichtbar wurde es erst durch `analytics_events.visitor_country` (seit 12.12.).
-Das Audit hat dafür Stufe L: je Kennung und Land außerhalb von AT und DE, ab
-30 Pageviews von 10 IPs ohne externen Referrer und ohne Anzeigen-Abruf; die
-Sperre gilt nur für diese Kennung aus diesem Land. Grenze: über
-österreichische oder deutsche Adressen fände sie dasselbe Muster nicht.
+Das Audit hat dafür Stufe L: je Kennung und Land außerhalb von AT und DE; die
+Sperre gilt nur für diese Kennung aus diesem Land.
+
+**Nachtrag 2026-12-25, Werbung neu aufgebaut:**
+Auto-Anzeigen im Konto aus, Event-Block gesperrt, nur Blogartikel und
+Aktivitäten auf einer Positivliste, Serverentscheidung vor jedem Google-Skript,
+feste Flächen ohne Layoutsprung, Tagessummen über 90 Tage hinaus, Audit alle
+zwei Stunden mit einer Stufe für Wellen mit Google-Referrer. Grenzwerte liegen
+nur in der Datenbank. Architektur, Schalter, Testphasen und Ablauf bei einer
+neuen Einschränkung: `docs/ADS.md`.
 
 ### 3.15 Deploy bremst die Datenbank: Nachtlauf rot (2026-11-05)
 

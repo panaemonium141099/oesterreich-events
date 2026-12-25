@@ -25,7 +25,7 @@ function createServiceClient() {
  *
  * Hintergrund: AdSense hat die Einnahmen wegen ungueltiger Klicks
  * eingeschraenkt. Werbefreie Accounts laden weder Script noch Flaechen
- * (src/lib/ads/ads-allowed.ts).
+ * (src/lib/ads/server/eligibility.ts).
  */
 export async function PATCH(
   request: NextRequest,

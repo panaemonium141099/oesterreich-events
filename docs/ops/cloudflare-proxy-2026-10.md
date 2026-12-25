@@ -157,12 +157,9 @@ Dashboard:
      `/opt/app/traffic-audit.py` täglich (Timer `lt-traffic-audit`, 05:35 UTC),
      `cf-setup.py` lässt Regeln mit Beschreibung `auto:` beim PUT stehen.
      Inhalt: `http.user_agent in {…}` der Kennungen mit Bot-Signatur und
-     Referer leer, Aktion interaktive Challenge. Signaturen je User-Agent über
-     24 h: R (rotierend: IPs/Pageview ≥ 0,85, ohne Referrer ≥ 85 %, Nachtanteil
-     0-5 Uhr Wien ≥ 12 %; Menschen liegen bei 3 %) oder F (Farm: ≥ 8 Pageviews
-     je IP, ohne Referrer ≥ 85 %); ab 300 Pageviews; ein Google-Referrer-Anteil
-     ≥ 10 % gilt als menschlich und schützt. Kennungen verfallen nach 7 Tagen
-     ohne Treffer, höchstens 20 in der Regel. Bericht (Pageviews, Nachtanteil,
+     Referer leer, Aktion interaktive Challenge. Stufen und Merkmale stehen
+     im Kopf des Skripts, die Grenzwerte seit 2026-12-25 nur in der Tabelle
+     `ops_private_config` (dieses Repo ist öffentlich). Bericht (Pageviews, Nachtanteil,
      ad_request je IP, Caddy-403, auffällige Kennungen, Anzeigen-Anforderungen
      mit Bot-Muster) geht per Brevo an ALERT_EMAIL; Log
      `/var/log/lt-traffic-audit.log`, Zustand `/var/lib/lt-traffic-audit/state.json`.
@@ -272,7 +269,7 @@ Anlass: AdSense meldete 5.683 Seitenaufrufe aus den USA bei 5 Impressionen.
   löst die interaktive Challenge der /en-Regel. Ein Captcha auf weiteren
   Seiten hätte nur Menschen getroffen.
 - Das Audit sah sie nicht. Nach bestandener Challenge ist die eigene Seite der
-  Referrer; das zählte als „hat Referrer“ (53 % ohne statt 100 %, Schwelle 85 %).
+  Referrer; das zählte als „hat Referrer“ (53 % ohne statt 100 %).
 - Anzeigen: 23 `ad_request` auf 29.981 Pageviews, AdSlot hielt. `adsbygoogle.js`
   lud aber bei jeder Seitenladung, AdSense zählte den Seitenaufruf.
 - `neu.lasstreffen.at` (DNS-only) ging ohne Cloudflare, Bot-Sperren und
@@ -289,11 +286,10 @@ Anlass: AdSense meldete 5.683 Seitenaufrufe aus den USA bei 5 Impressionen.
    Seitenladung ohne Geste erreicht AdSense nicht mehr, egal woher sie kommt.
 2. `traffic-audit.py`: Rückkehr aus der Challenge (Referrer mit `__cf_chl_tk`
    oder die eigene Seite) zählt als ohne Referrer und als gelöste Challenge.
-   Eine rotierende Kennung (Signatur R), die die Challenge löst (mindestens 30
-   Pageviews und 5 %), bekommt eine Sperre statt einer Challenge, in einer
+   Eine rotierende Kennung (Signatur R), die die Challenge löst (mehrfach und mit einem Mindestanteil), bekommt eine Sperre statt einer Challenge, in einer
    zweiten auto-Regel an erster Stelle des Rulesets. Weiter hinten erreichte
    sie /en nie: dort beendet die Challenge-Regel die Auswertung, und wer sie
-   löst, kommt mit Referer zurück. Gesperrte Kennungen verfallen nach 30 Tagen
+   löst, kommt mit Referer zurück. Gesperrte Kennungen verfallen nach einer Frist
    (im Tracker sind sie nicht mehr zu sehen), Kennungen mit „google“ im Namen
    (Mediapartners-Google) werden nie bewertet.
 3. `cf-setup.py`: Chrome-Build und China in einer Managed-Challenge-Regel, damit
@@ -326,15 +322,14 @@ Die letzte Pageview von Chrome/154 Windows kam am 10.12. um 13:03 UTC. Am
 Google-Referrer, kein `ad_request`, nur `/events` und `/en/events`, alle 30
 Aufrufe von /en mit gelöster Challenge. 75 % der Event-Seiten hatten einen
 Termin, der 1 bis 4 Tage vorbei war (Chrome/154: 79 %, Chrome ab 155: 16 %).
-Je Version waren das 12 bis 34 Pageviews in 24 Stunden, die Schwelle des
-Audits lag bei 300. Ob derselbe Betreiber dahintersteht, zeigen die Daten
+Je Version war das zu wenig für die erste Stufe des Audits. Ob derselbe Betreiber dahintersteht, zeigen die Daten
 nicht.
 
-**Umgesetzt:** zweite Stufe S in `traffic-audit.py`. Fenster 72 Stunden, ab
-20 Pageviews je Kennung, mindestens 0,9 IPs und 0,9 Sitzungen je Pageview,
-kein einziger Google-Referrer, mindestens 85 % ohne Referrer. Die Sitzung
+**Umgesetzt:** zweite Stufe S in `traffic-audit.py`. Längeres Fenster,
+kleinere Mindestzahl, dafür fast jede Pageview mit neuer IP und neuer Sitzung
+und kein Google-Referrer. Die Sitzung
 schützt einen Menschen hinter wechselnden Adressen: er hat viele Pageviews in
-einer Sitzung. Sperre ab 5 gelösten Challenges und 5 %, sonst Challenge.
+einer Sitzung. Sperre nach mehreren gelösten Challenges, sonst Challenge.
 Rückrechnung über die 30 Audit-Läufe vom 13.11. bis 12.12.: 12 Kennungen,
 jede mit genau einer Sitzung je Pageview und höchstens 5 `ad_request` je
 Fenster. Darunter ein zweites Muster, das seit Wochen läuft: Chrome/148 bis
@@ -342,8 +337,7 @@ Fenster. Darunter ein zweites Muster, das seit Wochen läuft: Chrome/148 bis
 /en mit gelöster Challenge.
 
 **Belege 12.12., 10:19 UTC:** Der scharfe Lauf sperrt Chrome/150, 152 und 153
-Windows (31, 37 und 29 Pageviews in 72 h). Chrome/151 lag mit 14 noch unter
-der Schwelle. Von außen: Chrome/152 ohne Referer 403 auf `/entdecken`, mit
+Windows. Chrome/151 kam erst später dazu. Von außen: Chrome/152 ohne Referer 403 auf `/entdecken`, mit
 Google-Referer 200, Chrome/158 ohne Referer 200.
 
 **Rückweg:** `/opt/app/traffic-audit.py.bak-2026-12-12`; eine einzelne Sperre
@@ -366,9 +360,9 @@ aus Österreich Google-Referrer bei, und jede IP kam mehrfach (Stufe S verlangt
 eine neue IP je Pageview).
 
 **Umgesetzt:** dritte Stufe L in `traffic-audit.py`, je Kennung und Land
-(außer AT und DE). Fenster 72 Stunden, ab 30 Pageviews von mindestens 10 IPs,
-höchstens 5 % der Pageviews mit externem Referrer und höchstens 5 % mit
-Anzeigen-Abruf. Sperre ab 5 gelösten Challenges und 5 %, sonst Challenge. Die
+(außer AT und DE). Mindestzahl an Pageviews und IPs, kaum
+externe Referrer, kaum Anzeigen-Abrufe. Sperre nach mehreren gelösten
+Challenges, sonst Challenge. Die
 Regel trifft nur diese Kennung aus diesem Land (`ip.src.country`), wieder nur
 ohne Referer; `state.json` führt solche Einträge unter „Kennung @Land“. Die
 IP-Mindestzahl schützt den einen Menschen, der viele Seiten direkt aufruft.
@@ -381,6 +375,33 @@ und 159 ohne Referer 200, Chrome/148 (überall gesperrt) 403, mit
 Google-Referer 200. Aus den USA ließ sich die Sperre nicht von außen prüfen.
 
 **Rückweg:** `/opt/app/traffic-audit.py.bak-2026-12-14` und
-`/var/lib/lt-traffic-audit/state.json.bak-2026-12-14`. Grenze der Stufe: sie
-sieht nur Länder außerhalb der beiden Seiten. Dasselbe Muster über
-österreichische oder deutsche Adressen fände sie nicht.
+`/var/lib/lt-traffic-audit/state.json.bak-2026-12-14`.
+
+### Nachtrag 2026-12-25: Grenzwerte privat, Stufe G, Lauf alle zwei Stunden
+
+Ein Google-Referrer schützte eine Kennung bis dahin vor jedem Urteil. Stufe G
+beurteilt Kennungen außerhalb von AT, DE und CH deshalb nach dem Verhalten
+(Kopf von `traffic-audit.py`). Erkannte Kennungen stehen in
+`traffic_signatures`; `/api/me/ads` schaltet für sie die Werbung ab, bevor eine
+Cloudflare-Regel nötig wird (`docs/ADS.md`). Die Challenge für Stufe G gilt wie
+alle anderen nur ohne Referer: Wer aus der Suche kommt, kommt immer durch und
+sieht höchstens keine Werbung.
+
+Neue Einträge der Stufe S gelten seither ebenfalls nur außerhalb AT/DE/CH. Im
+Trockenlauf stand die neueste Chrome-Version am Mac kurz vor einer weltweiten
+Sperre, obwohl sie hier nur noch nicht angekommen war; Direktbesucher von hier
+hätten dann 403 bekommen. Große Wellen (Stufen R und F) gelten weiter überall.
+
+Dazu abgesichert: Zustand und Grenzwerte werden atomar geschrieben und geprüft,
+parallele Läufe schließen sich aus, ein Abbruch kommt per Mail und lässt die
+Regeln unverändert, `/api/cron/ads-monitor` meldet einen stehenden Audit.
+
+Probelauf vor dem Scharfschalten: genau eine Kennung in der Stufe
+„Schutz“, kein echter Besucher betroffen. Stufe L verlangt seither zusätzlich einen untypischen Tagesgang oder Sprachanteil, weil auf den
+Eventseiten keine Anzeigen mehr laufen und ein fehlender Abruf allein nichts
+mehr sagt; CH zählt zu den Heimatländern.
+
+**Rückweg:** `/root/ads-sanierung-2026-12-25/` auf dem Server enthält das
+vorige Skript, die Units, `state.json` und die WAF-Regeln (`waf-vorher.json`).
+Eine einzelne Kennung nimmt man zurück, indem man ihren Eintrag aus
+`state.json` und `traffic_signatures` löscht.

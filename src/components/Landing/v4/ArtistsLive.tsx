@@ -25,7 +25,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link as LocaleLink } from '@/i18n/navigation';
-import { hasSupabaseAuthCookie } from '@/lib/ads/ads-allowed';
+import { hasSupabaseAuthCookie } from '@/lib/supabase/auth-cookie';
 import { normalizeArtistName } from '@/lib/artists/normalize-name';
 import { buildEventUrlV2 } from '@/lib/utils/slugify';
 import { EVENT_TZ, addViennaDays, formatEventDate, parseEventDate, toViennaDate, viennaToday } from '@/lib/utils/event-time';

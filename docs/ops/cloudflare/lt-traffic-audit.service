@@ -1,6 +1,6 @@
 [Unit]
-Description=Traffic-Audit: Bot-Signaturen in analytics_events, Cloudflare-auto-Regel, Bericht per Mail
+Description=Traffic-Audit: Bot-Wellen erkennen, Werbung einschränken, Cloudflare-auto-Regeln, Bericht per Mail
 After=docker.service
 [Service]
 Type=oneshot
-ExecStart=/opt/app/traffic-audit.py --mail
+ExecStart=/opt/app/traffic-audit.py --auto

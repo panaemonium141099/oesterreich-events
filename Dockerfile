@@ -58,6 +58,11 @@ COPY . .
 # der GitHub-Runner reicht sie als BuildKit-Secret `buildenv` herein
 # (scripts/deploy/build-image.sh), im Image und in seinen Schichten bleibt
 # nichts davon. Ohne Secret gilt, was im Build-Kontext liegt.
+#
+# Softwarestand für Werbe-Telemetrie und Tagessummen (docs/ADS.md). Steht erst
+# hier, damit ein neuer Commit nicht den npm-Cache darüber verwirft.
+ARG NEXT_PUBLIC_RELEASE
+ENV NEXT_PUBLIC_RELEASE=$NEXT_PUBLIC_RELEASE
 RUN --mount=type=secret,id=buildenv,target=/app/.env.production.local npm run build
 
 # ─── Stage 3: Production runner ───────────────────────────────────────────────

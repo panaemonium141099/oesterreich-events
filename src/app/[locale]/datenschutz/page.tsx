@@ -1,5 +1,7 @@
 {/* [Vom Anwalt prüfen lassen] */}
 
+import { adsBuiltIn } from '@/lib/ads/ad-units';
+import { AdConsentReset } from '@/components/Ads/AdConsentReset';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { deOnlyAlternates } from '@/lib/seo/canonical';
@@ -99,17 +101,23 @@ export default function DatenschutzPage() {
             <p>Unsere Website verwendet folgende Arten von Cookies:</p>
             <ul className="list-disc list-inside mt-3 space-y-1.5">
               <li><span className="text-white/90">Notwendige Cookies:</span> Erforderlich für die Grundfunktionalität der Website (Session-Verwaltung, Authentifizierung). Diese Cookies können nicht deaktiviert werden.</li>
+              {adsBuiltIn() && (
               <li><span className="text-white/90">Werbe-Cookies (nur mit Ihrer Einwilligung):</span> Wir binden Anzeigen über Google AdSense ein. Dabei können Cookies und ähnliche Technologien eingesetzt werden, um Anzeigen auszuliefern, deren Leistung zu messen und Missbrauch zu verhindern.</li>
+              )}
             </ul>
+            {adsBuiltIn() && (<>
             <p className="mt-3">
               Werbe-Cookies werden <strong>ausschließlich nach Ihrer ausdrücklichen
-              Einwilligung</strong> gesetzt. Beim ersten Besuch erhalten Sie dafür einen
-              Einwilligungsdialog; ohne Zustimmung werden keine personalisierten Anzeigen
+              Einwilligung</strong> gesetzt. Bevor zum ersten Mal eine Anzeige erscheint,
+              erhalten Sie dafür einen Einwilligungsdialog; ohne Zustimmung werden keine personalisierten Anzeigen
               ausgespielt und keine Werbe-Cookies gespeichert. Rechtsgrundlage ist Ihre
               Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, § 165 Abs. 3 TKG 2021). Sie können
-              Ihre Auswahl jederzeit über den Link im Einwilligungsdialog ändern oder Ihre
-              Einwilligung mit Wirkung für die Zukunft widerrufen.
+              Ihre Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen. Die
+              Schaltfläche löscht die Werbe-Cookies unserer Domain in diesem Browser, vor der
+              nächsten Anzeige fragt der Dialog erneut. Cookies auf Domains von Google löschen Sie
+              in Ihren Browsereinstellungen.
             </p>
+            <AdConsentReset />
             <p className="mt-3">
               Anbieter ist Google Ireland Limited, Gordon House, Barrow Street, Dublin 4,
               Irland. Dabei können Daten auch in die USA übermittelt werden; Google stützt
@@ -133,8 +141,23 @@ export default function DatenschutzPage() {
               </a>{' '}anpassen.
             </p>
             <p className="mt-3">
+              Vor jeder Anzeige prüft unser Server, ob dieser Seitenaufruf für Werbung
+              infrage kommt, und erfasst danach, ob eine Anzeigenfläche geladen, gefüllt oder
+              leer war. So erkennen wir technische Fehler und automatisierte Zugriffe
+              (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Klicks auf Anzeigen
+              erfassen wir nicht. Diese Messung enthält die Seite und die
+              verweisende Seite, eine zufällige Sitzungsnummer, einen
+              Hash der IP-Adresse, Browserkennung, Land, Ihren Einwilligungsstand und, wenn Sie
+              angemeldet sind, Ihr Konto. Wir löschen sie nach 90 Tagen; Tagessummen ohne
+              Bezug zu einer Person bleiben rund drei Jahre. Zusätzlich zählen wir die
+              Anzeigen je IP-Adresse eine Stunde lang im Arbeitsspeicher und löschen den Zähler danach. Ist ein Konto oder Gerät werbefrei geschaltet, merkt sich das ein
+              notwendiges Cookie (lt_werbefrei, bis zu 400 Tage). Es enthält nur das
+              Ausstellungsdatum und eine Prüfsumme.
+            </p>
+            </>)}
+            <p className="mt-3">
               Die Reichweitenmessung erfolgt weiterhin über das cookielose Vercel-Analytics
-              (siehe Abschnitt 6) sowie eine eigene, cookielose Statistik ohne Profilbildung.
+              (siehe Abschnitt 6) sowie eine eigene, cookielose Statistik. Sind Sie angemeldet, ist sie Ihrem Konto zugeordnet.
             </p>
             <p className="mt-3">
               Sie können Cookies jederzeit in Ihren Browsereinstellungen verwalten oder löschen.
@@ -272,7 +295,7 @@ export default function DatenschutzPage() {
             </p>
             <ul className="list-disc list-inside mt-3 space-y-1.5">
               <li><span className="text-white/90">Kontodaten:</span> Bis zur Löschung Ihres Benutzerkontos</li>
-              <li><span className="text-white/90">Nutzungsdaten:</span> Maximal 26 Monate (anonymisiert nach 14 Monaten)</li>
+              <li><span className="text-white/90">Nutzungsdaten:</span> 90 Tage, danach nur Tagessummen ohne Bezug zu einer Person</li>
               <li><span className="text-white/90">Technische Logs:</span> Maximal 90 Tage</li>
               <li><span className="text-white/90">Erstellte Inhalte:</span> Bis zur Löschung durch den Nutzer oder Kontolöschung</li>
             </ul>

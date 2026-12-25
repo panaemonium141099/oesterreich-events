@@ -3,7 +3,8 @@
  * Fire-and-forget — never blocks the UI.
  */
 
-export function trackEvent(type: string, data?: Record<string, unknown>) {
+/** `page`: nur angeben, wenn das Ereignis zu einer schon verlassenen Seite gehört. */
+export function trackEvent(type: string, data?: Record<string, unknown>, page?: string) {
   if (typeof window === 'undefined') return;
 
   const sessionId = getOrCreateSessionId();
@@ -14,7 +15,7 @@ export function trackEvent(type: string, data?: Record<string, unknown>) {
     body: JSON.stringify({
       type,
       data,
-      page: window.location.pathname,
+      page: page ?? window.location.pathname,
       referrer: document.referrer || undefined,
       // WICHTIG: ohne sessionId speichert die API session_id='unknown' für
       // ALLE Events → "Besucher" steht fix auf 1 und die Session-Dauer ist
