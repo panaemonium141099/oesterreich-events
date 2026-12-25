@@ -78,9 +78,9 @@ export function ProgramListIsland({ today, items, className }: { today: string; 
   if (rows.length === 0) return null;
 
   return (
-    <section className={`grid gap-x-10 gap-y-7 lg:grid-cols-[230px_minmax(0,1fr)] ${className ?? ''}`} data-testid="program-list">
+    <section className={`grid gap-x-12 gap-y-9 lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)] xl:gap-x-20 ${className ?? ''}`} data-testid="program-list">
       <div>
-        <h2 className="m-0 text-[36px] font-bold leading-none tracking-[-0.04em] text-[var(--v4-ink)] lg:text-[52px]">
+        <h2 className="m-0 text-[36px] font-bold leading-none tracking-[-0.04em] text-[var(--v4-ink)] lg:text-[52px] xl:text-[68px]">
           {t('title')}
         </h2>
         <p className="m-0 mt-3 text-[15.5px] text-[var(--v4-ink-70)]" data-testid="program-sub">
@@ -94,13 +94,13 @@ export function ProgramListIsland({ today, items, className }: { today: string; 
           {t('all')}
         </Link>
       </div>
-      <div className="flex flex-col gap-y-8">
+      <div className="flex flex-col gap-y-10 md:gap-y-12">
         {groupByTime(rows).map(g => (
-          <div key={g.time} className="grid gap-x-9 gap-y-3 md:grid-cols-[124px_minmax(0,1fr)]" data-testid="program-group">
+          <div key={g.time} className="grid gap-x-9 gap-y-3 md:grid-cols-[124px_minmax(0,1fr)] xl:gap-x-14" data-testid="program-group">
             <h3 className="m-0 text-[32px] font-light leading-none tracking-[-0.04em] tabular-nums text-[var(--v4-brand-soft)] md:text-[44px]">
               {g.time}
             </h3>
-            <div className="grid content-start gap-x-9 gap-y-[18px] md:grid-cols-2 md:pt-1.5">
+            <div className="grid content-start gap-x-9 gap-y-6 md:grid-cols-2 xl:gap-x-14 xl:gap-y-7 2xl:grid-cols-3 md:pt-1.5">
               {g.rows.map(i => i.node)}
             </div>
           </div>

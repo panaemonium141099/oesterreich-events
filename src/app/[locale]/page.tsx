@@ -42,13 +42,14 @@ import { bilingualAlternates } from '@/lib/seo/canonical';
 import { AuthErrorToast } from '@/components/Landing/AuthErrorToast';
 import { Footer } from '@/components/Legal/Footer';
 import { getLandingData } from '@/lib/v4/get-landing-data';
+import { LANDING_SECTION } from '@/components/Landing/v4/LandingShelves';
 import { routing } from '@/i18n/routing';
 import { hasFeature } from '@/lib/site/features';
 
 export const revalidate = 3600;
 
 /** Abstand zwischen den Abschnitten. */
-const SECTION = 'mt-14 md:mt-[72px]';
+const SECTION = LANDING_SECTION;
 
 /**
  * Canonical + hreflang der Startseite. Lag bis 2026-09 im Layout und galt
@@ -87,9 +88,9 @@ export default async function LandingPage({
       <main className="flex-1">
         <Masthead today={data.today} countryTotal={data.countryTotal}/>
 
-        <div className="mx-auto max-w-[1180px] px-[18px] md:px-14">
+        <div className="lt-wide">
           <section
-            className="mt-10 grid grid-cols-1 gap-x-14 gap-y-12 md:mt-16 lg:grid-cols-[1.55fr_1fr] [&>*]:min-w-0"
+            className="mt-12 grid grid-cols-1 gap-x-14 gap-y-16 md:mt-20 lg:grid-cols-[1.55fr_1fr] xl:gap-x-20 2xl:gap-x-28 [&>*]:min-w-0"
             data-testid="landing-stage"
           >
             {data.tip && <TipOfDay tip={data.tip}/>}
@@ -107,8 +108,8 @@ export default async function LandingPage({
         </div>
 
         {(hasFeature('newsletter') || hasFeature('inserat')) && (
-          <div className="mt-16 bg-[var(--v4-brand)] py-11 md:mt-[88px] md:py-14" data-testid="closing-band">
-            <div className="mx-auto grid max-w-[1180px] gap-x-16 gap-y-12 px-[18px] md:px-14 lg:grid-cols-[1.35fr_1fr] [&>*]:min-w-0">
+          <div className="mt-20 bg-[var(--v4-brand)] py-14 md:mt-32 md:py-20 xl:mt-40" data-testid="closing-band">
+            <div className="lt-wide grid gap-x-16 gap-y-14 lg:grid-cols-[1.35fr_1fr] xl:gap-x-28 [&>*]:min-w-0">
               {hasFeature('newsletter') && <NewsletterRow/>}
               {hasFeature('inserat') && <OrganizerRow/>}
             </div>

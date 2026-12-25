@@ -46,7 +46,7 @@ export function ActivitiesShelf({ activities }: { activities: LandingActivity[] 
             <Link
               key={a.id}
               href={`/aktivitaet/${a.slug}`}
-              className="press-haptic block w-[164px] shrink-0 snap-start md:w-[212px]"
+              className="press-haptic block w-[164px] shrink-0 snap-start md:w-[var(--shelf-card,212px)]"
               data-track="landing_activity_click"
               data-track-id={a.id}
             >

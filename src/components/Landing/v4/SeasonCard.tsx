@@ -29,14 +29,14 @@ export function SeasonCard({ season, className }: { season: LandingSeason; class
       data-testid="season-card"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="m-0 text-[25px] font-bold leading-[1.1] tracking-[-0.03em] md:text-[28px] text-[var(--v4-ink)]">
+        <h2 className="m-0 text-[25px] font-bold leading-[1.1] tracking-[-0.03em] md:text-[32px] text-[var(--v4-ink)]">
           {t(`${season.seasonId}.title`)}
         </h2>
         <SeasonWeather/>
       </div>
 
       {season.picks.length > 0 && (
-        <ul className="mt-3.5 flex min-h-0 flex-1 flex-col justify-between gap-1">
+        <ul className="mt-5 flex min-h-0 flex-1 flex-col justify-between gap-2">
           {season.picks.map(ev => {
             const { date, time } = formatEventDate(ev, intl, { weekday: 'short', day: 'numeric', month: 'short' });
             const meta = [time ? `${date} · ${time}` : date, ev.location_name].filter(Boolean).join(' · ');
@@ -44,11 +44,11 @@ export function SeasonCard({ season, className }: { season: LandingSeason; class
               <li key={ev.id} className="min-w-0">
                 <Link
                   href={buildEventUrlV2(ev)}
-                  className="press-haptic -mx-2 grid grid-cols-[84px_minmax(0,1fr)] items-center gap-4 rounded-[12px] px-2 py-1.5 transition-colors hover:bg-[var(--v4-surface-elevated)]"
+                  className="press-haptic -mx-2 grid grid-cols-[84px_minmax(0,1fr)] items-center gap-4 xl:grid-cols-[112px_minmax(0,1fr)] xl:gap-5 rounded-[12px] px-2 py-1.5 transition-colors hover:bg-[var(--v4-surface-elevated)]"
                   data-track={ev.featured ? 'landing_season_featured' : 'landing_season_pick'}
                   data-track-id={ev.id}
                 >
-                  <div className="relative h-[64px] w-[84px] flex-shrink-0 overflow-hidden rounded-[10px] bg-[var(--v4-surface)]">
+                  <div className="relative h-[64px] w-[84px] xl:h-[80px] xl:w-[112px] flex-shrink-0 overflow-hidden rounded-[10px] bg-[var(--v4-surface)]">
                     <EventImage
                       src={ev.image_url}
                       category={ev.category}
@@ -57,11 +57,11 @@ export function SeasonCard({ season, className }: { season: LandingSeason; class
                       imageWidth={ev.image_width}
                       alt={ev.title}
                       wrapperClassName="absolute inset-0"
-                      sizes="84px"
+                      sizes="112px"
                     />
                   </div>
                   <span className="min-w-0">
-                    <span className="block truncate text-[16px] font-semibold leading-[1.3] text-[var(--v4-ink)]" data-testid="season-pick-title">
+                    <span className="block truncate text-[16px] xl:text-[18px] font-semibold leading-[1.3] text-[var(--v4-ink)]" data-testid="season-pick-title">
                       {ev.title}
                     </span>
                     <span className="mt-0.5 block truncate text-[13.5px] text-[var(--v4-ink-70)]">

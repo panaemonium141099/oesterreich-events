@@ -82,7 +82,7 @@ export function TipOfDay({ tip, className }: { tip: LandingTip; className?: stri
             {...image}
             wrapperClassName="absolute inset-0"
             objectFit="contain"
-            sizes="(max-width: 1023px) 100vw, 660px"
+            sizes="(max-width: 1023px) 100vw, 56vw"
             loading="eager"
           />
         </span>
@@ -91,7 +91,7 @@ export function TipOfDay({ tip, className }: { tip: LandingTip; className?: stri
           {sponsored && <span className="rounded-[5px] border border-white/40 px-1.5 text-[12.5px] text-white">{t('ad')}</span>}
           {sponsored && tip.sponsorName && <span className="min-w-0 truncate text-[var(--v4-ink-70)]">{tip.sponsorName}</span>}
         </p>
-        <h2 className="m-0 mt-1.5 line-clamp-3 max-w-[18em] pb-1 text-[28px] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--v4-ink)] md:text-[38px]">
+        <h2 className="m-0 mt-2 line-clamp-3 max-w-[18em] pb-1 text-[28px] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--v4-ink)] md:text-[38px] xl:text-[46px]">
           {ev.title}
         </h2>
         <p className="m-0 mt-1.5 line-clamp-1 text-[16px] text-[var(--v4-ink-70)]">

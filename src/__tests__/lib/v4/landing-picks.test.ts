@@ -198,6 +198,28 @@ describe('pickDorffeste', () => {
     expect(pickDorffeste([], new Set())).toEqual([]);
   });
 
+  it('brauchbares Bild vor Score, dasselbe Fest am selben Ort nur einmal', () => {
+    const pool = [
+      ev('pixel', { title: 'Feuerwehrfest Kitz', image_width: 1, event_score: 90 }),
+      ev('tag1', { title: 'Pfarrfest', location_name: 'Stift', start_date: '2026-11-08T10:00:00Z', image_url: 'https://img/1.jpg', event_score: 50 }),
+      ev('tag2', { title: 'Pfarrfest', location_name: 'Stift', start_date: '2026-11-09T10:00:00Z', image_url: 'https://img/2.jpg', event_score: 40 }),
+      ev('ort2', { title: 'Pfarrfest', location_name: 'Gols', start_date: '2026-11-10T10:00:00Z', image_url: 'https://img/3.jpg', event_score: 30 }),
+    ];
+    expect(pickDorffeste(pool, new Set(), 2).map(e => e.id)).toEqual(['tag1', 'ort2']);
+    expect(pickDorffeste(pool, new Set()).map(e => e.id)).toContain('pixel');
+    expect(pickDorffeste(pool, new Set()).map(e => e.id)).not.toContain('tag2');
+  });
+
+  it('Dauereinträge, die jeden Tag neu entstehen, sind kein Fest (Prod 2026-12-25)', () => {
+    const start_date = '2026-11-07T23:00:00Z';
+    const pool = [
+      ev('taeglich', { title: '30. Mostkost', start_date, source_id: 'feratel-20f4:2026-11-08', created_at: '2026-11-06T03:22:14Z' }),
+      ev('geplant', { title: 'Pfarrfest', start_date, source_id: 'feratel-33f4:2026-11-08', created_at: '2026-10-19T03:00:00Z' }),
+      ev('spaet-gemeldet', { title: 'Weinfest', start_date, source_id: 'gem2go-1-weinfest-2026-11-08', created_at: '2026-11-06T03:22:14Z', category: 'Märkte & Feste' }),
+    ];
+    expect(pickDorffeste(pool, new Set()).map(e => e.id).sort()).toEqual(['geplant', 'spaet-gemeldet']);
+  });
+
   it('ein editorial-Pin, der schon Tipp ist, wiederholt sich nicht in der Saison', () => {
     const T = ev('T');
     const sel = pickLandingSelection({

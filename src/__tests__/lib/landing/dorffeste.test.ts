@@ -50,6 +50,8 @@ describe('Dorffeste der Landing', () => {
       'Kunstprojekt Manifest der Leere', 'Hochfest Allerheiligen', 'Reformationsfest Gottesdienst',
       'Allerheiligen Festmesse', 'Festkonzert „Mit 66 Jahren“', 'Ausstellung „Münchner Oktoberfest“',
       'Diavortrag: Kirchliche Feste in Waizenkirchen', 'Purbacher Kellergassenführung',
+      'Messen zum Fest der Hl. Drei Könige', 'Fest der Erscheinung des Herrn', 'Wort Gottes Feier Fest des Hl. Stephanus',
+      'Kasperl und das Faschingsfest',
       'Nova Rock Festival', 'Bregenzer Festspiele', 'Festakt 100 Jahre Gemeinde',
       'Sparefroh Weltspartag', 'Hendlwatten', 'Feuerwehrball', 'Feuerwehrübung', 'Ganslessen beim Hauslwirt',
       '', null,
