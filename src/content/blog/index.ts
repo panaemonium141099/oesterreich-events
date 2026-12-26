@@ -344,6 +344,8 @@ import { post as myUglyClementineApplyAutonomyTour20272027 } from './posts/my-ug
 import { post as viennaShorts2027 } from './posts/vienna-shorts-2027';
 import { post as dieZitterndenLippenKuahtoaschKonzert2027 } from './posts/die-zitternden-lippen-kuahtoasch-konzert-2027';
 import { post as metternichPendl2027 } from './posts/metternich-pendl-2027';
+import { post as poetrySlamComebackDesJahres202027 } from './posts/poetry-slam-comeback-des-jahres-2-0-2027';
+import { post as abbaMammaMiaAndMuchMore2027 } from './posts/abba-mamma-mia-and-much-more-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -702,6 +704,8 @@ export const ALL_POSTS: FestivalPost[] = [
   viennaShorts2027,
   dieZitterndenLippenKuahtoaschKonzert2027,
   metternichPendl2027,
+  poetrySlamComebackDesJahres202027,
+  abbaMammaMiaAndMuchMore2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
