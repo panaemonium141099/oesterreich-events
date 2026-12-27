@@ -346,6 +346,8 @@ import { post as dieZitterndenLippenKuahtoaschKonzert2027 } from './posts/die-zi
 import { post as metternichPendl2027 } from './posts/metternich-pendl-2027';
 import { post as poetrySlamComebackDesJahres202027 } from './posts/poetry-slam-comeback-des-jahres-2-0-2027';
 import { post as abbaMammaMiaAndMuchMore2027 } from './posts/abba-mamma-mia-and-much-more-2027';
+import { post as skryptoniteEuropeanTour20272027 } from './posts/skryptonite-european-tour-2027-2027';
+import { post as standUpComedyNikolaiBinnerLive2027 } from './posts/stand-up-comedy-nikolai-binner-live-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -706,6 +708,8 @@ export const ALL_POSTS: FestivalPost[] = [
   metternichPendl2027,
   poetrySlamComebackDesJahres202027,
   abbaMammaMiaAndMuchMore2027,
+  skryptoniteEuropeanTour20272027,
+  standUpComedyNikolaiBinnerLive2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
