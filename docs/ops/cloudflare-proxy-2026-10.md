@@ -435,3 +435,36 @@ mit der eigenen Seite als Referrer).
 
 **Rückweg:** `/opt/app/traffic-audit.py.bak-2026-12-28` und
 `/var/lib/lt-traffic-audit/state.json.bak-2026-12-28`.
+
+### Nachtrag 2026-12-28, zweiter Teil: Sperre, wenn eine Welle die Challenge löst
+
+Auftrag des Betreibers: Was der Audit erkennt, soll er selbst beheben. Für
+Stufe G gab es bisher nur die Challenge. Kommt eine Welle durch sie hindurch,
+hätte wieder jemand von Hand sperren müssen.
+
+**Umgesetzt:** `wave_passes_challenge` in `traffic-audit.py`. Der Audit sperrt
+eine Kennung der Stufe G außerhalb von AT, DE und CH, wenn drei Dinge
+zusammenkommen: Der Eintrag lag ein ganzes Fenster lang unter der Challenge
+(`challenged` in `state.json`), in diesem Fenster kommen weiter viele Aufrufe
+mit dem Muster der Welle an, und ein großer Teil davon kehrt aus der Challenge
+zurück. Die Werte stehen wie alle Grenzwerte in `ops_private_config`
+(`G_BLOCK_HOURS`, `G_BLOCK_PV`, `G_BLOCK_CHL_SHARE`). Die Sperre steht in
+der Sperr-Regel an erster Stelle und gilt wie die Challenge auch mit Referer.
+Sie trifft dann auch echte Besucher mit genau dieser Kennung im Ausland, bis
+der Eintrag verfällt; daheim bleibt die Kennung frei.
+
+Beim Einbau fiel auf: `load_abroad` prüfte die Spaltenzahl jeder Zeile gegen
+eine feste Zahl. Mit der neuen Spalte kam keine Zeile mehr durch, Stufe G
+hätte ohne Fehlermeldung nichts mehr gefunden. Der Trockenlauf zeigte es
+(„0 Kennungen“ statt drei); die Prüfung rechnet jetzt mit der Länge der
+Spaltenliste.
+
+**Belege 28.12., 15:21 UTC:** Trockenlauf der neuen Fassung gegen die laufende:
+gleiche Kennungen, gleiche Regeln, dazu nur die Zahl der gelösten Challenges.
+Der scharfe Lauf ändert in Cloudflare nichts und trägt für die Welle über
+Chrome/159 Linux den Beginn der Challenge ein. Gesperrt werden kann sie
+frühestens ein Fenster später.
+
+**Rückweg:** `/opt/app/traffic-audit.py.bak-2026-12-28-vor-sperre` und
+`state.json.bak-2026-12-28-vor-sperre`. Die drei neuen Grenzwerte dürfen in
+`ops_private_config` stehen bleiben, die alte Fassung liest sie nicht.
