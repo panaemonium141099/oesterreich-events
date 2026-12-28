@@ -41,7 +41,11 @@ auch mit Referer: die Welle über Chrome/159 Linux schickte bei jedem Aufruf
 "https://www.google.com/" mit, die Regel ging deshalb an ihr vorbei, und sie
 stellte tagelang rund die Hälfte aller Pageviews. Wer aus dem Ausland mit
 genau dieser Kennung wirklich aus der Suche kommt, löst einmal die Challenge
-und ist durch. Die Einträge der Stufen G und S gelten nur außerhalb der Heimatländer (S-Einträge
+und ist durch. Löst die Welle selbst die Challenge, wird die Kennung im Ausland
+gesperrt (wave_passes_challenge): Der Eintrag lag ein ganzes Fenster lang unter
+der Challenge, und trotzdem kommen in diesem Fenster weiter viele Aufrufe mit
+dem Muster der Welle an, ein großer Teil davon als Rückkehr aus der Challenge.
+Menschen erfüllen das nicht zusammen: sie lesen Folgeseiten und bedienen etwas. Die Einträge der Stufen G und S gelten nur außerhalb der Heimatländer (S-Einträge
 von vor dem 25.12.2026 noch überall, bis sie verfallen). Von Cloudflare bestätigte Bots (Suchmaschinen, AdSense-Prüfer) sind immer ausgenommen.
 
 Wer eine Challenge löst, kommt mit der eigenen Seite als Referrer zurück.
@@ -98,7 +102,7 @@ CONFIG_KEYS = (
     "SLOW_HOURS", "SLOW_MIN_PV", "SLOW_IPS_PER_PV", "SLOW_SESS_PER_PV", "SLOW_BLOCK_CHL_MIN",
     "LAND_MIN_PV", "LAND_MIN_IPS", "LAND_EXT_SHARE", "LAND_ADREQ_SHARE", "LAND_EN_SHARE",
     "G_WATCH_PV", "G_ADS_PV", "G_WAF_PV", "G_IPS_PER_PV", "G_SESS_PER_PV", "G_MULTI_SHARE", "G_ACT_SHARE",
-    "G_NIGHT_SHARE", "G_EN_SHARE",
+    "G_NIGHT_SHARE", "G_EN_SHARE", "G_BLOCK_HOURS", "G_BLOCK_PV", "G_BLOCK_CHL_SHARE",
     "EXPIRE_DAYS", "EXPIRE_DAYS_BLOCK", "MAX_UAS",
 )
 # Heimatländer der Besucher: dort trägt dieselbe Kennung echte Menschen.
@@ -226,15 +230,17 @@ with e as (
   select ua, count(*) pv, count(distinct ip_hash) ips, count(distinct session_id) sess,
          count(*) filter (where r ~* '^https?://([a-z0-9-]+\\.)*google\\.') gref,
          count(*) filter (where page like '/en/%' or page = '/en') en,
-         count(*) filter (where h < 6) night, count(distinct c) lands
+         count(*) filter (where h < 6) night, count(distinct c) lands,
+         count(*) filter (where r <> '' and (r like '%__cf_chl_tk=%'
+           or regexp_replace(split_part(r, '?', 1), '^https?://[^/]+', '') = split_part(page, '?', 1))) chl
   from e where event_type = 'page_view' group by 1
 ), ad as (select ua, count(*) n from e where event_type = 'ad_request' group by 1)
-select a.ua, pv, ips, sess, gref, en, night, lands, sa.n, multi, act, coalesce(ad.n, 0)
+select a.ua, pv, ips, sess, gref, en, night, lands, sa.n, multi, act, coalesce(ad.n, 0), chl
 from a join sa using (ua) left join ad using (ua) order by pv desc;
 """
-    names = ("pv", "ips", "sess", "gref", "en", "night", "lands", "n", "multi", "act", "adreq")
+    names = ("pv", "ips", "sess", "gref", "en", "night", "lands", "n", "multi", "act", "adreq", "chl")
     return [dict(ua=r[0], hours=int(hours), **dict(zip(names, map(int, r[1:]))))
-            for r in psql(sql) if len(r) == 12]
+            for r in psql(sql) if len(r) == len(names) + 1]
 
 
 def load_rows(hours, by_country=False):
@@ -371,6 +377,22 @@ def classify_abroad(r):
     if pv >= G_WAF_PV:
         return "schutz"
     return "werbung_aus" if pv >= G_ADS_PV else "beobachtung"
+
+
+def wave_passes_challenge(r):
+    """Stufe G über G_BLOCK_HOURS: True, wenn die Kennung im Ausland weiter als
+    Welle ankommt und ein großer Teil der Aufrufe aus der Challenge zurückkehrt.
+    Nur aussagekräftig, wenn das ganze Fenster unter der Challenge lag."""
+    return (classify_abroad(r) is not None and r["pv"] >= G_BLOCK_PV
+            and r["chl"] >= BLOCK_CHL_MIN and r["chl"] / r["pv"] >= G_BLOCK_CHL_SHARE)
+
+
+def hours_since(stamp, now):
+    """Stunden seit einem ISO-Zeitpunkt aus state.json; unlesbar zählt als 0."""
+    try:
+        return (now - dt.datetime.fromisoformat(stamp)).total_seconds() / 3600
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def lifetime(s):
@@ -639,9 +661,11 @@ def run():
         state[key] = s
 
     # Stufe G: Wellen aus dem Ausland, auch mit Google-Referrer.
-    abroad, abroad_error = [], ""
+    abroad, abroad_error, passing = [], "", {}
+    now = dt.datetime.now(dt.timezone.utc)
     try:
         abroad = [(r, classify_abroad(r)) for r in load_abroad(SLOW_HOURS)]
+        passing = {r["ua"]: r for r in load_abroad(G_BLOCK_HOURS) if wave_passes_challenge(r)}
     except Exception as e:
         abroad_error = str(e)[:160]
     for r, stage in abroad:
@@ -650,6 +674,13 @@ def run():
         key = f"{r['ua']} @*"
         s = state.get(key, {"first": today, "pv_max": 0})
         s.update(last=today, pv_max=max(s.get("pv_max", 0), r["pv"]), sig="G", ua=r["ua"], country="*")
+        # Seit wann die Challenge für diese Kennung auch mit Referer gilt.
+        s.setdefault("challenged", now.isoformat(timespec="seconds"))
+        # Einmal gesperrt bleibt gesperrt, bis die Kennung verfällt.
+        if r["ua"] in passing and hours_since(s["challenged"], now) >= G_BLOCK_HOURS:
+            p = passing[r["ua"]]
+            s.update(action="block", solved={"hours": p["hours"], "pv": p["pv"], "chl": p["chl"]})
+        r["action"] = s.get("action", "challenge")
         state[key] = s
 
     # Verfall: EXPIRE_DAYS ohne Treffer, gesperrte Kennungen EXPIRE_DAYS_BLOCK
@@ -738,7 +769,8 @@ def run():
         lines.append(f"  [{stage}] pv {r['pv']} aus {r['lands']} Ländern · IPs {r['ips']} · Sitzungen {r['sess']}"
                      f" · Folgeseiten {pct(r['multi'], r['n'])} · bedient {pct(r['act'], r['n'])}"
                      f" · Google {pct(r['gref'], r['pv'])} · nachts {pct(r['night'], r['pv'])}"
-                     f" · /en {pct(r['en'], r['pv'])} · ad_request {r['adreq']}")
+                     f" · /en {pct(r['en'], r['pv'])} · ad_request {r['adreq']} · Challenge gelöst {r['chl']}"
+                     + (" · → Sperre" if r.get("action") == "block" else ""))
         lines.append(f"      {r['ua']}")
     if abroad_error:
         lines.append(f"  nicht ausgewertet ({abroad_error})")
@@ -766,6 +798,8 @@ def run():
                  % (SLOW_HOURS, SLOW_MIN_PV, SLOW_IPS_PER_PV, SLOW_SESS_PER_PV, NOREF_SHARE * 100))
     lines.append("Stufe L über %d h je Kennung und Land (außer %s): pv>=%d; IPs>=%d; externe Referrer<=%.0f %%; ad_request<=%.0f %% der Pageviews"
                  % (SLOW_HOURS, ", ".join(sorted(LAND_HOME)), LAND_MIN_PV, LAND_MIN_IPS, LAND_EXT_SHARE * 100, LAND_ADREQ_SHARE * 100))
+    lines.append("Stufe G, Sperre statt Challenge: Kennung seit >= %d h unter der Challenge, in diesen %d h weiter pv>=%d mit Wellen-Muster, Challenge gelöst >= %d und >= %.0f %%"
+                 % (G_BLOCK_HOURS, G_BLOCK_HOURS, G_BLOCK_PV, BLOCK_CHL_MIN, G_BLOCK_CHL_SHARE * 100))
     if land_error:
         lines.append(f"Stufe L: nicht ausgewertet ({land_error})")
     lines.append("Sperre statt Challenge: R, S oder L und Challenge gelöst >= %d Pageviews (S, L: >= %d) und >= %.0f %% (Rückkehr aus der Challenge zählt als ohne Referrer)"
