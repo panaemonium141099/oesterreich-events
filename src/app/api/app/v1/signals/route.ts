@@ -17,10 +17,10 @@
  * Gerät oder IP.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { createHash } from 'node:crypto';
 import { writeFeedback } from '@/lib/app-api/feedback';
 import { parseSignals } from '@/lib/app-api/signals';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { hashClientIp } from '@/lib/analytics/ip-hash';
 import { visitorCountry } from '@/lib/analytics/visitor-country';
 import { SITE_COUNTRY } from '@/lib/site-country';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ accepted: 0, skipped: parsed.skipped, stored: false }, { status: 202 });
   }
 
-  const ipHash = createHash('sha256').update(ip + '_analytics_salt').digest('hex').slice(0, 16);
+  const ipHash = hashClientIp(ip);
   const userAgent = request.headers.get('user-agent');
   const country = visitorCountry(request.headers);
   const { error } = await supabase.from('analytics_events').insert(

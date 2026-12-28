@@ -8,6 +8,10 @@
 -- verschiedene UAs; ein Crawler fuehrt zu einem UA mit vielen IPs und
 -- Requests, eine Session je Pageview.
 --
+-- ip_hash traegt seit der Umstellung auf ANALYTICS_IP_SECRET das Praefix "k1:".
+-- Reicht das Fenster davor zurueck, vorher `traffic-audit.py --rekey` laufen
+-- lassen, sonst zaehlt dieselbe Adresse zweimal.
+--
 -- Ausfuehren auf dem Server (Prod-DB nur per SSH):
 --   ssh root@157.180.42.4 'docker exec -i supabase-db psql -U postgres' \
 --     < docs/ops/ad-request-nach-ua-und-ip.sql

@@ -405,3 +405,45 @@ mehr sagt; CH zählt zu den Heimatländern.
 vorige Skript, die Units, `state.json` und die WAF-Regeln (`waf-vorher.json`).
 Eine einzelne Kennung nimmt man zurück, indem man ihren Eintrag aus
 `state.json` und `traffic_signatures` löscht.
+
+### Adress-Hash mit geheimem Schlüssel (`ANALYTICS_IP_SECRET`)
+
+`analytics_events.ip_hash` ist ein HMAC mit einem Schlüssel aus
+`/opt/app/.env.master` (`src/lib/analytics/ip-hash.ts`, Präfix `k1:`). Beide
+Container und das Traffic-Audit lesen dieselbe Datei. Das Audit rechnet ältere
+Zeilen beim Lesen um, eine Adresse zählt über den Wechsel hinweg einmal.
+
+Reihenfolge der Einführung:
+
+1. Schlüssel setzen, falls er noch fehlt (er erscheint nicht auf dem Bildschirm):
+
+   ```bash
+   ssh root@157.180.42.4 'cp -p /opt/app/.env.master /root/.env.master.bak-ip-secret && { grep -q "^ANALYTICS_IP_SECRET=" /opt/app/.env.master || printf "\nANALYTICS_IP_SECRET=%s\n" "$(openssl rand -hex 32)" >> /opt/app/.env.master; }; grep -c "^ANALYTICS_IP_SECRET=" /opt/app/.env.master'
+   ```
+
+2. Neues Audit-Skript einspielen, VOR dem Deploy. Das alte zählt nach dem
+   Wechsel jede wiederkehrende Adresse doppelt:
+
+   ```bash
+   tr -d '\r' < docs/ops/cloudflare/traffic-audit.py | ssh root@157.180.42.4 'cp -p /opt/app/traffic-audit.py /opt/app/traffic-audit.py.bak-ip-secret && cat > /opt/app/traffic-audit.py.neu && chmod 755 /opt/app/traffic-audit.py.neu && mv /opt/app/traffic-audit.py.neu /opt/app/traffic-audit.py && /opt/app/traffic-audit.py --dry-run > /dev/null && echo in Ordnung'
+   ```
+
+3. PR mergen, der Deploy startet beide Container mit dem Schlüssel neu.
+4. Alte Zeilen dauerhaft umschreiben, wenn beide Container laufen (wiederholbar):
+
+   ```bash
+   ssh root@157.180.42.4 '/opt/app/traffic-audit.py --rekey'
+   ```
+
+Fehlt der Schlüssel in der App, zählt die Statistik weiter, aber ohne Hash:
+`[analytics] ANALYTICS_IP_SECRET fehlt` im Container-Log, und der Audit-Bericht
+beginnt mit „UNVOLLSTÄNDIGER LAUF“. Fehlt er nur dem Audit, bricht es ab, sobald
+alte und neue Zeilen im Fenster liegen, und die Cloudflare-Regeln bleiben, wie
+sie sind.
+
+**Schlüssel wechseln:** danach passen alte und neue Hashes nicht zusammen, auch
+`--rekey` hilft nicht. Vorher `systemctl stop lt-traffic-audit.timer`, 72
+Stunden nach dem Neustart der Container wieder einschalten.
+
+**Rückweg:** voriges Image starten. Das neue Audit-Skript bleibt liegen, es liest
+beide Formen, solange der Schlüssel in der Datei steht.

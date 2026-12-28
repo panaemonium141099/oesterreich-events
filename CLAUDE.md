@@ -61,6 +61,9 @@ node / next.js
   Client-IP aus Cloudflares `CF-IPCountry` (`src/lib/analytics/visitor-country.ts`,
   nur zum Zählen, nie als Berechtigung; `site` ist das Land der Seite).
   Ältere Zeilen sind NULL. Das Traffic-Audit nennt die Länder im Bericht.
+  `ip_hash` ist ein HMAC mit `ANALYTICS_IP_SECRET` (`src/lib/analytics/ip-hash.ts`,
+  Präfix `k1:`); ohne Schlüssel bleibt die Spalte leer, nie auf einen festen
+  Zusatz zurückfallen. Das Traffic-Audit rechnet dieselbe Form in SQL.
 - **Testing:** Vitest (~2 660 Tests), seit 2026-09-24 komplett grün und
   Pflicht: `.github/workflows/tests.yml` läuft bei jedem PR und vor jedem
   Deploy (deploy.yml wartet darauf). Ein roter Test heißt Fehler beheben

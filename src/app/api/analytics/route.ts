@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { createHash } from 'crypto';
 import { SITE_COUNTRY } from '@/lib/site-country';
 import { analyticsConsent } from '@/lib/analytics/consent';
+import { hashClientIp } from '@/lib/analytics/ip-hash';
 import { clientAddress } from '@/lib/client-address';
 import { visitorCountry } from '@/lib/analytics/visitor-country';
 
@@ -59,10 +59,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Rate limited' }, { status: 429 });
     }
 
-    // Hash IP for privacy
-    const ip = clientAddress(request.headers);
-    const ipHash = createHash('sha256').update(ip + '_analytics_salt').digest('hex').slice(0, 16);
-
     const userAgent = request.headers.get('user-agent') || undefined;
 
     // Get authenticated user (if any)
@@ -87,7 +83,7 @@ export async function POST(request: NextRequest) {
       page: page || null,
       referrer: referrer || null,
       user_agent: userAgent || null,
-      ip_hash: ipHash,
+      ip_hash: hashClientIp(clientAddress(request.headers)),
       // Land der Client-IP laut Cloudflare, nur das Kürzel.
       visitor_country: visitorCountry(request.headers),
     });
