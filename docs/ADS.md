@@ -132,6 +132,10 @@ Google geladen wird, also kurz vor der ersten Anzeige. Der Widerruf steht auf de
 Datenschutzseite (`AdConsentReset`): Er löscht die Einwilligungs- und
 Werbe-Cookies unserer Domain, ohne dort ein Google-Skript zu laden.
 
+`ad_view` führt den Stand der Einwilligung nur zur Auswertung mit
+(`consent-state.ts`, Abfrage über `addEventListener`). Messungen vor dem
+28.12.2026 stehen alle auf `unbekannt`, die Abfrage bekam bis dahin keine Antwort.
+
 ## Nach einem Deploy
 
 Offene Tabs behalten das alte Bundle, und Blogartikel dürfen Browser einen Tag

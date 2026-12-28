@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hardNavigationTarget } from '@/components/Ads/AdsDocumentGuard';
-import { consentFromTcData } from '@/lib/ads/consent-state';
+import { consentFromTcData, readConsentState } from '@/lib/ads/consent-state';
 import { fetchAdDecision, parseDecision, referrerKind } from '@/lib/ads/decision';
 
 const trackEvent = vi.fn();
@@ -51,8 +51,34 @@ describe('Einwilligung, nur zum Zählen', () => {
     expect(consentFromTcData(null, false)).toBe('unbekannt');
     expect(consentFromTcData({ gdprApplies: false }, true)).toBe('entfaellt');
     expect(consentFromTcData({ gdprApplies: true, eventStatus: 'cmpuishown' }, true)).toBe('offen');
-    expect(consentFromTcData({ gdprApplies: true, purpose: { consents: { 1: true } } }, true)).toBe('ja');
-    expect(consentFromTcData({ gdprApplies: true, purpose: { consents: {} } }, true)).toBe('nein');
+    expect(consentFromTcData({ gdprApplies: true, eventStatus: 'useractioncomplete', purpose: { consents: { 1: true } } }, true)).toBe('ja');
+    expect(consentFromTcData({ gdprApplies: true, eventStatus: 'tcloaded', purpose: { consents: {} } }, true)).toBe('nein');
+    // Meldung noch nicht fertig: keine Entscheidung, also auch kein Nein.
+    expect(consentFromTcData({ gdprApplies: true, purpose: { consents: {} } }, true)).toBe('unbekannt');
+  });
+
+  describe('Abfrage an der Meldung', () => {
+    const win = window as unknown as { __tcfapi?: unknown };
+    afterEach(() => { delete win.__tcfapi; });
+
+    // Verhalten von Googles Meldung am 28.12.2026: getTCData antwortet nie.
+    const googleCmp = (data: object) => vi.fn((cmd: string, _v: number, cb: (d: unknown, ok: boolean) => void) => {
+      if (cmd === 'addEventListener') cb({ ...data, listenerId: 7 }, true);
+      else if (cmd === 'getTCData') cb(null, false);
+    });
+
+    it('liest die Zustimmung und meldet den Listener wieder ab', () => {
+      const api = googleCmp({ gdprApplies: true, eventStatus: 'tcloaded', purpose: { consents: { 1: true } } });
+      win.__tcfapi = api;
+      expect(readConsentState()).toBe('ja');
+      expect(api).toHaveBeenLastCalledWith('removeEventListener', 2, expect.any(Function), 7);
+    });
+
+    it('ohne Meldung oder bei einem Fehler unbekannt', () => {
+      expect(readConsentState()).toBe('unbekannt');
+      win.__tcfapi = () => { throw new Error('kaputt'); };
+      expect(readConsentState()).toBe('unbekannt');
+    });
   });
 });
 
