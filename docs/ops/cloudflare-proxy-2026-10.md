@@ -405,3 +405,33 @@ mehr sagt; CH zählt zu den Heimatländern.
 vorige Skript, die Units, `state.json` und die WAF-Regeln (`waf-vorher.json`).
 Eine einzelne Kennung nimmt man zurück, indem man ihren Eintrag aus
 `state.json` und `traffic_signatures` löscht.
+
+### Nachtrag 2026-12-28: Welle mit Google-Referrer kam an der Regel vorbei
+
+Die Welle über Chrome/159 Linux, für die Stufe G am 25.12. gebaut wurde, lief
+weiter: seit 20.12. täglich mehrere hundert bis 2.846 Pageviews aus bis zu 21
+Ländern (vor allem USA), je Aufruf eine neue Adresse und Sitzung, jede Seite
+einmal. Am 28.12. bis 16 Uhr waren es 595 von 1.018 Pageviews des Tages. Jeder
+Aufruf trug den Referer `https://www.google.com/`. Die Kennung stand seit
+25.12. in der Challenge-Regel, die Regel verlangte aber wie alle anderen einen
+leeren Referer und traf deshalb keinen einzigen Aufruf. Die Werbung war für
+die Kennung seit 26.12. aus (kein `ad_request` mehr), die Seitenaufrufe
+blieben.
+
+**Umgesetzt:** Ein Eintrag der Stufe G gilt in der Cloudflare-Regel außerhalb
+von AT, DE und CH auch mit Referer (`ANY_REFERER` in `rule_entry` und
+`cf_expression`). Die Einträge der Stufen R, F, S und L verlangen weiter einen
+leeren Referer. Damit gilt der Satz vom 25.12. („wer aus der Suche kommt,
+kommt immer durch“) für eine Kennung in der Stufe „Schutz“ nicht mehr ganz:
+Ein echter Besucher mit genau dieser Kennung löst im Ausland einmal die
+Challenge. Gesperrt wird er nicht.
+
+**Belege 28.12., 15:11 UTC:** Der scharfe Lauf ändert nur die Challenge-Regel;
+ihr Ausdruck führt die Kennung jetzt ohne Referer-Bedingung. Von außen ließ
+sich die Challenge nicht prüfen: der eigene Server steht bei Cloudflare auf
+der Ausnahmeliste (IP-Access-Regel), und der Arbeitsplatz liegt in Österreich.
+Ob die Welle die Challenge löst, zeigen erst ihre nächsten Aufrufe (Rückkehr
+mit der eigenen Seite als Referrer).
+
+**Rückweg:** `/opt/app/traffic-audit.py.bak-2026-12-28` und
+`/var/lib/lt-traffic-audit/state.json.bak-2026-12-28`.

@@ -35,8 +35,13 @@ gehören diesem Skript (Beschreibung beginnt mit "auto:").
   challenge  interaktive Challenge
   block      Sperre für Kennungen, die die Challenge nachweislich lösen; steht
              im Ruleset vor allen Challenge-Regeln
-Alle Einträge gelten nur ohne Referer, damit Besucher aus der Suche nie
-betroffen sind; die der Stufen G und S nur außerhalb der Heimatländer (S-Einträge
+Die Einträge der Stufen R, F, S und L gelten nur ohne Referer, damit Besucher
+aus der Suche nie betroffen sind. Ein Eintrag der Stufe G gilt seit 2026-12-28
+auch mit Referer: die Welle über Chrome/159 Linux schickte bei jedem Aufruf
+"https://www.google.com/" mit, die Regel ging deshalb an ihr vorbei, und sie
+stellte tagelang rund die Hälfte aller Pageviews. Wer aus dem Ausland mit
+genau dieser Kennung wirklich aus der Suche kommt, löst einmal die Challenge
+und ist durch. Die Einträge der Stufen G und S gelten nur außerhalb der Heimatländer (S-Einträge
 von vor dem 25.12.2026 noch überall, bis sie verfallen). Von Cloudflare bestätigte Bots (Suchmaschinen, AdSense-Prüfer) sind immer ausgenommen.
 
 Wer eine Challenge löst, kommt mit der eigenen Seite als Referrer zurück.
@@ -73,6 +78,8 @@ LOG_FILE = "/var/log/lt-traffic-audit.log"
 ZONE = "962399ba2ed7d14167caf40733fdee2d"
 API = "https://api.cloudflare.com/client/v4"
 AUTO_PREFIX = "auto:"
+# Marke in rule_entry()/cf_expression(): außerhalb LAND_HOME, auch mit Referer.
+ANY_REFERER = "*+referer"
 AUTO_DESCRIPTION = (AUTO_PREFIX + " Traffic-Audit — Browser-Kennungen mit Bot-Signatur "
                     "(rotierende IPs oder Farm, Referrer leer, nachts aktiv); interaktive Challenge")
 AUTO_BLOCK_DESCRIPTION = (AUTO_PREFIX + " Traffic-Audit — Sperre: rotierende Browser-Kennungen, "
@@ -413,7 +420,10 @@ def state_key(r):
 
 
 def rule_entry(key, s):
-    """(Kennung, Land, "*" oder None) eines state-Eintrags für die Cloudflare-Regel."""
+    """(Kennung, Land, "*", ANY_REFERER oder None) eines state-Eintrags für die
+    Cloudflare-Regel."""
+    if s.get("sig") == "G":
+        return (s.get("ua", key), ANY_REFERER)
     return (s.get("ua", key), "*" if s.get("abroad") else s.get("country"))
 
 
@@ -465,11 +475,19 @@ def cf(method, path, body=None):
 
 
 def cf_expression(entries):
-    """entries: [(Kennung, Land oder None oder "*")]. Ohne Land gilt die Kennung
-    überall, mit Land nur aus diesem Land, mit "*" (Stufen G und S) überall
-    außerhalb LAND_HOME. Immer nur ohne Referer."""
+    """entries: [(Kennung, Land oder None oder "*" oder ANY_REFERER)]. Ohne Land
+    gilt die Kennung überall, mit Land nur aus diesem Land, mit "*" (Stufe S)
+    überall außerhalb LAND_HOME; all das nur ohne Referer. Mit ANY_REFERER
+    (Stufe G) außerhalb LAND_HOME, gleich mit welchem Referer."""
     def q(text):
         return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    home = "{" + " ".join(q(c) for c in sorted(LAND_HOME)) + "}"
+    tail = 'not cf.client.bot and http.request.uri.path ne "/robots.txt"'
+    any_ref = list(dict.fromkeys(ua for ua, country in entries if country == ANY_REFERER))
+    entries = [(ua, country) for ua, country in entries if country != ANY_REFERER]
+    wave = "(http.user_agent in {" + " ".join(q(ua) for ua in any_ref) + "} and not ip.src.country in " + home + ")"
+    if not entries:
+        return f"({wave} and {tail})"
     abroad = list(dict.fromkeys(ua for ua, country in entries if country == "*"))
     entries = [(ua, country) for ua, country in entries if country != "*"]
     plain = [ua for ua, country in entries if not country]
@@ -487,7 +505,9 @@ def cf_expression(entries):
         parts.append("(http.user_agent in {" + " ".join(q(ua) for ua in abroad) + "} and not ip.src.country in {"
                      + " ".join(q(c) for c in sorted(LAND_HOME)) + "})")
     who = "(" + " or ".join(parts) + ")" if len(parts) > 1 else parts[0]
-    return f'({who} and http.referer eq "" and not cf.client.bot and http.request.uri.path ne "/robots.txt")'
+    if any_ref:
+        return f'((({who} and http.referer eq "") or {wave}) and {tail})'
+    return f'({who} and http.referer eq "" and {tail})'
 
 
 def cf_auto_active():
@@ -729,7 +749,8 @@ def run():
     for key, s in active:
         lines.append(f"  {'Sperre' if s.get('action') == 'block' else 'Challenge'} · seit {s.get('first')} · zuletzt {s.get('last')}"
                      f" · max {s.get('pv_max')} pv · [{s.get('sig')}] {s.get('ua', key)[:100]}"
-                     + (" · außerhalb AT/DE/CH" if rule_entry(key, s)[1] == "*"
+                     + (" · außerhalb AT/DE/CH, auch mit Referer" if rule_entry(key, s)[1] == ANY_REFERER
+                        else " · außerhalb AT/DE/CH" if rule_entry(key, s)[1] == "*"
                         else f" · nur aus {s['country']}" if s.get("country") else ""))
     if expired:
         lines.append(f"Verfallen: {len(expired)}")

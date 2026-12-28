@@ -113,8 +113,11 @@ Zeitzone der AdSense-Berichte beim Vergleichen beachten.
 - `docs/ops/cloudflare/traffic-audit.py` läuft alle zwei Stunden und stuft
   Kennungen ein: Beobachtung, Werbung aus, Schutz. Die ersten beiden sperren
   niemanden aus. Erst „Schutz" legt eine Cloudflare-Regel an. Verifizierte
-  Suchmaschinen sind immer ausgenommen, und Besucher aus der Suche werden nie
-  aufgehalten. Die Tabelle `traffic_signatures` liest
+  Suchmaschinen sind immer ausgenommen. Besucher aus der Suche werden nicht
+  aufgehalten, mit einer Ausnahme seit 2026-12-28: Für die Kennung einer Welle
+  in der Stufe „Schutz" mit Google-Referrer gilt die Challenge außerhalb von
+  AT, DE und CH auch mit Referer (ein echter Besucher löst sie einmal und ist
+  durch). Die Tabelle `traffic_signatures` liest
   auch die Werbeentscheidung.
 - `/api/cron/ads-monitor` (Timer `lt-cron@ads-monitor`, täglich) vergleicht den
   Vortag mit den Tagen davor und mailt nur bei Auffälligkeiten. Alle Schwellen
