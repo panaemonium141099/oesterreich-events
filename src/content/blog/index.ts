@@ -353,6 +353,8 @@ import { post as freerideFilmFestivalWieselburg2027 } from './posts/freeride-fil
 import { post as ringlstetterBandBellavistaTour20272027 } from './posts/ringlstetter-band-bellavista-tour-2027-2027';
 import { post as biedermannUndDieBrandstifter2027 } from './posts/biedermann-und-die-brandstifter-2027';
 import { post as vivalisProjectFilmmusikTribute2027 } from './posts/vivalis-project-filmmusik-tribute-2027';
+import { post as theRockNRollWrestlingBash2027 } from './posts/the-rock-n-roll-wrestling-bash-2027';
+import { post as interAlia2027 } from './posts/inter-alia-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -720,6 +722,8 @@ export const ALL_POSTS: FestivalPost[] = [
   ringlstetterBandBellavistaTour20272027,
   biedermannUndDieBrandstifter2027,
   vivalisProjectFilmmusikTribute2027,
+  theRockNRollWrestlingBash2027,
+  interAlia2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
