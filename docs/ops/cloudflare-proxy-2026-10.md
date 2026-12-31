@@ -468,3 +468,40 @@ frühestens ein Fenster später.
 **Rückweg:** `/opt/app/traffic-audit.py.bak-2026-12-28-vor-sperre` und
 `state.json.bak-2026-12-28-vor-sperre`. Die drei neuen Grenzwerte dürfen in
 `ops_private_config` stehen bleiben, die alte Fassung liest sie nicht.
+
+### Nachtrag 2026-12-31: gesperrte Kennungen kamen mit eigenem Referer durch
+
+Stand drei Tage nach dem 28.12.: Die Welle über Chrome/159 Linux ist weg (drei
+Pageviews seit Beginn der Challenge, die Sperre der Stufe G wurde nicht
+gebraucht). Der Audit hat am 29. und 30.12. von selbst neun weitere Kennungen
+gesperrt (Chrome 147 bis 151 auf Mac und Linux, Stufe S).
+
+Trotzdem zählte der Tracker im Ausland weiter rund 200 Pageviews am Tag von
+17 bis 19 gesperrten Kennungen (Chrome 145 bis 153), die meisten mit leerem
+`document.referrer`. Von Österreich aus gab die Sperre für dieselben Kennungen
+ohne Referer 403. Ein Mitschnitt am Server (Caddy-Log zehn Minuten lang für
+diese Kennungen im Ausland geöffnet, danach zurückgesetzt) zeigte den Grund:
+128 Seitenabrufe gesperrter Kennungen in zehn Minuten trugen eine Seite von
+lasstreffen.at als Referer-Header (`Sec-Fetch-Site: same-origin`,
+`navigate`), jeder aus einem anderen Land, ohne Cookie. Die Regel verlangte
+einen leeren Referer und traf sie nicht.
+
+**Umgesetzt:** `cf_expression` in `traffic-audit.py`. Einträge der Stufen R,
+F, S und L gelten außerhalb von AT, DE und CH auch mit der eigenen Website als
+Referer (`OWN_REFERER`). Daheim bleibt es beim leeren Referer: dort trägt
+dieselbe Kennung echte Besucher, und jeder Klick von Seite zu Seite schickt
+die eigene Website als Referer mit. Jede Kennung steht nur noch einmal im
+Ausdruck, damit die Länge reicht. Dazu fasst die Sperr-Regel jetzt mehr
+Kennungen (`MAX_UAS` in `ops_private_config`): mit 20 Plätzen waren 8 von 28
+Sperren nicht in der Regel, eine davon kam im Mitschnitt weiter durch.
+
+**Belege 31.12., 08:47 bis 09:50 UTC:** Seitenabrufe gesperrter Kennungen am
+Server vor der Regel 128 in zehn Minuten, in den 53 Minuten mit der
+vollständigen Regel keiner. Von Österreich aus: gesperrte Kennung ohne Referer
+403, mit eigenem Referer 200, mit Google-Referer 200.
+
+Offene Punkte stehen nicht in diesem Dokument: das Repo ist öffentlich.
+
+**Rückweg:** `/opt/app/traffic-audit.py.bak-2026-12-31`,
+`state.json.bak-2026-12-31`, `Caddyfile.bak-2026-12-31-vor-diagnose` (gleich
+dem laufenden Stand).
