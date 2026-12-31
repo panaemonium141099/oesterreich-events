@@ -35,8 +35,16 @@ gehören diesem Skript (Beschreibung beginnt mit "auto:").
   challenge  interaktive Challenge
   block      Sperre für Kennungen, die die Challenge nachweislich lösen; steht
              im Ruleset vor allen Challenge-Regeln
-Die Einträge der Stufen R, F, S und L gelten nur ohne Referer, damit Besucher
-aus der Suche nie betroffen sind. Ein Eintrag der Stufe G gilt seit 2026-12-28
+Die Einträge der Stufen R, F, S und L gelten ohne Referer, damit Besucher
+aus der Suche nie betroffen sind, und seit 2026-12-31 im Ausland auch mit der
+eigenen Website als Referer. Anlass: Gesperrte Kennungen (Chrome 145 bis 153)
+kamen aus dem Ausland weiter an, rund 200 gezählte Pageviews am Tag. Ein
+Mitschnitt am Server zeigte 185 Seitenabrufe in sieben Minuten, 131 davon mit
+einer Seite von lasstreffen.at als Referer, jeder aus einem anderen Land und
+ohne Cookie: ein Crawler, der den Referer mitschickt, damit die Regel ihn
+nicht trifft. Daheim bleibt es beim leeren Referer, denn dort trägt dieselbe
+Kennung echte Besucher, und jeder Klick von Seite zu Seite schickt die eigene
+Website als Referer mit. Ein Eintrag der Stufe G gilt seit 2026-12-28
 auch mit Referer: die Welle über Chrome/159 Linux schickte bei jedem Aufruf
 "https://www.google.com/" mit, die Regel ging deshalb an ihr vorbei, und sie
 stellte tagelang rund die Hälfte aller Pageviews. Wer aus dem Ausland mit
@@ -84,6 +92,8 @@ API = "https://api.cloudflare.com/client/v4"
 AUTO_PREFIX = "auto:"
 # Marke in rule_entry()/cf_expression(): außerhalb LAND_HOME, auch mit Referer.
 ANY_REFERER = "*+referer"
+# Referer der eigenen Website: im Ausland zählt er für die Regeln wie ein leerer.
+OWN_REFERER = ("lasstreffen.at/",)   # trifft auch www. und die Vorschau; kurz, der Ausdruck hat 4 KB
 AUTO_DESCRIPTION = (AUTO_PREFIX + " Traffic-Audit — Browser-Kennungen mit Bot-Signatur "
                     "(rotierende IPs oder Farm, Referrer leer, nachts aktiv); interaktive Challenge")
 AUTO_BLOCK_DESCRIPTION = (AUTO_PREFIX + " Traffic-Audit — Sperre: rotierende Browser-Kennungen, "
@@ -497,39 +507,40 @@ def cf(method, path, body=None):
 
 
 def cf_expression(entries):
-    """entries: [(Kennung, Land oder None oder "*" oder ANY_REFERER)]. Ohne Land
-    gilt die Kennung überall, mit Land nur aus diesem Land, mit "*" (Stufe S)
-    überall außerhalb LAND_HOME; all das nur ohne Referer. Mit ANY_REFERER
-    (Stufe G) außerhalb LAND_HOME, gleich mit welchem Referer."""
+    """entries: [(Kennung, Land oder None oder "*" oder ANY_REFERER)].
+
+    Ohne Land gilt die Kennung überall, mit Land nur aus diesem Land, mit "*"
+    (Stufe S) überall außerhalb LAND_HOME, mit ANY_REFERER (Stufe G) ebenso
+    und gleich mit welchem Referer. Alle anderen Einträge gelten ohne Referer
+    und, außerhalb LAND_HOME, auch mit der eigenen Website als Referer
+    (OWN_REFERER). Jede Kennung steht nur einmal im Ausdruck."""
     def q(text):
         return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
-    home = "{" + " ".join(q(c) for c in sorted(LAND_HOME)) + "}"
-    tail = 'not cf.client.bot and http.request.uri.path ne "/robots.txt"'
-    any_ref = list(dict.fromkeys(ua for ua, country in entries if country == ANY_REFERER))
-    entries = [(ua, country) for ua, country in entries if country != ANY_REFERER]
-    wave = "(http.user_agent in {" + " ".join(q(ua) for ua in any_ref) + "} and not ip.src.country in " + home + ")"
-    if not entries:
-        return f"({wave} and {tail})"
-    abroad = list(dict.fromkeys(ua for ua, country in entries if country == "*"))
-    entries = [(ua, country) for ua, country in entries if country != "*"]
-    plain = [ua for ua, country in entries if not country]
+
+    def group(items):
+        return "{" + " ".join(q(item) for item in dict.fromkeys(items)) + "}"
+    home = group(sorted(LAND_HOME))
+    noref = 'http.referer eq ""'
+    own = "(" + " or ".join(f"http.referer contains {q(part)}" for part in OWN_REFERER) + ")"
+    any_ref = [ua for ua, country in entries if country == ANY_REFERER]
+    abroad = [ua for ua, country in entries if country == "*"]
+    rest = [(ua, country) for ua, country in entries if country not in ("*", ANY_REFERER)]
+    plain = [ua for ua, country in rest if not country]
     by_ua = {}
-    for ua, country in entries:
+    for ua, country in rest:
         if country and ua not in plain and country not in by_ua.setdefault(ua, []):
             by_ua[ua].append(country)
     parts = []
     if plain:
-        parts.append("http.user_agent in {" + " ".join(q(ua) for ua in plain) + "}")
+        parts.append(f"(http.user_agent in {group(plain)} and ({noref} or (not ip.src.country in {home} and {own})))")
     for ua, countries in by_ua.items():
-        parts.append("(http.user_agent eq " + q(ua) + " and ip.src.country in {"
-                     + " ".join(q(c) for c in sorted(countries)) + "})")
+        parts.append(f"(http.user_agent eq {q(ua)} and ip.src.country in {group(sorted(countries))} and ({noref} or {own}))")
     if abroad:
-        parts.append("(http.user_agent in {" + " ".join(q(ua) for ua in abroad) + "} and not ip.src.country in {"
-                     + " ".join(q(c) for c in sorted(LAND_HOME)) + "})")
-    who = "(" + " or ".join(parts) + ")" if len(parts) > 1 else parts[0]
+        parts.append(f"(http.user_agent in {group(abroad)} and not ip.src.country in {home} and ({noref} or {own}))")
     if any_ref:
-        return f'((({who} and http.referer eq "") or {wave}) and {tail})'
-    return f'({who} and http.referer eq "" and {tail})'
+        parts.append(f"(http.user_agent in {group(any_ref)} and not ip.src.country in {home})")
+    who = parts[0] if len(parts) == 1 else "(" + " or ".join(parts) + ")"
+    return f'({who} and not cf.client.bot and http.request.uri.path ne "/robots.txt")'
 
 
 def cf_auto_active():

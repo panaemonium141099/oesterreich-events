@@ -139,7 +139,10 @@ Zeitzone der AdSense-Berichte beim Vergleichen beachten.
   AT, DE und CH auch mit Referer (ein echter Besucher löst sie einmal und ist
   durch). Löst die Welle selbst die Challenge, sperrt der Audit die Kennung
   dort nach einem ganzen Fenster unter der Challenge von selbst; daheim bleibt
-  sie frei. Die Tabelle `traffic_signatures` liest
+  sie frei. Seit 2026-12-31 gelten Sperre und Challenge einer Kennung im
+  Ausland auch dann, wenn der Referer die eigene Website ist (ein Crawler
+  schickte ihn mit, um an der Regel vorbeizukommen). Daheim bleibt es beim
+  leeren Referer. Die Tabelle `traffic_signatures` liest
   auch die Werbeentscheidung.
 - `/api/cron/ads-monitor` (Timer `lt-cron@ads-monitor`, täglich) vergleicht den
   Vortag mit den Tagen davor und mailt nur bei Auffälligkeiten. Alle Schwellen
