@@ -51,6 +51,8 @@ import { dateLocaleFor } from '@/lib/i18n/date-locale';
 import { readForPage } from '@/lib/db/page-read';
 import { SITE_COUNTRY } from '@/lib/site-country';
 import { getSite } from '@/lib/site';
+import { AdSlot } from '@/components/Ads/AdSlot';
+import { AD_MIN_ITEMS } from '@/lib/ads/ad-units';
 
 export const revalidate = 3600;
 // On-demand ISR — was build-time pre-rendered for all 12 themes,
@@ -433,6 +435,8 @@ export default async function ThemePage({
               </Shelf>
             }
           />
+
+          <AdSlot unit="uebersicht" eligible={events.length >= AD_MIN_ITEMS} />
 
           {/* Top events */}
           <HubEventGrid

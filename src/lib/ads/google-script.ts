@@ -43,6 +43,11 @@ export function loadGoogleScript(): Promise<boolean> {
   return pending;
 }
 
+/** Wurde dieser Block in diesem Dokument schon initialisiert? */
+export function initialisationUsed(unit: string): boolean {
+  return claimed.has(unit);
+}
+
 /**
  * Genau eine Initialisierung je Block und Dokument. false: gab es schon.
  * Kein automatisches Neuladen von Anzeigen, unter keinen Umständen.

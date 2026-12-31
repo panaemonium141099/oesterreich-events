@@ -1,6 +1,6 @@
 # Google-Werbung auf lasstreffen.at
 
-Stand 2026-12-25. Dieses Repo ist öffentlich: Einnahmen, Kontodaten, Grenzwerte
+Stand 2026-12-31. Dieses Repo ist öffentlich: Einnahmen, Kontodaten, Grenzwerte
 der Bot-Erkennung und Befunde zu Lücken gehören nicht hierher. Grenzwerte
 stehen in der Datenbank (`ops_private_config`), Berichte lokal in `reports/`.
 
@@ -47,10 +47,30 @@ Hilfeartikel 9183363). Damit ändert Google die Höhe nicht.
 
 ## Wo Werbung laufen darf
 
-Nur `src/lib/ads/ad-units.ts`: `/blog/[slug]` und `/aktivitaet/[slug]`, auch
-unter `/en`. Aktivitäten nur, wenn sie genug Inhalt für den Suchindex haben. Der
-Event-Block ist vorhanden und gesperrt (`released: false`). Jede andere und jede
-neue Seite ist werbefrei. Wächter: `src/__tests__/lib/ads/ad-units.test.ts`.
+Nur `src/lib/ads/ad-units.ts`, auch unter `/en`. Der Betreiber hat am
+2026-12-31 Werbung auf allen Inhaltsseiten außer der Startseite freigegeben. Je
+Seite steht genau ein Block. Jede andere und jede neue Seite ist werbefrei.
+Wächter: `src/__tests__/lib/ads/ad-units.test.ts`.
+
+| Block | Seiten | Stelle |
+|---|---|---|
+| `event` | `/events/…` (nur kommende Termine) | nach der Erinnerung, vor „Ähnliche Events" |
+| `blog` | `/blog/[slug]` | nach dem Hauptteil |
+| `aktivitaet` | `/aktivitaet/[slug]` (nur indexierbare) | nach der Buchungsbox |
+| `uebersicht` | Bundesland, Stadt, Gemeinde, Thema, Was tun, Studenten, `/entdecken` | zwischen den Regalen und der vollständigen Liste; ohne Regale nach der Liste |
+| `uebersicht` | `/aktivitaeten`, `/festivals`, `/blog` | nach der zwölften Karte bzw. nach dem Aufmacher |
+| `uebersicht` | `/festivals/[slug]`, `/artists`, `/kuenstler/[slug]`, `/venues/[id]`, `/wo-ist-was-los` | zwischen zwei Abschnitten |
+
+Übersichten mit weniger als `AD_MIN_ITEMS` Einträgen bleiben frei. Bewusst ohne
+Werbung: Startseite, Karte (Vollbild-Werkzeug, jeder Wisch läge neben der
+Anzeige), `/was-tun` (reine Linkliste), Anmeldung, Konto, Formulare, Pläne,
+Gruppen, Preisseiten, Rechtsseiten, Fehlerseiten.
+
+**Abstand gegen Fehlklicks.** Der Block hält 80 px zum nächsten antippbaren
+Element, oben und unten, und steht nie zwischen Filter und Ergebnis. Solange er
+näher als 160 px am Bild ist, blendet `data-ad-near` am `<html>` die schwebende
+Ticket-Leiste der Event-Seite aus (`globals.css`). Nach jedem Umbau einer Seite
+neu messen.
 
 lasstreffen.de baut ohne `NEXT_PUBLIC_ADS_ENABLED` und hat keine Werbung. Für
 eine spätere Werbung dort: eigene Slots, eigene Freigabe, `HOME_COUNTRIES` prüfen.
@@ -154,6 +174,11 @@ Eine Phase beginnt erst mit einem Tag ohne Einschränkung im Konto und mit einer
 Zeile in `ad_config_versions`. Während einer Phase ändert sich an der Werbung
 nichts anderes. Kommt eine Einschränkung, gilt der Ablauf unten.
 
+**2026-12-31:** Der Betreiber hat Phase 1 vorzeitig beendet und den Event-Block
+samt Übersichten zusammen freigegeben. Welcher Block bei einer neuen
+Einschränkung beteiligt war, lässt sich dadurch nur noch über die Berichte je
+Block eingrenzen. Anker, Vignette und Auto-Anzeigen sind nicht freigegeben.
+
 | Phase | Dauer | An | Entscheidung danach |
 |---|---|---|---|
 | 0 | bis zur Freischaltung durch Google | Blog, Aktivität (liefern kaum aus) | Freischaltung abwarten, nichts ändern |
@@ -164,9 +189,6 @@ nichts anderes. Kommt eine Einschränkung, gilt der Ablauf unten.
 Jede Phase braucht die Freigabe des Betreibers. Eine freie Phase belegt nicht,
 dass ein Format die frühere Ursache war; sie zeigt nur, dass es in dieser Zeit
 kein Problem gab.
-
-Phase 2 einschalten: `released: true` für `event` samt Test, Deploy, dann unter
-`/admin/werbung` mit Notiz einschalten.
 
 ## Wenn Google wieder einschränkt
 

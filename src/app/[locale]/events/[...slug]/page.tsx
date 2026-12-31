@@ -380,10 +380,8 @@ export default async function EventDetailPage({
         priceFrom={priceFrom}
         priceAtDoor={priceAtDoor}
         duplicateSources={duplicateSources}
-        // Anzeigenblock der Eventseiten: seit 2026-12-25 ausgeschaltet
-        // (`released: false` in src/lib/ads/ad-units.ts), rendert dann gar
-        // nichts. Wieder an nur nach Freigabe des Betreibers, docs/ADS.md.
-        // Vergangene Termine bleiben auch dann werbefrei.
+        // Zwischen Erinnerung und „Ähnliche Events", docs/ADS.md. Vergangene
+        // Termine bleiben werbefrei.
         belowContent={<AdSlot unit="event" eligible={!isPast} />}
       />
       <V4RelatedEvents event={event}/>

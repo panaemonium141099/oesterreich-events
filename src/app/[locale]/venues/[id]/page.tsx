@@ -12,6 +12,8 @@ import { routing, type AppLocale } from '@/i18n/routing';
 import { bundeslandDisplayName } from '@/lib/i18n/bundesland-names';
 import { bilingualAlternates } from '@/lib/seo/canonical';
 import { SITE_COUNTRY } from '@/lib/site-country';
+import { AdSlot } from '@/components/Ads/AdSlot';
+import { AD_MIN_ITEMS } from '@/lib/ads/ad-units';
 
 export const revalidate = 3600;
 
@@ -220,6 +222,8 @@ export default async function VenueDetailPage({
 
           {/* Upcoming Events: Spielplan als Poster-Raster wie /entdecken */}
           <HubEventGrid title={t('upcomingEvents')} events={eventList} />
+
+          <AdSlot unit="uebersicht" eligible={eventList.length >= AD_MIN_ITEMS} />
 
           {/* Similar Venues */}
           <div className="max-w-3xl">

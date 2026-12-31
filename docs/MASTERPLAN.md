@@ -679,6 +679,11 @@ zwei Stunden mit einer Stufe für Wellen mit Google-Referrer. Grenzwerte liegen
 nur in der Datenbank. Architektur, Schalter, Testphasen und Ablauf bei einer
 neuen Einschränkung: `docs/ADS.md`.
 
+**Nachtrag 2026-12-31:** Der Betreiber hat Werbung auf allen Inhaltsseiten außer
+der Startseite freigegeben: Event-Block wieder an, dazu ein Block `uebersicht`
+für Orts-, Themen- und Listenseiten, je Seite einer, 80 px Abstand zu allem
+Antippbaren. Testphase 1 endete damit vorzeitig.
+
 ### 3.15 Deploy bremst die Datenbank: Nachtlauf rot (2026-11-05)
 
 Der AT-Nachtlauf vom 05.11. (Run 42003360765) endete rot: Schritt `report`

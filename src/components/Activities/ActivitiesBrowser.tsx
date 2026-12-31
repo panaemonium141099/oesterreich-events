@@ -40,6 +40,7 @@ import {
   hasActiveFilter,
   type ActivityListFilters,
 } from '@/lib/activities/list-query';
+import { AdSlot } from '@/components/Ads/AdSlot';
 
 export type { BundeslandOption };
 
@@ -59,6 +60,9 @@ interface ApiResponse {
   nextCursor?: string | null;
   total?: number | null;
 }
+
+/** Karten vor der Anzeige: volle Reihen bei 1, 2 und 3 Spalten. */
+const FIRST_BLOCK = 12;
 
 export function ActivitiesBrowser({
   initialItems,
@@ -168,6 +172,45 @@ export function ActivitiesBrowser({
 
   const showEmpty = items.length === 0 && !loading && !failed;
 
+  const gridClass =
+    'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 transition-opacity ' +
+    (loading && items.length > 0 ? 'opacity-60' : '');
+  const card = (a: ActivityListItem) => (
+    <LocaleLink
+      key={a.id}
+      href={`/aktivitaet/${a.slug}`}
+      className="press-haptic rounded-xl overflow-hidden bg-white/5 border border-white/10 hover:border-white/25 transition-colors block"
+    >
+      {/* Karten-Bild-Regeln 1:1 aus Task 4 (onError-Fallback +
+          sichtbares Bild-Credit). */}
+      <ActivityCardImage
+        images={a.images}
+        alt={a.name}
+        fallbackLabel={a.tags?.[0] ? activityTagLabel(a.tags[0], locale) : t('cardFallback')}
+        creditPrefix={t('imageCredit')}
+        aspectClass="aspect-[4/3]"
+      />
+      <div className="p-3">
+        <div className="font-semibold leading-snug line-clamp-2 mb-1">{a.name}</div>
+        <div className="flex items-center gap-2 text-xs text-white/50">
+          {a.town && <span>{a.town}</span>}
+          {a.accessible && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-sky-400/15 text-sky-200 px-2 py-0.5 text-[11px] font-medium"
+              title={t('accessibleBadge')}
+            >
+              <AccessibilityIcon size={12} />
+              {t('accessibleBadge')}
+            </span>
+          )}
+        </div>
+        {a.price_hint && (
+          <div className="text-xs text-white/40 mt-1 line-clamp-1">{a.price_hint}</div>
+        )}
+      </div>
+    </LocaleLink>
+  );
+
   return (
     <div>
       <ActivityFilterBar
@@ -200,50 +243,17 @@ export function ActivitiesBrowser({
           )}
         </div>
       ) : (
-        <div
-          className={
-            'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 transition-opacity ' +
-            (loading && items.length > 0 ? 'opacity-60' : '')
-          }
-          data-testid="activities-grid"
-          aria-busy={loading || undefined}
-        >
-          {items.map((a) => (
-            <LocaleLink
-              key={a.id}
-              href={`/aktivitaet/${a.slug}`}
-              className="press-haptic rounded-xl overflow-hidden bg-white/5 border border-white/10 hover:border-white/25 transition-colors block"
-            >
-              {/* Karten-Bild-Regeln 1:1 aus Task 4 (onError-Fallback +
-                  sichtbares Bild-Credit). */}
-              <ActivityCardImage
-                images={a.images}
-                alt={a.name}
-                fallbackLabel={a.tags?.[0] ? activityTagLabel(a.tags[0], locale) : t('cardFallback')}
-                creditPrefix={t('imageCredit')}
-                aspectClass="aspect-[4/3]"
-              />
-              <div className="p-3">
-                <div className="font-semibold leading-snug line-clamp-2 mb-1">{a.name}</div>
-                <div className="flex items-center gap-2 text-xs text-white/50">
-                  {a.town && <span>{a.town}</span>}
-                  {a.accessible && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full bg-sky-400/15 text-sky-200 px-2 py-0.5 text-[11px] font-medium"
-                      title={t('accessibleBadge')}
-                    >
-                      <AccessibilityIcon size={12} />
-                      {t('accessibleBadge')}
-                    </span>
-                  )}
-                </div>
-                {a.price_hint && (
-                  <div className="text-xs text-white/40 mt-1 line-clamp-1">{a.price_hint}</div>
-                )}
-              </div>
-            </LocaleLink>
-          ))}
-        </div>
+        <>
+          <div className={gridClass} data-testid="activities-grid" aria-busy={loading || undefined}>
+            {items.slice(0, FIRST_BLOCK).map(card)}
+          </div>
+          {items.length > FIRST_BLOCK && (
+            <>
+              <AdSlot unit="uebersicht" />
+              <div className={gridClass + ' mt-4'}>{items.slice(FIRST_BLOCK).map(card)}</div>
+            </>
+          )}
+        </>
       )}
 
       <div className="flex justify-center mt-8">

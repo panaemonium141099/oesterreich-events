@@ -27,6 +27,8 @@ import { CATEGORIES } from '@/lib/categories';
 import { categoryLabel } from '@/lib/i18n/category-labels';
 import { useBoostedIds } from '@/lib/hooks/useBoostedIds';
 import type { EventFilters } from '@/types/events';
+import { AdSlot } from '@/components/Ads/AdSlot';
+import { AD_MIN_ITEMS } from '@/lib/ads/ad-units';
 
 interface V4EntdeckenListModeProps {
   /** Optional starting bundesland id ('burgenland', 'wien', etc.) from URL */
@@ -186,6 +188,9 @@ export function V4EntdeckenListMode({
           onFree={onFree}
         />
       )}
+
+      {/* Nur in der Übersicht, nie zwischen Filter und Ergebnis. */}
+      {curated && <AdSlot unit="uebersicht" eligible={!loading && finalEvents.length >= AD_MIN_ITEMS} />}
 
       {!curated && (
         <button

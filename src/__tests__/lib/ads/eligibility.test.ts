@@ -13,7 +13,7 @@ const ok: EligibilityInput = {
   builtIn: true, host: HOST, unit: 'blog', path: '/blog/x', userAgent: CHROME, country: 'AT', referrer: 'google',
   devicePass: false, account: null, addressCount: 0,
   settings: {
-    configId: 9, flags: { global: true, units: { blog: true, aktivitaet: true, event: false } },
+    configId: 9, flags: { global: true, units: { blog: true, aktivitaet: true, event: true, uebersicht: true } },
     signatures: [{ ua: LINUX, country: '*', ref_mode: 'alle' }], maxPerAddressHour: 5,
   },
 };
@@ -26,6 +26,8 @@ describe('decideEligibility', () => {
   it('erlaubt einen gewöhnlichen Besucher, auch angemeldet', () => {
     expect(reason({})).toBe('erlaubt');
     expect(reason({ account: { adFree: false } })).toBe('erlaubt');
+    expect(reason({ unit: 'event', path: '/events/2027/wien/x' })).toBe('erlaubt');
+    expect(reason({ unit: 'uebersicht', path: '/gemeinde/oberwart' })).toBe('erlaubt');
     expect(reason({ host: `www.${HOST}` })).toBe('erlaubt');
   });
 
@@ -36,7 +38,8 @@ describe('decideEligibility', () => {
     ['Domain als Endung', { host: `x${HOST}` }, 'umgebung'],
     ['Seite nicht gelistet', { path: '/auth/login' }, 'seite'],
     ['Block passt nicht zur Seite', { path: '/aktivitaet/x' }, 'seite'],
-    ['Event gesperrt', { unit: 'event', path: '/events/a/b' }, 'seite'],
+    ['Startseite', { unit: 'uebersicht', path: '/' }, 'seite'],
+    ['Karte', { unit: 'uebersicht', path: '/map' }, 'seite'],
     ['ohne Pfad', { path: null }, 'seite'],
     ['Gerät', { devicePass: true }, 'geraet'],
     ['Konto', { account: { adFree: true } }, 'konto'],

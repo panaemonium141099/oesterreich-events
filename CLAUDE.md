@@ -258,8 +258,9 @@ node / next.js
   Kennungen landen in `traffic_signatures`, die auch die Werbung abschaltet.
 - **Google-Werbung (seit 2026-12-25, `docs/ADS.md` ist Pflichtlektüre vor jeder
   Änderung):** nur manuelle Blöcke auf der Positivliste `src/lib/ads/ad-units.ts`
-  (Blogartikel, Aktivitäten), neue Seiten sind von selbst werbefrei. Der
-  Event-Block ist gesperrt, Auto-Anzeigen sind im Konto aus; beides nur nach
+  (seit 2026-12-31 Events, Blog, Aktivitäten und alle Orts- und Listenseiten,
+  ein Block je Seite), Startseite, Karte, Konto und Formulare nie, neue Seiten
+  sind von selbst werbefrei. Auto-Anzeigen, Anker und Vignette nur nach
   ausdrücklicher Freigabe des Betreibers. Über jede Anzeige entscheidet vorab
   der Server (`/api/me/ads`, im Zweifel Nein), erst danach lädt
   `adsbygoogle.js` (einzige Stelle: `google-script.ts`). Schalter, Verlauf und

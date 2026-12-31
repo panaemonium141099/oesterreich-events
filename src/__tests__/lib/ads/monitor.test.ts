@@ -6,8 +6,8 @@ const T: MonitorThresholds = {
   baselineDays: 5, minPageviews: 10, minAttempts: 10, spikeFactor: 3, waveShare: 0.5, abroadAttemptShare: 0.5,
   minFillRate: 0.5, scriptErrorShare: 0.5, decisionErrorShare: 0.5, misplacedAttempts: 0,
 };
-const ON = { global: true, units: { blog: true, aktivitaet: true, event: false } };
-const OFF = { global: false, units: { blog: true, aktivitaet: true, event: false } };
+const ON = { global: true, units: { blog: true, aktivitaet: true, event: false, uebersicht: true } };
+const OFF = { global: false, units: { blog: true, aktivitaet: true, event: false, uebersicht: true } };
 const CTX: MonitorContext = { flagsById: new Map([[1, ON], [2, OFF]]), accountLimited: false, auditAgeHours: 1 };
 const row = (over: Partial<AdDailyRow>): AdDailyRow => ({
   day: '2026-11-04', site: 'AT', page_type: 'blog', country: 'AT', bot_class: 'unauffaellig', config_id: 1,
