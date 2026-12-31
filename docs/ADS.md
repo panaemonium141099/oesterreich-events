@@ -149,6 +149,10 @@ Zeitzone der AdSense-Berichte beim Vergleichen beachten.
   sind interne Hinweise, keine Grenzwerte von Google. Er meldet auch, wenn der
   Traffic-Audit nicht mehr läuft. Den Audit-Lauf selbst mailt das Skript bei
   einem Abbruch.
+- Liefert Google nach schwachen Tagen wieder aus, schickt derselbe Lauf einmal
+  die Mail „Google liefert wieder Werbung aus" (`deliveryResumed`). Maßstab ist
+  der eigene Anteil gefüllter Flächen, nicht der Hinweis im Konto: Der war Ende
+  Dezember 2026 weg, ohne dass mehr ausgeliefert wurde.
 - Die AdSense Management API ist nicht angebunden. Sie liefert Berichtsdaten,
   aber keine Angaben zu Einschränkungen, und verlangt eine eigene
   OAuth-Freigabe durch den Kontoinhaber. Bei Bedarf nur Scope `adsense.readonly`.
