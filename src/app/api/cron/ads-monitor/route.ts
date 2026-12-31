@@ -1,7 +1,8 @@
 /**
  * GET /api/cron/ads-monitor: prüft die Tagessummen der Werbung vom Vortag und
  * mailt dem Betreiber, wenn etwas auffällt (Regeln: src/lib/ads/monitor.ts,
- * Ablauf bei einer Einschränkung: docs/ADS.md).
+ * Ablauf bei einer Einschränkung: docs/ADS.md). Liefert Google nach schwachen
+ * Tagen wieder aus, geht dafür eine eigene Mail hinaus.
  *
  * Timer `lt-cron@ads-monitor` auf dem Server, täglich nach der Tagessumme.
  * ?day=YYYY-MM-DD prüft einen anderen Tag, ?dry=1 schickt keine Mail.
@@ -9,7 +10,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { adsServiceClient, parseFlags, type AdFlags } from '@/lib/ads/server/settings';
-import { evaluateAds, limitedOn, parseThresholds, warningsHtml, type AdDailyRow } from '@/lib/ads/monitor';
+import { deliveryResumed, evaluateAds, limitedOn, parseThresholds, resumedHtml, warningsHtml, type AdDailyRow } from '@/lib/ads/monitor';
 import { fetchAllRows } from '@/lib/db/fetch-all';
 import { notifyOperator } from '@/lib/notify-operator';
 
@@ -60,6 +61,15 @@ export async function GET(request: NextRequest) {
       .range(from, to));
 
     const warnings = evaluateAds(rows, day, { flagsById, accountLimited: limitedOn(day, versions), auditAgeHours }, thresholds);
+    const resumed = deliveryResumed(rows, day, thresholds);
+    let resumedMailed = false;
+    if (resumed && !dry) {
+      resumedMailed = await notifyOperator({
+        context: `ads-ausgeliefert:${day}`,
+        subject: 'Google liefert wieder Werbung aus',
+        html: resumedHtml(resumed),
+      });
+    }
     let mailed = false;
     if (warnings.length > 0 && !dry) {
       const serious = warnings.filter((w) => w.severity === 'warnung').length;
@@ -68,9 +78,11 @@ export async function GET(request: NextRequest) {
         subject: `Werbung ${day}: ${serious} Warnungen, ${warnings.length - serious} Hinweise`,
         html: warningsHtml(warnings),
       });
-      if (!mailed) return NextResponse.json({ error: 'Mail nicht zugestellt', day, warnings }, { status: 502 });
     }
-    return NextResponse.json({ ok: true, day, mailed, warnings });
+    if (!dry && ((resumed && !resumedMailed) || (warnings.length > 0 && !mailed))) {
+      return NextResponse.json({ error: 'Mail nicht zugestellt', day, mailed, warnings, resumed, resumedMailed }, { status: 502 });
+    }
+    return NextResponse.json({ ok: true, day, mailed, warnings, resumed, resumedMailed });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error('[ads-monitor]', message);

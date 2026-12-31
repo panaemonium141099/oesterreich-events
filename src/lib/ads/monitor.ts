@@ -290,6 +290,49 @@ export function evaluateAds(
   return warnings.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warnung' ? -1 : 1));
 }
 
+export interface DeliveryResumed {
+  day: string;
+  filled: number;
+  /** Flächen mit Status: gefüllt oder leer. */
+  measured: number;
+  /** Der letzte aussagekräftige Tag davor. */
+  before: { day: string; filled: number; measured: number };
+}
+
+/**
+ * Liefert Google wieder aus? Gemeldet wird nur der Wechsel: der Tag ist gut, der
+ * letzte Tag davor mit genug Messungen war schwach. Der Hinweis im Konto taugt
+ * dafür nicht, er verschwand im Dezember 2026, ohne dass mehr ausgeliefert wurde.
+ */
+export function deliveryResumed(rows: AdDailyRow[], day: string, t: MonitorThresholds): DeliveryResumed | null {
+  const byDay = new Map<string, { filled: number; measured: number }>();
+  for (const r of rows) {
+    if (r.site !== 'AT' || r.day > day) continue;
+    const d = byDay.get(r.day) ?? { filled: 0, measured: 0 };
+    d.filled += r.states.gefuellt ?? 0;
+    d.measured += (r.states.gefuellt ?? 0) + (r.states.leer ?? 0);
+    byDay.set(r.day, d);
+  }
+  const days = [...byDay].map(([d, v]) => ({ day: d, ...v }))
+    .filter((d) => d.measured >= t.minAttempts)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const good = (d: { filled: number; measured: number }) => d.filled / d.measured >= t.minFillRate;
+  const today = days.at(-1);
+  const before = days.at(-2);
+  if (!today || !before || today.day !== day || !good(today) || good(before)) return null;
+  return { ...today, before };
+}
+
+const germanDay = (day: string) => day.split('-').reverse().map(Number).join('.');
+
+export function resumedHtml(r: DeliveryResumed): string {
+  return `<p><b>Google liefert wieder Werbung aus.</b></p>
+<p>Am ${germanDay(r.day)} waren ${pct(r.filled, r.measured)} der Anzeigenplätze gefüllt (${r.filled} von ${r.measured}).
+Davor, am ${germanDay(r.before.day)}, waren es ${pct(r.before.filled, r.before.measured)} (${r.before.filled} von ${r.before.measured}).</p>
+<p>Du musst nichts tun. Lass die Werbung am besten unverändert. Den Verlauf siehst du unter /admin/werbung, die Einnahmen im AdSense-Konto.</p>
+<p>Das ist eine eigene Messung auf der Website, keine Mitteilung von Google.</p>`;
+}
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function warningsHtml(warnings: MonitorWarning[]): string {

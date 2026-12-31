@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateAds, limitedOn, median, parseThresholds, warningsHtml, type AdDailyRow, type MonitorContext, type MonitorThresholds } from '@/lib/ads/monitor';
+import { deliveryResumed, evaluateAds, limitedOn, median, parseThresholds, resumedHtml, warningsHtml, type AdDailyRow, type MonitorContext, type MonitorThresholds } from '@/lib/ads/monitor';
 
 // Erfundene Werte: die echten stehen nur in der Datenbank.
 const T: MonitorThresholds = {
@@ -16,6 +16,43 @@ const row = (over: Partial<AdDailyRow>): AdDailyRow => ({
 const base = ['2026-11-01', '2026-11-02', '2026-11-03'].map((day) => row({ day }));
 const ids = (today: Partial<AdDailyRow>[], ctx: Partial<MonitorContext> = {}) =>
   evaluateAds([...base, ...today.map(row)], '2026-11-04', { ...CTX, ...ctx }, T).map((w) => w.id);
+
+describe('deliveryResumed', () => {
+  const at = (day: string, gefuellt: number, leer: number, over: Partial<AdDailyRow> = {}) => row({ day, states: { gefuellt, leer }, ...over });
+  const low = [at('2026-11-01', 0, 20), at('2026-11-02', 1, 19)];
+  const check = (rows: AdDailyRow[]) => deliveryResumed(rows, '2026-11-04', T);
+
+  it('meldet den ersten guten Tag nach schwachen Tagen', () => {
+    expect(check([...low, at('2026-11-04', 18, 2)])).toEqual({
+      day: '2026-11-04', filled: 18, measured: 20, before: { day: '2026-11-02', filled: 1, measured: 20 },
+    });
+  });
+  it('meldet nur einmal: am zweiten guten Tag nichts mehr', () => {
+    expect(check([...low, at('2026-11-03', 15, 5), at('2026-11-04', 18, 2)])).toBeNull();
+  });
+  it('schweigt, solange Google wenig liefert, und bei durchgehend normalen Tagen', () => {
+    expect(check([...low, at('2026-11-04', 2, 18)])).toBeNull();
+    expect(check([at('2026-11-03', 18, 2), at('2026-11-04', 18, 2)])).toBeNull();
+    expect(check(low)).toBeNull();
+    expect(check([at('2026-11-04', 18, 2)])).toBeNull();
+  });
+  it('kleine Stichproben zählen nicht, weder heute noch als Vergleich', () => {
+    expect(check([...low, at('2026-11-04', 5, 0)])).toBeNull();
+    // Der gute 03.11. hatte zu wenige Messungen: Vergleich bleibt der 02.11.
+    expect(check([...low, at('2026-11-03', 3, 0), at('2026-11-04', 18, 2)])?.before.day).toBe('2026-11-02');
+  });
+  it('zählt alle Zeilen eines Tages zusammen und nur die Seite für Österreich', () => {
+    expect(check([...low, at('2026-11-04', 9, 1), at('2026-11-04', 9, 1, { page_type: 'event' })])?.filled).toBe(18);
+    expect(check([...low, at('2026-11-04', 18, 2, { site: 'DE' })])).toBeNull();
+  });
+  it('die Mail nennt Anteil, Tag und Vergleich', () => {
+    const html = resumedHtml(check([...low, at('2026-11-04', 18, 2)])!);
+    expect(html).toContain('90 %');
+    expect(html).toContain('18 von 20');
+    expect(html).toContain('5 %');
+    expect(html).toContain('4.11.2026');
+  });
+});
 
 describe('evaluateAds', () => {
   it('ein normaler Tag meldet nichts', () => expect(ids([{}])).toEqual([]));
