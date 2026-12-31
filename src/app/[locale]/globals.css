@@ -1251,5 +1251,11 @@ button:active, a:active, [role="button"]:active {
   .lt-disc-days { margin: 0; padding: 0; }
   .lt-disc-head > .lt-disc-mode:last-child { grid-column: 2 / -1; justify-self: end; }
 }
+
+/* Anzeige in Bildnähe (AdSlot setzt data-ad-near): die schwebende
+   Ticket-Leiste geht weg, damit niemand neben ihrem Knopf auf die Anzeige tippt. */
+[data-v4-event-sticky] { transition: opacity .15s; }
+[data-ad-near] [data-v4-event-sticky] { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .15s, visibility 0s .15s; }
+
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }

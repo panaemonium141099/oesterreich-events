@@ -5,6 +5,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { V4FestivalCard } from '@/components/Events/v4';
 import { loadUpcomingFestivals } from '@/lib/festivals/public';
 import { routing, type AppLocale } from '@/i18n/routing';
+import { AdSlot } from '@/components/Ads/AdSlot';
 
 function resolveLocale(raw: string): AppLocale {
   return hasLocale(routing.locales, raw) ? raw : routing.defaultLocale;
@@ -54,11 +55,22 @@ export default async function FestivalsPage({
 
       {festivals.length > 0 && (
         <section className="max-w-[1180px] mx-auto px-4 md:px-14 pb-20">
+          {/* Zwölf Karten füllen die Reihen in beiden Rastern (2 und 4 Spalten). */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-            {festivals.map(f => (
+            {festivals.slice(0, 12).map(f => (
               <V4FestivalCard key={f.id} festival={f}/>
             ))}
           </div>
+          {festivals.length > 12 && (
+            <>
+              <AdSlot unit="uebersicht" />
+              <div className="mt-3.5 grid grid-cols-2 md:grid-cols-4 gap-3.5">
+                {festivals.slice(12).map(f => (
+                  <V4FestivalCard key={f.id} festival={f}/>
+                ))}
+              </div>
+            </>
+          )}
         </section>
       )}
     </div>

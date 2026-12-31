@@ -6,6 +6,8 @@ import { bilingualAlternates } from '@/lib/seo/canonical';
 import { StudentCityGrid } from '@/components/Landing/StudentCityGrid';
 import { Shelf, ShelfCard } from '@/components/Discover/v4/shelf-ui';
 import { routing, type AppLocale } from '@/i18n/routing';
+import { AdSlot } from '@/components/Ads/AdSlot';
+import { AD_MIN_ITEMS } from '@/lib/ads/ad-units';
 
 export const revalidate = 3600;
 // On-demand ISR (no build-time pre-render). Empty generateStaticParams
@@ -86,6 +88,8 @@ export default async function StudentenIndexPage({
           </h2>
           <StudentCityGrid cities={cities} />
         </section>
+
+        <AdSlot unit="uebersicht" eligible={cities.length + todayEvents.length >= AD_MIN_ITEMS} />
 
         {/* Today's student events */}
         {todayEvents.length > 0 && (

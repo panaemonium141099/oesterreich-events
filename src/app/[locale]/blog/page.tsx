@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ALL_POSTS } from '@/content/blog';
+import { AdSlot } from '@/components/Ads/AdSlot';
+import { AD_MIN_ITEMS } from '@/lib/ads/ad-units';
 
 /**
  * ISR. `/blog` is not a dynamic route so `generateStaticParams` doesn't
@@ -287,6 +289,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
 
             {/* DIVIDER */}
             {rest.length > 0 && <div className="border-t border-gray-200 mb-12" />}
+            <AdSlot unit="uebersicht" tone="light" eligible={rest.length >= AD_MIN_ITEMS} />
 
             {/* REMAINING ARTICLES GRID */}
             <div className="grid md:grid-cols-2 gap-8">

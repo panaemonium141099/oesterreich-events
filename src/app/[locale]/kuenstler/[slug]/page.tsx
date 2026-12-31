@@ -25,6 +25,8 @@ import { SITE_URL, bilingualAlternates } from '@/lib/seo/canonical';
 import { buildEventUrlV2 } from '@/lib/utils/slugify';
 import { EVENT_TZ } from '@/lib/utils/event-time';
 import { DE_LOCALE } from '@/lib/site/intl';
+import { AdSlot } from '@/components/Ads/AdSlot';
+import { AD_MIN_ITEMS } from '@/lib/ads/ad-units';
 
 export const revalidate = 3600;
 export const dynamicParams = true;
@@ -124,6 +126,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ locale:
         <div className="mt-5">
           <ArtistPageClient artist={artist} related={related} />
         </div>
+        <AdSlot unit="uebersicht" eligible={artist.events.length >= AD_MIN_ITEMS} />
         <p className="mt-3 text-[12px] text-[var(--v4-ink-50)]">{t('pageUpdated', { date: updated })}</p>
       </div>
     </main>

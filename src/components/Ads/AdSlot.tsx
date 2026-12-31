@@ -27,7 +27,7 @@ import {
 } from '@/lib/ads/ad-units';
 import { fetchAdDecision } from '@/lib/ads/decision';
 import { clientBlockReason, readAdEnvironment } from '@/lib/ads/environment';
-import { claimInitialisation, loadGoogleScript } from '@/lib/ads/google-script';
+import { claimInitialisation, initialisationUsed, loadGoogleScript } from '@/lib/ads/google-script';
 import { waitForHumanUse } from '@/lib/ads/human-gesture';
 import type { AdBlockReason } from '@/lib/ads/reasons';
 import { startAdView, type AdView } from '@/lib/ads/telemetry';
@@ -45,6 +45,8 @@ export const NEAR_VIEWPORT_PX = 400;
 export const OFFSCREEN_MARGIN_PX = 80;
 /** So lange gilt ein Ja des Servers, danach fragt der Block vor dem Laden neu. */
 export const DECISION_TTL_MS = 2 * 60_000;
+/** Ab dieser Nähe zum Bild machen schwebende Leisten Platz (globals.css). */
+export const CLEARANCE_PX = 160;
 
 export interface AdSlotProps {
   unit: AdUnitKey;
@@ -91,6 +93,9 @@ function ReleasedAdSlot({ unit, tone }: { unit: AdUnitKey; tone: 'dark' | 'light
     viewRef.current = view;
 
     const run = async () => {
+      // Filter an und aus: die Anzeige dieses Dokuments ist vergeben. Ohne
+      // diese Prüfung stünde eine leere Fläche mit „Anzeige" da.
+      if (initialisationUsed(unit)) return;
       const blocked = clientBlockReason(unit, readAdEnvironment());
       if (blocked) {
         // Entwicklung, Vorschau und Einbettungen melden nichts.
@@ -206,6 +211,24 @@ function ReleasedAdSlot({ unit, tone }: { unit: AdUnitKey; tone: 'dark' | 'light
     return () => observer.disconnect();
   }, [near, unit]);
 
+  // Solange die Fläche in Bildnähe ist, blendet globals.css schwebende
+  // Leisten mit Knöpfen aus, damit niemand daneben auf die Anzeige tippt.
+  // Der Vorlauf sorgt dafür, dass die Leiste weg ist, bevor die Anzeige
+  // unter ihr ankommt.
+  useEffect(() => {
+    const el = anchorRef.current;
+    if (!size || !el) return;
+    const root = document.documentElement;
+    const observer = new IntersectionObserver((entries) => {
+      root.toggleAttribute('data-ad-near', entries[entries.length - 1].isIntersecting);
+    }, { rootMargin: `${CLEARANCE_PX}px 0px` });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.removeAttribute('data-ad-near');
+    };
+  }, [size]);
+
   // Schritt 7: leere Fläche nur entfernen, solange sie niemand sieht.
   useEffect(() => {
     if (empty && anchorRef.current && belowViewport(anchorRef.current)) setSize(null);
@@ -220,7 +243,8 @@ function ReleasedAdSlot({ unit, tone }: { unit: AdUnitKey; tone: 'dark' | 'light
           role="complementary"
           aria-label="Werbung"
           aria-hidden={empty || undefined}
-          className="py-14 text-center"
+          // 80 px Abstand zum nächsten antippbaren Element, oben und unten.
+          className="py-20 text-center"
           data-ad-container={unit}
         >
           <p className={`mb-2 h-4 text-[11px] leading-4 ${labelColor} ${empty ? 'invisible' : ''}`}>Anzeige</p>

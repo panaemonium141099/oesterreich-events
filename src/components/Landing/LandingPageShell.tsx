@@ -7,6 +7,8 @@ import { HubEventGrid } from '@/components/Hub/HubEventGrid';
 import { FilterChips, type FilterChip } from './FilterChips';
 import { InternalLinks, type LinkGroup } from './InternalLinks';
 import { LoadMoreEvents } from './LoadMoreEvents';
+import { AdSlot } from '@/components/Ads/AdSlot';
+import { AD_MIN_ITEMS } from '@/lib/ads/ad-units';
 
 interface LandingPageShellProps {
   /** H1 heading text */
@@ -137,6 +139,9 @@ export function LandingPageShell({
           {/* Regale */}
           {shelves && <HubShelves {...shelves} />}
 
+          {/* Zwischen Regalen und Liste: darunter steht die Überschrift, kein Knopf. */}
+          {shelves && <AdSlot unit="uebersicht" eligible={events.length >= AD_MIN_ITEMS} />}
+
           {/* Vollständige Liste */}
           {events.length > 0 ? (
             <HubEventGrid title={t('allEvents')} sub={subtitle} events={events}>
@@ -154,6 +159,9 @@ export function LandingPageShell({
               </p>
             </div>
           )}
+
+          {/* Ohne Regale stünde die Anzeige zwischen Filter und Ergebnis, daher nach der Liste. */}
+          {!shelves && <AdSlot unit="uebersicht" eligible={events.length >= AD_MIN_ITEMS} />}
 
           {/* Internal Links */}
           <InternalLinks groups={internalLinks} />

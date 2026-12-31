@@ -40,6 +40,8 @@ import { loadWasTunData } from '@/lib/was-tun/loaders';
 import { WAS_TUN_THEMES, type WasTunTheme } from '@/lib/was-tun/themes';
 import { ActivityCard } from './ActivityCard';
 import { LoadMoreActivities } from './LoadMoreActivities';
+import { AdSlot } from '@/components/Ads/AdSlot';
+import { AD_MIN_ITEMS } from '@/lib/ads/ad-units';
 
 export async function wasTunMetadata(place: WasTunPlace, theme: WasTunTheme | null): Promise<Metadata> {
   const data = await loadWasTunData(place, theme);
@@ -180,6 +182,8 @@ export async function WasTunView({ place, theme }: { place: WasTunPlace; theme: 
               </Shelf>
             ) : undefined}
           />
+
+          <AdSlot unit="uebersicht" eligible={events.length + activities.length >= AD_MIN_ITEMS} />
 
           {/* Alle Veranstaltungen, nächster Termin zuerst. */}
           {events.length > 0 && eventApiParams && (

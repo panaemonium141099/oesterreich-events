@@ -13,7 +13,7 @@
  * Pur, von Server und Browser benutzt.
  */
 
-export type AdUnitKey = 'blog' | 'aktivitaet' | 'event';
+export type AdUnitKey = 'blog' | 'aktivitaet' | 'event' | 'uebersicht';
 
 export interface AdSize {
   width: number;
@@ -41,6 +41,27 @@ const RECTANGLES: readonly AdSize[] = [
   { width: 300, height: 250 },
 ];
 
+/**
+ * Orts-, Themen- und Listenseiten mit eigenem Inhalt. Bewusst nicht dabei: die
+ * Startseite, die Karte (Vollbild-Werkzeug, jeder Wisch läge neben der
+ * Anzeige), /was-tun (reine Linkliste), Konto, Formulare und Rechtsseiten.
+ * `rollup_ads_day` benutzt dasselbe Muster, Wächter in ad-units.test.ts.
+ */
+const OVERVIEW_PAGES = new RegExp('^/(?:' + [
+  'entdecken', 'aktivitaeten', 'wo-ist-was-los', 'artists', 'blog',
+  'festivals(?:/[^/]+)?',
+  'kuenstler/[^/]+',
+  'gemeinde/[^/]+',
+  'thema/[^/]+',
+  'venues/[^/]+',
+  'was-tun/[^/]+(?:/[^/]+)?',
+  'studenten(?:/[^/]+){0,2}',
+  '(?:burgenland|kaernten|niederoesterreich|oberoesterreich|salzburg|steiermark|tirol|vorarlberg|wien)(?:/[^/]+){0,2}',
+].join('|') + ')$');
+
+/** So viele Einträge braucht eine Übersicht für Werbung: dünne Seiten bleiben frei. */
+export const AD_MIN_ITEMS = 8;
+
 export const AD_UNITS: Record<AdUnitKey, AdUnit> = {
   blog: {
     key: 'blog',
@@ -56,13 +77,20 @@ export const AD_UNITS: Record<AdUnitKey, AdUnit> = {
     path: /^\/aktivitaet\/[^/]+$/,
     sizes: RECTANGLES,
   },
-  // Seit 2026-12-25 aus. Wieder einschalten nur nach ausdrücklicher Freigabe
-  // des Betreibers (Phase 2 in docs/ADS.md), als einzige Änderung.
+  // Vom Betreiber am 2026-12-31 wieder freigegeben, zusammen mit `uebersicht`.
   event: {
     key: 'event',
     label: 'Event unten',
-    released: false,
-    path: /^\/events\/.+$/,
+    released: true,
+    // Ab zwei Teilen: /events/create ist ein Formular.
+    path: /^\/events\/[^/]+\/.+$/,
+    sizes: RECTANGLES,
+  },
+  uebersicht: {
+    key: 'uebersicht',
+    label: 'Übersicht Mitte',
+    released: true,
+    path: OVERVIEW_PAGES,
     sizes: RECTANGLES,
   },
 };
@@ -107,6 +135,7 @@ export function adSlotId(unit: AdUnitKey): string {
     case 'blog': return process.env.NEXT_PUBLIC_ADSENSE_SLOT_BLOG ?? '';
     case 'aktivitaet': return process.env.NEXT_PUBLIC_ADSENSE_SLOT_ACTIVITY ?? '';
     case 'event': return process.env.NEXT_PUBLIC_ADSENSE_SLOT_EVENT ?? '';
+    case 'uebersicht': return process.env.NEXT_PUBLIC_ADSENSE_SLOT_OVERVIEW ?? '';
   }
 }
 

@@ -81,6 +81,8 @@ import { SITE_COUNTRY } from '@/lib/site-country';
 import { Link as LocaleLink } from '@/i18n/navigation';
 import { resolveWasTunPlace, wasTunHref, wasTunRedirectSlug } from '@/lib/was-tun/places';
 import { wasTunQuestion } from '@/lib/was-tun/content';
+import { AdSlot } from '@/components/Ads/AdSlot';
+import { AD_MIN_ITEMS } from '@/lib/ads/ad-units';
 
 function resolveLocale(raw: string): AppLocale {
   return hasLocale(routing.locales, raw) ? raw : routing.defaultLocale;
@@ -489,6 +491,7 @@ export default async function GemeindeHubPage({
                 events={events as unknown as Event[]}
                 links={{ category: (category) => buildEntdeckenHref({ ...entdeckenScope, category }) }}
               />
+              <AdSlot unit="uebersicht" eligible={events.length >= AD_MIN_ITEMS} />
               <HubEventGrid title={t('sectionEvents')} events={events as unknown as Event[]} />
             </>
           )}

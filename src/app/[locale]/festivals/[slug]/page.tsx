@@ -6,6 +6,7 @@ import { V4BackButton } from '@/components/Events/v4/V4BackButton';
 import { V4FestivalActions } from '@/components/Festivals/V4FestivalActions';
 import { BILLING_LABEL, deriveFestivalView, formatFestivalDateRange, ticketProviderOf } from '@/lib/festivals/display';
 import { fetchFestivalRow, loadFestivalDetail } from '@/lib/festivals/public';
+import { AdSlot } from '@/components/Ads/AdSlot';
 
 // Dynamic — slug params with non-ASCII (umlauts) were getting served
 // stale 404 responses under Next's default revalidation. Forcing the
@@ -101,6 +102,9 @@ export default async function FestivalDetailPage({ params }: { params: Promise<{
               </p>
             </section>
           )}
+
+          {/* Zwischen Text und Line-up. Nicht am Spaltenende: am Handy folgen dort die Ticket-Knöpfe. */}
+          <AdSlot unit="uebersicht" eligible={Boolean(description) && artists.length + enrichmentArtists.length > 0} />
 
           {artists.length > 0 ? (
             <section>

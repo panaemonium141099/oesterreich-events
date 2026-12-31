@@ -6,6 +6,8 @@ import { Link } from '@/i18n/navigation';
 import { viennaDayDiff, viennaToday } from '@/lib/utils/event-time';
 import { DE_LOCALE } from '@/lib/site/intl';
 import { SITE_COUNTRY } from '@/lib/site-country';
+import { AdSlot } from '@/components/Ads/AdSlot';
+import { AD_MIN_ITEMS } from '@/lib/ads/ad-units';
 
 /**
  * /wo-ist-was-los — öffentliche Event-Dichte-Heatmap Österreichs (fn-19).
@@ -190,6 +192,9 @@ export default async function HeatmapPage() {
             </div>
           </section>
         )}
+
+        {/* Zwischen Rangliste und Text: in der Nähe ist nichts zum Antippen. */}
+        <AdSlot unit="uebersicht" eligible={(stats?.top.length ?? 0) >= AD_MIN_ITEMS} />
 
         <section className="mt-12 border border-white/10 rounded-2xl p-6 md:p-8">
           <h2 className="text-lg font-bold mb-2">Woher kommen die Daten?</h2>

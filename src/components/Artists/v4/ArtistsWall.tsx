@@ -40,6 +40,8 @@ import { SpotifyConnect } from './SpotifyConnect';
 import { ArtistAvatar, ArtistCard, ArtistRow, FollowButton, LOGIN_HREF, dayLabel } from './artist-ui';
 import { hasFeature } from '@/lib/site/features';
 import { TOAST_CLASS, useFollowed, type FollowedArtist } from './use-followed';
+import { AdSlot } from '@/components/Ads/AdSlot';
+import { AD_MIN_ITEMS } from '@/lib/ads/ad-units';
 
 interface SpotifyArtist {
   id: string;
@@ -234,6 +236,8 @@ export function ArtistsWall({ artists, today }: { artists: DirectoryArtist[]; to
           ))}
         </Shelf>
       ))}
+
+      <AdSlot unit="uebersicht" eligible={sorted.length >= AD_MIN_ITEMS} />
 
       {sorted.length > 0 && (
         <section aria-labelledby="directory-title" className="mt-10 border-t border-[var(--v4-hairline-2)] pt-5">

@@ -42,7 +42,7 @@ beforeEach(() => {
   vi.stubEnv('CRON_SECRET', 'geheim');
   Object.assign(m, { user: null, authError: null, profile: { ads_disabled: false, role: 'user' }, profileError: null });
   m.settings.mockReset().mockResolvedValue({
-    configId: 9, flags: { global: true, units: { blog: true, aktivitaet: true, event: false } }, signatures: [], maxPerAddressHour: 5,
+    configId: 9, flags: { global: true, units: { blog: true, aktivitaet: true, event: true, uebersicht: true } }, signatures: [], maxPerAddressHour: 5,
   });
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -117,7 +117,7 @@ describe('GET /api/me/ads', () => {
   });
 
   it('ausgeschlossene Seiten und fehlende Angaben', async () => {
-    for (const q of ['unit=blog&path=/auth/login', 'unit=event&path=/events/a/b', '', 'unit=blog']) {
+    for (const q of ['unit=blog&path=/auth/login', 'unit=uebersicht&path=/map', 'unit=uebersicht&path=/', '', 'unit=blog']) {
       await expect((await GET(request(q))).json()).resolves.toMatchObject({ allowed: false, reason: 'seite' });
     }
   });

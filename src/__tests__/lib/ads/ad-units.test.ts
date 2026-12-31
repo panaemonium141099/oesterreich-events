@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AD_UNITS, adPath, adUnitForPath, isAdUnitKey, pickAdSize } from '@/lib/ads/ad-units';
 import { AD_BLOCK_REASONS, AD_STATES } from '@/lib/ads/reasons';
 
-const MIGRATION = readFileSync('supabase/migrations/20261225120000_ads_steuerung_und_tagessummen.sql', 'utf8');
+const MIGRATION = readFileSync('supabase/migrations/20261231120000_ads_seitentyp_uebersicht.sql', 'utf8');
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -23,22 +23,49 @@ describe('Positivliste der Werbeseiten', () => {
     ['/blog/festival-guide?utm=1#x', 'blog'],
     ['/aktivitaet/therme-stegersbach-ab12', 'aktivitaet'],
     ['/en/aktivitaet/therme-stegersbach-ab12', 'aktivitaet'],
+    ['/events/2026/wien/konzert-123', 'event'],
+    ['/en/events/2026/wien/konzert-123', 'event'],
+    ['/blog', 'uebersicht'],
+    ['/en/blog', 'uebersicht'],
+    ['/entdecken', 'uebersicht'],
+    ['/aktivitaeten', 'uebersicht'],
+    ['/artists', 'uebersicht'],
+    ['/kuenstler/pizzera-und-jaus', 'uebersicht'],
+    ['/festivals', 'uebersicht'],
+    ['/festivals/nova-rock', 'uebersicht'],
+    ['/gemeinde/oberwart', 'uebersicht'],
+    ['/was-tun/burgenland', 'uebersicht'],
+    ['/was-tun/burgenland/bei-regen', 'uebersicht'],
+    ['/wien', 'uebersicht'],
+    ['/wien/musik/heute', 'uebersicht'],
+    ['/studenten', 'uebersicht'],
+    ['/studenten/graz/heute', 'uebersicht'],
+    ['/thema/konzerte', 'uebersicht'],
+    ['/venues/abc', 'uebersicht'],
+    ['/wo-ist-was-los', 'uebersicht'],
   ])('%s trägt den Block %s', (path, unit) => {
     expect(adUnitForPath(path)).toBe(unit);
   });
 
   it.each([
-    '/', '/en', '/blog', '/en/blog', '/blog/a/b', '/aktivitaeten', '/entdecken', '/map', '/en/map',
+    '/', '/en', '/en/', '/blog/a/b', '/map', '/en/map', '/was-tun', '/gemeinde', '/entdecken/x', '/wien/a/b/c',
+    '/saved', '/plans', '/groups/1', '/messages', '/event-inserieren', '/events/create/', '/agb', '/quellen', '/ueber-uns',
     '/auth/login', '/auth/register', '/auth/forgot-password', '/admin', '/admin/werbung', '/profile', '/settings',
-    '/widget', '/widget/abc', '/events/2026/wien/konzert-123', '/en/events/2026/wien/konzert-123', '/events',
-    '/impressum', '/datenschutz', '/gibt-es-nicht', '/wien', '/gemeinde/oberwart', '/artists', '/fuer-firmen',
+    '/widget', '/widget/abc', '/events', '/bayern', '/wienx',
+    '/impressum', '/datenschutz', '/gibt-es-nicht', '/fuer-firmen',
     '/enblog/x', '/blogx/y', '/api/me/ads', '/x/blog/y', '',
   ])('%s ist werbefrei', (path) => {
     expect(adUnitForPath(path)).toBeNull();
   });
 
-  it('der Event-Block ist im Code gesperrt, bis der Betreiber ihn freigibt', () => {
-    expect(AD_UNITS.event.released).toBe(false);
+  it('jede Adresse gehört zu höchstens einem Block', () => {
+    for (const path of ['/blog', '/blog/x', '/events/2026/wien/x', '/aktivitaet/x', '/aktivitaeten', '/festivals/x']) {
+      expect(Object.values(AD_UNITS).filter((u) => u.path.test(path))).toHaveLength(1);
+    }
+  });
+
+  it('die Tagessumme zählt die Übersichten mit demselben Muster', () => {
+    expect(MIGRATION).toContain(`~ '${AD_UNITS.uebersicht.path.source.replaceAll('\\/', '/')}' THEN 'uebersicht'`);
   });
 
   it('kennt nur echte Schlüssel', () => {
@@ -78,7 +105,21 @@ describe('Wächter über den Quelltext', () => {
     expect(hits).toEqual([
       'src/app/[locale]/aktivitaet/[slug]/page.tsx',
       'src/app/[locale]/blog/[slug]/page.tsx',
+      'src/app/[locale]/blog/page.tsx',
       'src/app/[locale]/events/[...slug]/page.tsx',
+      'src/app/[locale]/festivals/[slug]/page.tsx',
+      'src/app/[locale]/festivals/page.tsx',
+      'src/app/[locale]/gemeinde/[slug]/page.tsx',
+      'src/app/[locale]/kuenstler/[slug]/page.tsx',
+      'src/app/[locale]/studenten/page.tsx',
+      'src/app/[locale]/thema/[slug]/page.tsx',
+      'src/app/[locale]/venues/[id]/page.tsx',
+      'src/app/[locale]/wo-ist-was-los/page.tsx',
+      'src/components/Activities/ActivitiesBrowser.tsx',
+      'src/components/Artists/v4/ArtistsWall.tsx',
+      'src/components/Discover/v4/V4EntdeckenListMode.tsx',
+      'src/components/Landing/LandingPageShell.tsx',
+      'src/components/WasTun/WasTunView.tsx',
     ]);
   });
 

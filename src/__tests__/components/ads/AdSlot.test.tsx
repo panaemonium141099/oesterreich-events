@@ -28,11 +28,13 @@ vi.mock('@/lib/ads/human-gesture', () => ({
 const fetchAdDecision = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/ads/decision', () => ({ fetchAdDecision }));
 vi.mock('@/lib/ads/google-script', () => ({
+  initialisationUsed: (unit: string) => state.claimed.has(unit),
   claimInitialisation: (unit: string) => !state.claimed.has(unit) && Boolean(state.claimed.add(unit)),
   loadGoogleScript: () => { state.scriptLoads += 1; return Promise.resolve(state.scriptOk); },
 }));
 
 let near: () => void = () => {};
+let away: () => void = () => {};
 let top = 3000;
 
 async function load() {
@@ -64,11 +66,13 @@ beforeEach(() => {
   trackEvent.mockClear();
   window.adsbygoogle = [];
   top = 3000;
-  near = () => {};
+  const active = new Set<(e: Array<{ isIntersecting: boolean }>) => void>();
+  near = () => [...active].forEach((cb) => cb([{ isIntersecting: true }]));
+  away = () => [...active].forEach((cb) => cb([{ isIntersecting: false }]));
   vi.stubGlobal('IntersectionObserver', class {
-    constructor(cb: (e: Array<{ isIntersecting: boolean }>) => void) { near = () => cb([{ isIntersecting: true }]); }
-    observe() {}
-    disconnect() { near = () => {}; }
+    constructor(private cb: (e: Array<{ isIntersecting: boolean }>) => void) {}
+    observe() { active.add(this.cb); }
+    disconnect() { active.delete(this.cb); }
   });
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top, width: 700 }) as DOMRect);
   Object.defineProperty(window.screen, 'width', { value: 1200, configurable: true });
@@ -134,9 +138,9 @@ describe('AdSlot', () => {
     expect(container()).toBeNull();
   });
 
-  it('gesperrter Block, dünne Seite, Build aus: gar nichts im Dokument', async () => {
+  it('ohne Slot-Nummer, dünne Seite, Build aus: gar nichts im Dokument', async () => {
     const AdSlot = await load();
-    for (const el of [<AdSlot key="1" unit="event" />, <AdSlot key="2" unit="blog" eligible={false} />]) {
+    for (const el of [<AdSlot key="1" unit="uebersicht" />, <AdSlot key="2" unit="blog" eligible={false} />]) {
       expect(render(el).container.innerHTML).toBe('');
     }
     vi.stubEnv('NEXT_PUBLIC_ADS_ENABLED', '');
@@ -161,6 +165,7 @@ describe('AdSlot', () => {
     expect(container()).toBeNull();
     first.unmount();
 
+    state.claimed.clear(); // neues Dokument
     const Again = await load();
     render(<Again unit="blog" />);
     await human();
@@ -182,7 +187,22 @@ describe('AdSlot', () => {
     expect(views().at(-1)).toMatchObject({ state: 'skript_fehler' });
   });
 
-  it('zweiter Block im selben Dokument wird nicht noch einmal initialisiert', async () => {
+  it('schwebende Leisten weichen, solange die Fläche in Bildnähe ist', async () => {
+    const root = document.documentElement;
+    const AdSlot = await load();
+    const { unmount } = render(<AdSlot unit="blog" />);
+    await human();
+    expect(root.hasAttribute('data-ad-near')).toBe(false);
+    await approach();
+    expect(root.hasAttribute('data-ad-near')).toBe(true);
+    act(() => away());
+    expect(root.hasAttribute('data-ad-near')).toBe(false);
+    await approach();
+    unmount();
+    expect(root.hasAttribute('data-ad-near')).toBe(false);
+  });
+
+  it('zweiter Block im selben Dokument: keine Initialisierung, keine leere Fläche', async () => {
     const AdSlot = await load();
     const first = render(<AdSlot unit="blog" />);
     await human();
@@ -192,7 +212,7 @@ describe('AdSlot', () => {
     await human();
     await approach();
     expect(pushes()).toBe(1);
-    expect(views().at(-1)).toMatchObject({ state: 'doppelt' });
+    expect(container()).toBeNull();
   });
 
   it('Adresswechsel bei stehender Seite (Event-Fenster über dem Artikel) verwirft Fläche und Ja', async () => {
