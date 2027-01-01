@@ -357,6 +357,8 @@ import { post as theRockNRollWrestlingBash2027 } from './posts/the-rock-n-roll-w
 import { post as interAlia2027 } from './posts/inter-alia-2027';
 import { post as mozartGranPartitaSerenadeInBDurKv361GranPartita2027 } from './posts/mozart-gran-partita-serenade-in-b-dur-kv-361-gran-partita-2027';
 import { post as lazySundayEnglishStandUpComedy2027 } from './posts/lazy-sunday-english-stand-up-comedy-2027';
+import { post as kleinesMaedchenGanzGross2027 } from './posts/kleines-maedchen-ganz-gross-2027';
+import { post as elementsOfFBalance2027 } from './posts/elements-of-f-balance-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -728,6 +730,8 @@ export const ALL_POSTS: FestivalPost[] = [
   interAlia2027,
   mozartGranPartitaSerenadeInBDurKv361GranPartita2027,
   lazySundayEnglishStandUpComedy2027,
+  kleinesMaedchenGanzGross2027,
+  elementsOfFBalance2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
