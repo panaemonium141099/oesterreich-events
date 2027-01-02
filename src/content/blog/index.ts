@@ -359,6 +359,8 @@ import { post as mozartGranPartitaSerenadeInBDurKv361GranPartita2027 } from './p
 import { post as lazySundayEnglishStandUpComedy2027 } from './posts/lazy-sunday-english-stand-up-comedy-2027';
 import { post as kleinesMaedchenGanzGross2027 } from './posts/kleines-maedchen-ganz-gross-2027';
 import { post as elementsOfFBalance2027 } from './posts/elements-of-f-balance-2027';
+import { post as thorsteinnEinarssonSolsticeTour20272027 } from './posts/thorsteinn-einarsson-solstice-tour-2027-2027';
+import { post as theaterSonntagInNewYork2027 } from './posts/theater-sonntag-in-new-york-2027';
 // AUTOWRITER-IMPORTS-END
 
 export type { FestivalPost, GalleryImage, FestivalKeyFacts, LineupAct } from './types';
@@ -732,6 +734,8 @@ export const ALL_POSTS: FestivalPost[] = [
   lazySundayEnglishStandUpComedy2027,
   kleinesMaedchenGanzGross2027,
   elementsOfFBalance2027,
+  thorsteinnEinarssonSolsticeTour20272027,
+  theaterSonntagInNewYork2027,
   // AUTOWRITER-POSTS-END
 ].sort(
   (a, b) => new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime()
